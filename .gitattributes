@@ -7,6 +7,8 @@ docs/guides/*.md text eol=lf
 
 # Keep the mod byte-identical across checkouts, including its text files.
 vitrea/** -text
+vitrea-graphics-1/** -text
+vitrea-graphics-2/** -text
 *.png binary
 *.jpg binary
 *.ogg binary

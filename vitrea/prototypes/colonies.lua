@@ -5,7 +5,7 @@ data.raw.planet.vitrea.map_gen_settings.autoplace_controls["enemy-base"]={}
 -- U- and O-shaped mask layouts even when the mantle crosses a chunk.
 for _,name in ipairs{"vt-brood-reef","vt-brood-nest","vt-brood-heart"} do
   local t=table.deepcopy(data.raw.tile["nuclear-ground"].variants.transition)
-  t.spritesheet="__vitrea__/graphics/strata/brood-mantle-mask.png"
+  t.spritesheet="__vitrea-graphics-2__/graphics/strata/brood-mantle-mask.png"
   data.raw.tile[name].variants.transition=t
 end
 

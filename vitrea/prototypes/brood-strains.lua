@@ -1,6 +1,6 @@
 -- Native attacks, movement and turret state machines. Runtime only chooses
 -- the species, age and commands of the animals leaving each colony.
-local art="__vitrea__/graphics/brood/"
+local art="__vitrea-graphics-1__/graphics/brood/"
 local function icon(slug) return "__vitrea__/icons/"..slug..".png" end
 local function call(key,volume,pair,cap,tier)
   local a={category="enemy",audible_distance_modifier=.65,variations={}}

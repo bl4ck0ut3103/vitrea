@@ -1,12 +1,15 @@
 {
   "name": "vitrea",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "Vitrea • Precision optics",
   "author": "Vitrea",
+  "homepage": "https://github.com/bl4ck0ut3103/vitrea",
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1.0",
     "space-age >= 2.1.0",
+    "vitrea-graphics-1 = 1.0.1",
+    "vitrea-graphics-2 = 1.0.1",
     "! vitrea-map-study",
     "! vitrea-kartenstudie"
   ],

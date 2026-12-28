@@ -57,7 +57,7 @@ rocks("glass-shards","shards",.5,.57)
 for _,colour in ipairs{"violet","blue","aqua","lime","orange","scarlet","red"} do
   for i=1,3 do
     local id="fault-"..colour.."-"..i
-    data:extend{{type="sprite",name="vitrea-"..id,filename="__vitrea__/graphics/strata/"..id..".png",
+    data:extend{{type="sprite",name="vitrea-"..id,filename="__vitrea-graphics-2__/graphics/strata/"..id..".png",
       size=640,scale=.5,draw_as_glow=true}}
   end
 end

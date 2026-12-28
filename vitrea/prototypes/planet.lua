@@ -59,7 +59,7 @@ local function tile(name,template,rgb,expr)
   local bed=(name=="light-halo" or name=="light-fissure") and "shale-basin" or name
   local span=spans[bed] or 16
   t.variants={transition=t.variants.transition,
-    material_background={picture="__vitrea__/graphics/strata/"..bed..".png",scale=.5,count=1},
+    material_background={picture="__vitrea-graphics-2__/graphics/strata/"..bed..".png",scale=.5,count=1},
     material_texture_width_in_tiles=span,material_texture_height_in_tiles=span}
   t.factoriopedia_alternative=nil
   if name=="light-fissure" then t.allows_being_covered=false end
@@ -213,7 +213,7 @@ data:extend({
     collision_box={{-0.1,-0.1},{0.1,0.1}},selection_box={{-0.5,-0.5},{0.5,0.5}},
     map_color={215,145,199},mining_visualisation_tint={.83,.63,.94},
     autoplace={default_enabled=false,probability_expression=0,richness_expression=1},
-    stages={sheet={filename="__vitrea__/graphics/strata/silica-crust.png",size=96,scale=.535,frame_count=8,variation_count=4}},
+    stages={sheet={filename="__vitrea-graphics-2__/graphics/strata/silica-crust.png",size=96,scale=.535,frame_count=8,variation_count=4}},
     stage_counts={320,39,14,1}
   }
 })

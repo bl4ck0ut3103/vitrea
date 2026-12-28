@@ -33,7 +33,7 @@ for _,v in ipairs{
   data:extend{crystal}
 end
 
-local path="__vitrea__/graphics/fields/"
+local path="__vitrea-graphics-2__/graphics/fields/"
 local function field(stem,phase,variant,shadow,k)
   local w,h=shadow and 288 or 336,shadow and 128 or 336
   return {filename=path..stem..(shadow and "-shadow" or "")..".png",

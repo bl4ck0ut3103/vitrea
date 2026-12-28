@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.1
+Date: 2026-12-28
+  Changes:
+    - Moved large sprites into two required downloads, Vitrea Graphics I and Vitrea Graphics II.
+    - For a manual installation, place all three version 1.0.1 ZIP files in the mods folder.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-12-28
   Features:

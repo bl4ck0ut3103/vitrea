@@ -4,7 +4,7 @@
 local id="vitrea-crystal-excavator"
 require("prototypes.cutting-dust")
 require("prototypes.mill-signals")
-local path="__vitrea__/graphics/crown-mill/"
+local path="__vitrea-graphics-2__/graphics/crown-mill/"
 local icon="__vitrea__/icons/crystal-excavator.png"
 local bit="__vitrea__/icons/diamond-drill-bit.png"
 local function art(file,w,h,x,y)

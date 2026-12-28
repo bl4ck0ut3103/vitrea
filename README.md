@@ -54,14 +54,22 @@ Ship optical science packs home to your labs. Prism cores save circuits on proce
 
 ## Install
 
-Vitrea 1.0.0 requires Factorio 2.1 with Space Age enabled. The mod is in English.
+Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English.
 
-Download [`vitrea_1.0.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.0/vitrea_1.0.0.zip) and put it in your Factorio `mods` folder without unpacking it. Enable Vitrea under **Mods** and restart when prompted.
+Once 1.0.1 is on the Mod Portal, open **Mods → Install** in Factorio and search for **Vitrea • Precision optics**. The game downloads both graphics packs automatically.
+
+For a **manual install**, put all three ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
+
+- `vitrea_1.0.1.zip`
+- `vitrea-graphics-1_1.0.1.zip`
+- `vitrea-graphics-2_1.0.1.zip`
+
+The earlier [single-file release 1.0.0](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.0/vitrea_1.0.0.zip) includes its own graphics.
 
 <details>
 <summary>Build from source</summary>
 
-Run `python3 tools/package.py` from the repository root, or `py -3 tools/package.py` on Windows. The script uses only the Python 3.9+ standard library and prints the path to `vitrea_1.0.0.zip`.
+Run `python3 tools/package.py` from the repository root, or `py -3 tools/package.py` on Windows. The script builds all three ZIPs and prints their paths. It only needs Python 3.9 or later.
 
 </details>
 

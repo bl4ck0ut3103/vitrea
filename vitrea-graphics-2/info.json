@@ -1,0 +1,12 @@
+{
+  "name": "vitrea-graphics-2",
+  "version": "1.0.1",
+  "title": "Vitrea Graphics II",
+  "author": "Vitrea",
+  "homepage": "https://github.com/bl4ck0ut3103/vitrea",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.0"
+  ],
+  "description": "Sprites for the Crystal excavator, crystal deposits and the landscape of Vitrea. This graphics pack is required by Vitrea and contains no gameplay of its own."
+}

@@ -62,10 +62,10 @@ if mount and mount.layers then
       break
     end
   end
-  local collar={filename="__vitrea__/graphics/crown-mill/turret-ring.png",
+  local collar={filename="__vitrea-graphics-2__/graphics/crown-mill/turret-ring.png",
     width=160,height=96,shift={0,24/64},scale=.5}
   local shade=table.deepcopy(collar)
-  shade.filename="__vitrea__/graphics/crown-mill/turret-ring-shade.png"
+  shade.filename="__vitrea-graphics-2__/graphics/crown-mill/turret-ring-shade.png"
   shade.draw_as_shadow=true
   table.insert(mount.layers,1,collar)
   table.insert(mount.layers,1,shade)
