@@ -56,13 +56,13 @@ Ship optical science packs home to your labs. Prism cores save circuits on proce
 
 Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English.
 
-Once 1.0.1 is on the Mod Portal, open **Mods → Install** in Factorio and search for **Vitrea • Precision optics**. The game downloads both graphics packs automatically.
+In Factorio, open **Mods → Install** and search for [Vitrea • Precision optics](https://mods.factorio.com/mod/vitrea). The game downloads both graphics packs automatically.
 
 For a **manual install**, put all three ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
 
-- `vitrea_1.0.1.zip`
-- `vitrea-graphics-1_1.0.1.zip`
-- `vitrea-graphics-2_1.0.1.zip`
+- [`vitrea_1.0.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.1/vitrea_1.0.1.zip)
+- [`vitrea-graphics-1_1.0.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.1/vitrea-graphics-1_1.0.1.zip)
+- [`vitrea-graphics-2_1.0.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.1/vitrea-graphics-2_1.0.1.zip)
 
 The earlier [single-file release 1.0.0](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.0/vitrea_1.0.0.zip) includes its own graphics.
 
