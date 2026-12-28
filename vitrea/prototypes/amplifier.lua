@@ -1,0 +1,53 @@
+-- The collector provides the 3x3 footprint and cardinal blueprint rotation.
+-- Facing north, the rear socket takes light and both side sockets emit it.
+local id="vitrea-amplifying-splitter"
+local converter="vitrea-wavelength-converter"
+local icon="__vitrea__/icons/amplifying-splitter.png"
+local art="__vitrea__/graphics/amplifier/"
+local device=table.deepcopy(data.raw["constant-combinator"]["vitrea-light-collector"])
+device.name,device.icon=id,icon
+device.minable={mining_time=.5,result=id}
+device.max_health=900
+device.tile_buildability_rules=nil
+device.circuit_wire_max_distance=0
+device.factoriopedia_description={"vitrea-amplifier.guide"}
+device.factoriopedia_simulation=nil
+
+require("prototypes.optical-faces")(device,"amplifier")
+local pulse={
+  type="animation",name="vitrea-amplifier-pulse",filename=art.."pulse.png",
+  width=112,height=112,frame_count=24,line_length=6,animation_speed=.2,
+  scale=.5,shift={0,-1.25-1/64},draw_as_glow=true,blend_mode="additive"
+}
+
+-- Size the prototype for the peak demand including the weak-input penalty.
+local load=table.deepcopy(data.raw["electric-energy-interface"]["vitrea-converter-load"])
+load.name,load.icon="vitrea-amplifier-load",icon
+load.collision_box={{-1.34,-1.34},{1.34,1.34}}
+load.energy_source.buffer_capacity="13001MJ"
+load.energy_source.input_flow_limit="55GW"
+load.energy_usage="100MW"
+
+-- Keep the converter's one-per-rocket logistics and Vitrea-only assembly.
+local item=table.deepcopy(data.raw.item[converter])
+item.name,item.icon,item.place_result=id,icon,id
+item.order="e[amplifying-splitter]"
+local recipe=table.deepcopy(data.raw.recipe[converter])
+recipe.name=id
+recipe.ingredients={
+  {type="item",name=converter,amount=1},
+  {type="item",name="vitrea-beam-splitter",amount=2},
+  {type="item",name="quantum-processor",amount=25},
+  {type="item",name="superconductor",amount=50},
+  {type="item",name="vitrea-prism-core",amount=100},
+  {type="item",name="tungsten-plate",amount=50}
+}
+recipe.results={{type="item",name=id,amount=1}}
+local technology={
+  type="technology",name=id,icon=art.."tech.png",icon_size=512,
+  prerequisites={converter,"vitrea-beam-splitting"},
+  effects={{type="unlock-recipe",recipe=id}},
+  unit=table.deepcopy(data.raw.technology[converter].unit)
+}
+technology.unit.count=2000
+data:extend{device,load,pulse,item,recipe,technology}

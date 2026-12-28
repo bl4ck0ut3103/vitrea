@@ -1,0 +1,220 @@
+local M={events={}}
+local S=require("scripts.optics.switch-ports")
+local index=require("scripts.optics.guide-index")
+local paint=require("scripts.paint")
+local wires=require("scripts.optics.optical-control")
+local F=require("scripts.world.fissures")
+local V=defines.events
+local gui_name="vitrea_optical_switch"
+local diode=defines.entity_status_diode
+local dx,dy={[0]=0,1,0,-1},{[0]=-1,0,1,0}
+local function devices() return storage.vitrea_switches end
+local function map(r)
+  return storage.vitrea_optics and storage.vitrea_optics.maps[r.surface]
+end
+local function clean(r)
+  for _,o in pairs(r.art) do if o.valid then o.destroy() end end
+  r.art={}
+end
+local function draw(r)
+  local e=r.entity
+  if r.pose==r.shown_pose and r.selected==r.shown_route and r.incoming==r.shown_nm
+      and r.command==r.shown_command and r.manual==r.shown_manual then return end
+  r.shown_pose,r.shown_route,r.shown_nm=r.pose,r.selected,r.incoming
+  r.shown_command,r.shown_manual=r.command,r.manual
+  clean(r)
+  local selected=r.selected
+  local ports=S.ports(e)
+  local band=selected and F.bands[r.incoming]
+  local chosen=band and band.hue or {.98,.73,.32,1}
+  if selected then
+    r.art.lamp=rendering.draw_sprite{sprite=S.name.."-"..selected.."-"..r.pose,
+      surface=e.surface,target={entity=e,offset={0,1/64}},render_layer="object",
+      tint=band and band.hue or {.52,.41,.19,1}}
+  end
+  for _,arm in ipairs{"a","b"} do
+    local pos=ports[arm]
+    local lit=arm==selected
+    r.art[arm]=rendering.draw_text{text=string.upper(arm),alignment="center",vertical_alignment="middle",
+      target={pos.x+.49*dx[pos.dir],pos.y+.49*dy[pos.dir]-(pos.dir%2==0 and .84 or 0)},
+      surface=e.surface,forces={e.force},only_in_alt_mode=true,scale=.81,
+      color=lit and chosen or {.9,.9,.93}}
+  end
+  local reason=not selected and "idle" or band and "active" or "waiting"
+  e.custom_status={diode=not selected and diode.red or band and diode.green or diode.yellow,
+    label={"vitrea-switch."..reason,string.upper(selected or r.manual),r.incoming or 0}}
+end
+S.draw=draw
+local function detach(r)
+  clean(r)
+  local net=map(r)
+  if net then index.forget(net,r.id) end
+  devices()[r.id]=nil
+end
+local function select_output(r)
+  local e=r.entity
+  local powered=e.energy>=1000 and not e.to_be_deconstructed()
+  local selection=powered and (r.command or r.manual) or nil
+  if r.selected~=selection then
+    r.selected=selection
+    r.incoming=nil
+    local net=map(r)
+    if net then index.power(net,r.id) end
+  end
+  draw(r)
+end
+local function sync(r)
+  local e=r.entity
+  local pose=S.pose(e)
+  if r.pose~=pose then
+    r.pose=pose
+    r.incoming=nil
+    paint.sync(e,false)
+    local net=map(r)
+    if net then index.queue(net,e,false) end
+  end
+  select_output(r)
+end
+local function add(e)
+  if not (e and e.valid and e.name==S.name) then return end
+  local id=e.unit_number
+  if devices()[id] then clean(devices()[id]) end
+  local row={id=id,entity=e,surface=e.surface.index,manual=S.manual(e),art={},pose=S.pose(e)}
+  devices()[id]=row
+  e.operable=true
+  select_output(row)
+end
+function M.select(e,manual)
+  if not (e and e.valid and e.name==S.name and (manual=="a" or manual=="b")) then return false end
+  local row=devices()[e.unit_number]
+  if not row then return false end
+  local b=e.get_or_create_control_behavior()
+  b.circuit_read_recipe_finished=false
+  b.circuit_recipe_finished_signal={type="virtual",name=manual=="b" and "signal-B" or "signal-A",quality="normal"}
+  row.manual=manual
+  select_output(row)
+  return true
+end
+local function close(p)
+  storage.vitrea_switch_windows[p.index]=nil
+  local w=p.gui.screen[gui_name]
+  if w then w.destroy() end
+end
+local function update(p,r)
+  local g=p.gui.screen[gui_name]
+  if not (g and r and r.entity.valid and p.force==r.entity.force) then close(p) return end
+  local main=g.main
+  main.pick.vt_switch_a.toggled=r.manual=="a"
+  main.pick.vt_switch_b.toggled=r.manual=="b"
+  main.drive.caption={r.command and "vitrea-switch.wire" or "vitrea-switch.hand",string.upper(r.command or r.manual)}
+  main.drive.style.font_color=r.command and {.52,.92,1} or {.95,.82,.59}
+  main.status.caption=not r.selected and {"vitrea-switch.idle"} or
+    {r.incoming and "vitrea-switch.active" or "vitrea-switch.waiting",string.upper(r.selected),r.incoming or 0}
+  main.status.style.font_color=not r.selected and {1,.42,.3} or r.incoming and {.65,1,.62} or {.98,.8,.39}
+end
+function M.open(p,e)
+  local r=devices()[e.unit_number]
+  if not r or e.force~=p.force then p.opened=nil return end
+  close(p)
+  local g=p.gui.screen.add{type="frame",name=gui_name,direction="vertical"}
+  g.style.width=398
+  local top=g.add{type="flow",direction="horizontal"}
+  top.style.horizontally_stretchable=true
+  top.drag_target=g
+  top.add{type="label",caption={"entity-name."..S.name},style="frame_title"}.ignored_by_interaction=true
+  local spacer=top.add{type="empty-widget",style="draggable_space_header"}
+  spacer.drag_target=g
+  spacer.style.horizontally_stretchable=true
+  spacer.style.height=24
+  top.add{type="sprite-button",name="vt_switch_close",sprite="utility/close",style="frame_action_button"}
+  local main=g.add{type="frame",name="main",direction="vertical",style="inside_shallow_frame"}
+  main.style.horizontally_stretchable=true
+  main.style.padding=14
+  main.add{type="label",name="status",caption=""}.style.font="default-bold"
+  main.add{type="label",name="drive",caption=""}
+  main.add{type="line"}
+  main.add{type="label",caption={"vitrea-switch.fallback"}}
+  local pick=main.add{type="flow",direction="horizontal",name="pick"}
+  for _,arm in ipairs{"a","b"} do
+    pick.add{type="button",name="vt_switch_"..arm,caption={"vitrea-switch."..arm},
+      tooltip={"vitrea-switch."..arm.."-tip"}}.style.width=166
+  end
+  local help=main.add{type="label",caption={"vitrea-switch.hint"}}
+  help.style.width=335
+  help.style.single_line=false
+  help.style.font="default-small"
+  help.style.font_color={.77,.77,.77}
+  storage.vitrea_switch_windows[p.index]=r.id
+  p.opened=g
+  g.force_auto_center()
+  update(p,r)
+end
+function M.init()
+  for _,r in pairs(devices() or {}) do clean(r) end
+  storage.vitrea_switches={}
+  storage.vitrea_switch_windows={}
+  for _,p in pairs(game.players) do close(p) end
+  for _,s in pairs(game.surfaces) do
+    for _,e in ipairs(s.find_entities_filtered{name=S.name}) do add(e) end
+  end
+end
+function M.tick(ev)
+  if ev.tick%10~=0 then return end
+  for _,r in pairs(devices()) do
+    if r.entity.valid then
+      wires.route(r)
+      sync(r)
+    else detach(r) end
+  end
+  for i,id in pairs(storage.vitrea_switch_windows) do
+    local p=game.get_player(i)
+    if p then update(p,devices()[id]) end
+  end
+end
+for _,id in ipairs{V.on_built_entity,V.on_robot_built_entity,V.on_space_platform_built_entity,
+                   V.script_raised_built,V.script_raised_revive,V.on_entity_cloned} do
+  M.events[id]=function(ev) add(ev.destination or ev.entity) end
+end
+for _,id in ipairs{V.on_player_mined_entity,V.on_robot_mined_entity,V.on_space_platform_mined_entity,
+                   V.script_raised_destroy,V.on_entity_died,V.script_raised_teleported} do
+  M.events[id]=function(ev)
+    local e=ev.entity
+    if e and e.valid and e.name==S.name then
+      local r=devices()[e.unit_number]
+      if r then detach(r) end
+      if ev.name==V.script_raised_teleported then add(e) end
+    end
+  end
+end
+for _,id in ipairs{V.on_player_rotated_entity,V.on_player_flipped_entity,
+                   V.on_entity_settings_pasted,V.on_blueprint_settings_pasted} do
+  M.events[id]=function(ev)
+    local e=ev.destination or ev.entity
+    if not (e and e.valid and e.name==S.name) then return end
+    local r=devices()[e.unit_number]
+    if not r then return end
+    if ev.source and ev.source.valid and ev.source.name==S.name then M.select(e,S.manual(ev.source))
+    else r.manual=S.manual(e) end
+    sync(r)
+  end
+end
+M.events[V.on_gui_opened]=function(ev)
+  local e=ev.entity
+  if e and e.valid and e.name==S.name then M.open(game.get_player(ev.player_index),e) end
+end
+M.events[V.on_gui_closed]=function(ev)
+  if ev.element and ev.element.valid and ev.element.name==gui_name then close(game.get_player(ev.player_index)) end
+end
+M.events[V.on_gui_click]=function(ev)
+  if not (ev.element and ev.element.valid) then return end
+  local name=ev.element.name
+  if name=="vt_switch_close" then close(game.get_player(ev.player_index)) return end
+  local manual=name:match("^vt_switch_([ab])$")
+  if not manual then return end
+  local r=devices()[storage.vitrea_switch_windows[ev.player_index]]
+  local p=game.get_player(ev.player_index)
+  if r and r.entity.valid and r.entity.force==p.force then M.select(r.entity,manual) end
+  update(p,r)
+end
+M.events[V.on_player_removed]=function(ev) storage.vitrea_switch_windows[ev.player_index]=nil end
+return M

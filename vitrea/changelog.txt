@@ -1,0 +1,8 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-12-28
+  Features:
+    - Discover Vitrea after researching the Big mining drill. Travel from Vulcanus or Gleba to mine crystalline deposits with diamond drill bits.
+    - Draw four grades of glass fibre and route light through guides, bridges, switches and converters. Refine the purest preforms on Aquilo.
+    - Generate power from light and resonating crystals. Prepare for resonance storms and defend your factory against the Glass brood.
+    - Export optical technology, plan light paths with Shift + L and check your first landing supplies with /vitrea-manifest.

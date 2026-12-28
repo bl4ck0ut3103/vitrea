@@ -1,0 +1,24 @@
+{
+  "recipe": [
+    [
+      "vitrea-industrial-diamond",
+      "vitrea-legacy-industrial-diamond"
+    ],
+    [
+      "vitrea-diamond-drill-bit",
+      "vitrea-legacy-diamond-drill-bit"
+    ],
+    [
+      "vitrea-solar-kiln",
+      "vitrea-legacy-solar-kiln"
+    ],
+    [
+      "vitrea-fissure-dynamo",
+      "vitrea-legacy-fissure-dynamo"
+    ],
+    [
+      "vitrea-spectrum-reactor",
+      "vitrea-legacy-spectrum-reactor"
+    ]
+  ]
+}

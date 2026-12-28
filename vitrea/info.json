@@ -1,0 +1,15 @@
+{
+  "name": "vitrea",
+  "version": "1.0.0",
+  "title": "Vitrea • Precision optics",
+  "author": "Vitrea",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.0",
+    "space-age >= 2.1.0",
+    "! vitrea-map-study",
+    "! vitrea-kartenstudie"
+  ],
+  "space_travel_required": true,
+  "description": "Research the Big mining drill on Vulcanus to discover Vitrea. Approach from Vulcanus or Gleba and import metals and rocket components. Harvest prismatic sand and cut towering crystals with diamond drill bits. Draw glass fibre, grow prism cores and refine the best preforms on Aquilo. Combine four grades of optical guides and bridges with switches and converters. Forecast resonance storms, defend your outposts against the Glass brood and export optical technology to other planets."
+}

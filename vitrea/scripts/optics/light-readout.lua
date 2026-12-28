@@ -1,0 +1,201 @@
+local R={}
+local P=require("scripts.optics.light-projection")
+local B=require("scripts.optics.light-budget")
+local grades=require("shared.fibre-grades")
+local pair=require("scripts.optics.fibre-pair")
+local pump=require("scripts.optics.converter-power")
+local F=require("scripts.world.fissures")
+local G,A,X="vitrea-light-guide","vitrea-amplifying-splitter","vitrea-wavelength-converter"
+local H,W="vitrea-light-boiler","vitrea-glassworks"
+local V="vitrea-optical-switch"
+local function percent(power)
+  if power<.30 then return pump.weak_percent(power) end
+  if power<.80 and power>=.79995 then return "79.99" end
+  return string.format("%.2f",power*100)
+end
+R.percent=percent
+local function recipe(e)
+  local r=e.get_recipe()
+  return r and r.name
+end
+function R.precision(e) return recipe(e)==pair.precision end
+-- Unconnected transmitters inherit the first guide's material. Changing
+-- the cursor never changes what a completed segment has already spent.
+function R.extension(r,grade)
+  if not grade or grade.cost==r.step then return r end
+  local cost=r.pending and r.dist*grade.cost or r.cost
+  return B.measure(r.nm,r.dist,r.bends,r.split,cost,grade.cost)
+end
+local function demand(k,nm,output,strength,level)
+  if k==A then return pump.amplifier(strength,level) end
+  return pump.demand(nm,output,strength,level)
+end
+function R.efficiency(row,force)
+  local level=pump.level(force)
+  if level==row.level then return end
+  local function at(stage,k)
+    if stage then
+      return {mw=demand(k,stage.input,stage.output,stage.strength,level),dist=stage.dist,
+        input=stage.input,output=stage.output,strength=stage.strength}
+    end
+  end
+  row.level=level
+  row.converter=at(row.converter,X)
+  row.amplifier=at(row.amplifier,A)
+end
+-- Leave room for the centre of the appliance, including a compulsory
+-- guide after an output, a bridge or a turn inside a switch.
+function R.next_device(r,k,output,grade)
+  if (k==X and r.converter) or (k==A and r.amplifier) then return end
+  local offset=(k==A and 2 or 3)+(r.flexible and 0 or 1)
+  -- The receiver's socket uses the last installed guide. An open output
+  -- without a guide must first receive one in the chosen material.
+  local b=r.flexible and r or R.extension(r,grade)
+  if r.dist+offset>b.range then return end
+  local strength=B.power(F.bands[r.nm],b.cost+offset*b.step,r.bends,r.split)
+  return demand(k,r.nm,output or 550,strength,r.level),strength
+end
+-- Keep the measured segments, not the optical solver's temporary nodes,
+-- owner tables, network, or virtual cursor entities.
+function R.collect(c,root,plan,nodes)
+  local rows={}
+  local surface=c.entity.surface
+  local level=pump.level(c.entity.force)
+  local function visit(s,span,span_cost,path,converter,amplifier)
+    local reason=s.conflict and "crossing" or s.reason
+    local machine=s.machine or (s.hit and s.hit.machine)
+    local kind=machine and P.kind(machine)
+    local segment={parent=path,ids={}}
+    local ids=segment.ids
+    for _,tile in ipairs(s.tiles) do
+      ids[#ids+1]=tile.e.unit_number
+      if tile.gap then
+        span=span+tile.gap
+        span_cost=span_cost+tile.gap*math.max(grades.step(grades.name(tile.e)),grades.step(grades.name(tile.mate)))
+        ids[#ids+1]=tile.mate.unit_number
+      end
+    end
+    if machine then ids[#ids+1]=machine.unit_number end
+    if (kind==A or kind==X) and s.power and (not reason or reason=="unpowered") then
+      local output=kind==X and P.target(machine) or s.band.nm
+      local stage={input=s.band.nm,output=output,strength=s.power,
+        mw=demand(kind,s.band.nm,output,s.power,level),dist=s.dist}
+      if kind==X then converter=stage else amplifier=stage end
+    end
+    if s.children and not reason then
+      if kind==A or kind==X then span,span_cost=0,0 end
+      for _,child in ipairs(s.children) do visit(child,span,span_cost,segment,converter,amplifier) end
+      return
+    end
+    local row=B.measure(s.band.nm,s.dist,s.bends,s.split,s.cost,s.step)
+    row.pending,row.span_cost=s.pending,span_cost
+    row.effective,row.budget=row.cost/grades.unit,s.band.range*grades.unit
+    row.path,row.id,row.level=segment,c.id,level
+    row.converter,row.amplifier=converter,amplifier
+    row.machine,row.kind,row.direction=machine,kind,s.direction
+    row.span,row.plan,row.reason=span,plan,reason
+    row.source,row.p,row.label=c.entity,s.p,s.label
+    local tile=s.tiles[#s.tiles]
+    row.flexible=tile and tile.kind==G and P.key(tile.e.position)==P.key(row.p) or false
+    row.mark=s.p
+    if reason=="open" then
+      if not row.flexible then row.mark=P.move(s.p,s.direction,1) end
+    elseif reason=="obstruction" then
+      local n=nodes and nodes[P.key(s.p)]
+      if n and n.stop then row.mark=n.stop
+      else
+        for i=1,5 do
+          local p=P.move(s.p,s.direction,i)
+          if P.blocked(surface,p) then row.mark=p break end
+        end
+      end
+    elseif machine and s.mate and reason~="range" and (kind==X or kind==A or kind==V or reason=="weak") then
+      row.mark=P.move(s.p,s.direction,1)
+    end
+    rows[#rows+1]=row
+  end
+  visit(root,0,0)
+  return rows
+end
+function R.contains(row,id)
+  if row.id==id then return true end
+  local seg=row.path
+  while seg do
+    for _,v in ipairs(seg.ids) do if v==id then return true end end
+    seg=seg.parent
+  end
+  return false
+end
+-- Report the selected pair's growth bonus, never the sum of two rays.
+-- Multiple branches of one collector still constitute only one source.
+function R.pairs(rows)
+  local receivers={}
+  for _,row in ipairs(rows) do
+    if (row.kind==W or row.kind==H) and row.machine.valid then
+      if row.kind==W then
+        local live=storage.vitrea_optics.shops[row.machine.unit_number]
+        row.live_count=live and #live.hits or 0
+        row.precision=R.precision(row.machine)
+      end
+      if not row.reason then
+        local id=row.machine.unit_number
+        local group=receivers[id] or {}
+        receivers[id]=group
+        group[#group+1]=row
+      end
+    end
+  end
+  for _,group in pairs(receivers) do
+    local best,fault,left,right
+    local projected=false
+    for _,a in ipairs(group) do
+      projected=projected or a.plan
+      if a.kind==H then
+        best=math.max(best or -100,a.bonus)
+      end
+    end
+    if group[1].kind==W then
+      local parts
+      parts,fault,best,left,right=pair.select(group,group[1].precision and pair.precision)
+    end
+    for _,r in ipairs(group) do
+      r.speed=best
+      if r.kind==W then
+        r.input_count=#group
+        r.pair_plan=projected
+        r.used=r==left or r==right
+      end
+      if not best then r.fault=fault end
+    end
+  end
+  for _,row in ipairs(rows) do
+    if row.kind==W and row.reason and row.machine.valid then
+      row.input_count=#(receivers[row.machine.unit_number] or {})
+    end
+  end
+end
+function R.hue(nm)
+  local c=F.bands[nm].hue
+  return {.36+.64*c[1],.36+.64*c[2],.36+.64*c[3]}
+end
+-- Opposing inputs on the same row must read outwards, not through the
+-- centre of the appliance. The focused panel carries the complete budget.
+function R.alignment(r)
+  if r.kind==W or r.kind==H then
+    if r.direction==1 then return "right" end
+    if r.direction==3 then return "left" end
+  end
+  return "center"
+end
+function R.label(r)
+  if (r.kind==W or r.kind==H) and not r.reason then
+    return {"vitrea-planner.terminal",r.nm,r.dist,percent(r.power)}
+  end
+  local values={"vitrea-planner.values",r.nm,r.dist,r.cost,percent(r.power),F.signed(r.bonus),r.budget}
+  if r.reason=="open" then
+    return {"vitrea-planner.open",values,r.left,r.purity}
+  elseif r.reason then
+    return {"vitrea-planner.error",{"vitrea-optics."..r.reason},values}
+  else return values end
+end
+return R

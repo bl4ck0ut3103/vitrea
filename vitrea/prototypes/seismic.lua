@@ -1,0 +1,69 @@
+-- Local seismic monitoring and deliberate brood diversion.
+local art=require("prototypes.roadmap-art")
+local sound=require("__base__.prototypes.item_sounds")
+local sensor,beacon="seismic-sensor","resonance-beacon"
+local home={{property="vitrea",min=1,max=1}}
+local optical="vitrea-optical-science-pack"
+local function part(name,amount)
+  return {type="item",name=name,amount=amount}
+end
+local function station(key,size,hp,weight,seconds,ingredients,cost,prerequisites)
+  local id="vitrea-"..key
+  local half=size/2
+  local item={type="item",name=id,place_result=id,icon=art.icon(key),icon_size=64,
+    stack_size=size==1 and 50 or 10,weight=weight*kg,default_import_location="vitrea",
+    subgroup="circuit-network",order="z[vitrea]-"..key,
+    inventory_move_sound=sound.metal_large_inventory_move,pick_sound=sound.metal_large_inventory_pickup,
+    drop_sound=sound.metal_large_inventory_move}
+  local recipe={type="recipe",name=id,enabled=false,categories={"vitrea-glassworking"},
+    energy_required=seconds,surface_conditions=home,ingredients=ingredients,
+    results={part(id,1)},allow_quality=true,allow_productivity=false,maximum_productivity=0}
+  local tech={type="technology",name=id,icon=art.tech(key),icon_size=512,
+    prerequisites=prerequisites,effects={{type="unlock-recipe",recipe=id}},
+    unit={count=cost,time=60,ingredients={{"automation-science-pack",1},{"logistic-science-pack",1},
+      {"chemical-science-pack",1},{"production-science-pack",1},{"utility-science-pack",1},
+      {"space-science-pack",1},{optical,1}}}}
+  data:extend{item,recipe,tech}
+  return {name=id,icon=item.icon,icon_size=64,surface_conditions=home,
+    flags={"placeable-player","player-creation","hide-alt-info"},
+    minable={mining_time=.25*size,result=id},max_health=hp,
+    resistances={{type="fire",percent=65}},impact_category="metal",
+    collision_mask={layers={item=true,object=true,player=true,water_tile=true,["vitrea-guide-layer"]=true}},
+    collision_box={{.15-half,.15-half},{half-.15,half-.15}},selection_box={{-half,-half},{half,half}},
+    dying_explosion=size==1 and "constant-combinator-explosion" or "medium-explosion",allow_copy_paste=false}
+end
+
+local s=station(sensor,1,160,20,5,{part("processing-unit",2),part("vitrea-glass",2),part("copper-cable",4)},
+  150,{optical,"circuit-network","production-science-pack","utility-science-pack"})
+s.type="constant-combinator"
+s.sprites={}
+s.activity_led_light_offsets={{0,0},{0,0},{0,0},{0,0}}
+s.circuit_wire_connection_points={}
+s.circuit_wire_max_distance=9
+for i,dir in ipairs{"north","east","south","west"} do
+  local face=art.art(sensor)
+  face.layers[#face.layers+1]=art.light(sensor)
+  s.sprites[dir]=face
+  s.circuit_wire_connection_points[i]={
+    wire={red={-.1875,-.5625},green={.1875,-.5625}},
+    shadow={red={.5625,.0625},green={.9375,.0625}}}
+end
+
+local b=station(beacon,3,900,100,20,{part("steel-plate",20),part("engine-unit",10),
+    part("processing-unit",10),part("vitrea-industrial-diamond",4),
+    part("vitrea-resonance-dampening-foundation",4)},500,
+  {"vitrea-"..sensor,"vitrea-seismic-insulation"})
+b.type="electric-energy-interface"
+-- Input-only electric interfaces do not advance their native animation
+-- at full load. Use the first pose for previews, ghosts and power loss.
+-- All 30 moving poses share that silhouette. Keep one ground shadow and
+-- sort the working body between the idle sprite and the enamel mask.
+b.picture=art.art(beacon)
+local drive=art.run(beacon).layers[1]
+drive.type,drive.name="animation","vitrea-resonance-stroke"
+drive.shift[2]=drive.shift[2]-1/128
+b.gui_mode="none"
+b.energy_source={type="electric",usage_priority="secondary-input",buffer_capacity="2.5MJ",
+                 input_flow_limit="50MW",output_flow_limit="0W",drain="0W"}
+b.energy_usage,b.energy_production="25MW","0W"
+data:extend{s,b,drive}

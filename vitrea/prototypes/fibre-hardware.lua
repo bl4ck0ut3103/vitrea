@@ -1,0 +1,60 @@
+-- Every fibre grade has an independent item, upgrade target and health pool.
+-- Keep both original identities intact, including their placement and graphics.
+local grades=require("shared.fibre-grades").list
+local function collar(base,sheet,grade)
+  return {filename="__vitrea__/graphics/fibre/"..sheet.."-"..grade.purity..".png",
+    x=base.x,y=base.y,width=base.width,height=base.height,scale=base.scale,shift=base.shift}
+end
+local function sleeve(grade,body,i)
+  local sheet=body=="glass-riser" and body.."-"..i or body
+  for _,variant in ipairs{"-","-out-"} do
+    local name=body..variant..i
+    local metal=table.deepcopy(data.raw.sprite["vitrea-"..name])
+    metal.type,metal.name=nil,nil
+    data:extend{{type="sprite",name=grade.prefix..name,layers={metal,collar(metal,sheet,grade)}}}
+  end
+end
+local function mark(e,grade,field)
+  if field=="guide" then
+    for i=1,16 do
+      local layers=e.pictures[i].layers
+      table.insert(layers,2,collar(layers[1],"light-guide",grade))
+    end
+    -- Variation 17 is intentionally empty under the full-height terminal.
+    -- Keep its marking on that casting, including outlets and blind ends.
+    for _,i in ipairs{0,1,2,6,7,8} do sleeve(grade,"guide-elbow",i) end
+    for _,i in ipairs{0,2} do sleeve(grade,"light-riser",i) end
+    for _,i in ipairs{1,3} do sleeve(grade,"glass-riser",i) end
+  else
+    for _,d in ipairs{"north","east","south","west"} do
+      local layers=e.sprites[d].layers
+      table.insert(layers,2,collar(layers[1],"light-bridge",grade))
+    end
+  end
+end
+
+local function register(kind,field,hp)
+  local base=data.raw[kind][grades[1][field]]
+  for n,grade in ipairs(grades) do
+    local name=grade[field]
+    local e=n==1 and base or table.deepcopy(base)
+    local item=assert(data.raw.item[name],"Missing optical hardware item "..name)
+    e.name=name
+    e.minable.result=name
+    e.fast_replaceable_group=grades[1][field]
+    e.next_upgrade=grades[n+1] and grades[n+1][field] or nil
+    e.max_health=hp[n]
+    if n>1 then
+      e.icon,e.icon_size,e.icons=item.icon,item.icon_size,item.icons
+      -- Retain the shared live demonstration, but describe this grade.
+      e.factoriopedia_description={"",{"entity-description."..name},"\n",
+        {"vitrea-manifest."..(field=="guide" and "grades" or "span"),tostring(grade.cost)},
+        {"vitrea-manifest.practice"}}
+      mark(e,grade,field)
+      data:extend{e}
+    end
+  end
+end
+
+register("simple-entity-with-owner","guide",{100,125,150,175})
+register("constant-combinator","bridge",{170,210,250,290})

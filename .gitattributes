@@ -1,0 +1,13 @@
+# Keep repository files consistent on Windows, macOS and Linux.
+/.gitattributes text eol=lf
+/.gitignore text eol=lf
+/README.md text eol=lf
+/tools/package.py text eol=lf
+docs/guides/*.md text eol=lf
+
+# Keep the mod byte-identical across checkouts, including its text files.
+vitrea/** -text
+*.png binary
+*.jpg binary
+*.ogg binary
+*.zip binary

@@ -1,0 +1,10 @@
+{
+  "technology": [
+    ["vitrea-crystal-excavator", "vitrea-legacy-crystal-excavator"],
+    ["vitrea-crystal-lance-magazine", "vitrea-legacy-crystal-lance-magazine"],
+    ["vitrea-seismic-insulation", "vitrea-legacy-seismic-insulation"],
+    ["vitrea-resonance-suppression", "vitrea-legacy-resonance-suppression"],
+    ["vitrea-fissure-dynamo", "vitrea-legacy-fissure-dynamo"],
+    ["vitrea-spectrum-reactor", "vitrea-legacy-spectrum-reactor"]
+  ]
+}

@@ -1,0 +1,31 @@
+# Local builds and test output
+*.zip
+*.log
+*.log.*
+/build/
+/dist/
+/Packages/
+/output/
+/tmp/
+/Tests/Evidence/
+/Tests/tmp/
+/Studies/
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+
+# Editor and desktop files
+.idea/
+.vscode/
+*.bak
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
