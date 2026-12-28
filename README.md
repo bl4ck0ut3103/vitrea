@@ -60,9 +60,9 @@ In Factorio, open **Mods → Install** and search for [Vitrea • Precision opti
 
 For a **manual install**, put all three ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
 
-- [`vitrea_1.0.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.1/vitrea_1.0.1.zip)
-- [`vitrea-graphics-1_1.0.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.1/vitrea-graphics-1_1.0.1.zip)
-- [`vitrea-graphics-2_1.0.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.1/vitrea-graphics-2_1.0.1.zip)
+- [`vitrea_1.0.2.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.2/vitrea_1.0.2.zip)
+- [`vitrea-graphics-1_1.0.2.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.2/vitrea-graphics-1_1.0.2.zip)
+- [`vitrea-graphics-2_1.0.2.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.2/vitrea-graphics-2_1.0.2.zip)
 
 The earlier [single-file release 1.0.0](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.0/vitrea_1.0.0.zip) includes its own graphics.
 
