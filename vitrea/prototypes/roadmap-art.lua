@@ -7,7 +7,7 @@ local radar="optical-radar"
 local cell="pulse-accumulator"
 local beacon="resonance-beacon"
 local sensor="seismic-sensor"
-local keys={[sw]={256,.875},[cell]={224,.625},[radar]={320,.75},[beacon]={320,.75},[sensor]={128,.5}}
+local keys={[sw]={160,0},[cell]={224,.625},[radar]={320,.75},[beacon]={320,.75},[sensor]={128,.5}}
 local function source(key,ext)
   local info=keys[key]
   return {filename=dir..key..ext..".png",width=info[1],height=info[1],scale=.5,shift={0,-info[2]}}
@@ -16,7 +16,7 @@ local function shade(key)
   local t=source(key,"-shadow")
   t.draw_as_shadow=true
   if key==radar then t.width,t.height,t.shift=448,256,{1.5,0}
-  elseif key==sw then t.width,t.height,t.shift=320,192,{1,0}
+  elseif key==sw then t.width,t.height,t.shift=192,160,{.25,0}
   else t.width,t.height,t.shift=t.width+64,t.height,{1,0} end
   return t
 end
@@ -50,9 +50,9 @@ function A.switch(d,mirrored)
   return {layers={b,s}}
 end
 function A.switch_wire(d,mirrored)
-  local x,y=mirrored and -.55 or .55,.50
+  local x,y=mirrored and -.55 or .55,.49
   for i=1,d do x,y=-y,x end
-  return {x,y-.81}
+  return {x,y-.24}
 end
 for i=0,7 do
   for _,kind in ipairs{"paint","a","b"} do

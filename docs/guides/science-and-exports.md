@@ -40,6 +40,8 @@ Research **Precision dispensing** after Optical science pack and Military scienc
 
 <br clear="right">
 
+For a full yellow belt of vials, use two Glassworks to melt sand and a third to make vials. Supply one prism core every four seconds. At normal quality without modules or beacons, the line averages **15 vials per second**.
+
 | Science pack | Vials per craft | Packs from two crafts with the built-in bonus |
 | --- | ---: | ---: |
 | Automation or logistic | 1 | 3 |
@@ -63,7 +65,7 @@ The numbers below are research units. Each project uses the same five science pa
 | Photonic circuitry<br>1,000 + production | Make processing units from prism cores in a fluid-capable assembler or an electromagnetic plant. |
 | Concentrator solar panel<br>500 | Get 120 kW per panel in full sunlight on Nauvis. |
 | Advanced photovoltaics<br>1,000 + utility | A Tandem solar panel fits the same space and delivers 240 kW on Nauvis or 396 kW on Vitrea at peak sunlight. |
-| Pulse energy storage<br>1,500 + production, utility, metallurgic and electromagnetic | Store 100 MJ in one Pulse accumulator for short bursts of up to 25 MW. |
+| Pulse energy storage<br>1,500 + production, utility, metallurgic and electromagnetic | Store 20 MJ in one normal-quality Pulse accumulator for short bursts of up to 25 MW. |
 
 ### Save circuits on the processing unit line
 
@@ -90,7 +92,7 @@ After **Solar energy**, research **Concentrator solar panel**. Each takes 2 ordi
 
 If you need power through the night, follow the concentrator branch to **Solar Kiln**, then **Fissure Dynamo**. Build these on Vitrea and ship the finished machines. A normal Fissure Dynamo supplies 550 MW anywhere you can keep it fed with Resonance Crystals. Grow replacements on Vitrea with two beams. You won't need a fissure at the destination.
 
-For brief loads, research **Pulse energy storage** after Fissure Dynamo and Electric energy accumulators. Combine 10 accumulators, 20 batteries, 8 supercapacitors, 2 Resonance Crystals and 2 Induction Coils. A normal Pulse accumulator delivers its full 100 MJ in four seconds at 25 MW. Recharging at 10 MW takes ten seconds.
+For brief loads, research **Pulse energy storage** after Fissure Dynamo and Electric energy accumulators. Combine 10 accumulators, 20 batteries, 8 supercapacitors, 2 Resonance Crystals and 2 Induction Coils. A Pulse accumulator stores four times as much energy as a standard accumulator of the same quality. At normal quality, it delivers 20 MJ in 0.8 seconds at 25 MW. Recharging at 10 MW takes two seconds.
 
 ## Upgrade the laser line on Nauvis
 

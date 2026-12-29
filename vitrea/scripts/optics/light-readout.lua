@@ -57,9 +57,8 @@ function R.next_device(r,k,output,grade)
 end
 -- Keep the measured segments, not the optical solver's temporary nodes,
 -- owner tables, network, or virtual cursor entities.
-function R.collect(c,root,plan,nodes)
+function R.collect(c,root,plan)
   local rows={}
-  local surface=c.entity.surface
   local level=pump.level(c.entity.force)
   local function visit(s,span,span_cost,path,converter,amplifier)
     local reason=s.conflict and "crossing" or s.reason
@@ -67,12 +66,23 @@ function R.collect(c,root,plan,nodes)
     local kind=machine and P.kind(machine)
     local segment={parent=path,ids={}}
     local ids=segment.ids
+    local function bridge(n,fault)
+      -- Keep the local band even when a converter further down the route
+      -- changes the final measurement. Both towers select the same hop.
+      local info={bridge=true,nm=s.band.nm,gap=n.gap,plan=plan,reason=fault,
+        mark=n.stop or n.e.position}
+      if fault=="bridge-range" then info.mark=P.move(n.e.position,n.dir,B.span[info.nm]+1) end
+      segment.bridges=segment.bridges or {}
+      segment.bridges[n.e.unit_number]=info
+      if n.mate then segment.bridges[n.mate.unit_number]=info end
+    end
+    if s.bridge then bridge(s.bridge,reason) end
     for _,tile in ipairs(s.tiles) do
       ids[#ids+1]=tile.e.unit_number
       if tile.gap then
         span=span+tile.gap
         span_cost=span_cost+tile.gap*math.max(grades.step(grades.name(tile.e)),grades.step(grades.name(tile.mate)))
-        ids[#ids+1]=tile.mate.unit_number
+        bridge(tile,s.conflict and "crossing" or nil)
       end
     end
     if machine then ids[#ids+1]=machine.unit_number end
@@ -83,6 +93,12 @@ function R.collect(c,root,plan,nodes)
       if kind==X then converter=stage else amplifier=stage end
     end
     if s.children and not reason then
+      -- Both children share this measurement at the fork. The terminal
+      -- rows may already include extra guides, bends or a powered stage.
+      if s.splitter then
+        segment.fork={splitter=s.splitter,mark=s.p,plan=plan,nm=s.band.nm,
+          power=B.power(s.band,s.cost,s.bends,false)}
+      end
       if kind==A or kind==X then span,span_cost=0,0 end
       for _,child in ipairs(s.children) do visit(child,span,span_cost,segment,converter,amplifier) end
       return
@@ -94,21 +110,17 @@ function R.collect(c,root,plan,nodes)
     row.converter,row.amplifier=converter,amplifier
     row.machine,row.kind,row.direction=machine,kind,s.direction
     row.span,row.plan,row.reason=span,plan,reason
+    row.blocked_span=s.bridge and s.bridge.gap
     row.source,row.p,row.label=c.entity,s.p,s.label
     local tile=s.tiles[#s.tiles]
     row.flexible=tile and tile.kind==G and P.key(tile.e.position)==P.key(row.p) or false
     row.mark=s.p
     if reason=="open" then
       if not row.flexible then row.mark=P.move(s.p,s.direction,1) end
-    elseif reason=="obstruction" then
-      local n=nodes and nodes[P.key(s.p)]
-      if n and n.stop then row.mark=n.stop
-      else
-        for i=1,5 do
-          local p=P.move(s.p,s.direction,i)
-          if P.blocked(surface,p) then row.mark=p break end
-        end
-      end
+    elseif reason=="obstruction" and s.obstruction then
+      row.mark=s.obstruction
+    elseif reason=="bridge-range" then
+      row.mark=segment.bridges[s.bridge.e.unit_number].mark
     elseif machine and s.mate and reason~="range" and (kind==X or kind==A or kind==V or reason=="weak") then
       row.mark=P.move(s.p,s.direction,1)
     end
@@ -121,6 +133,8 @@ function R.contains(row,id)
   if row.id==id then return true end
   local seg=row.path
   while seg do
+    if seg.fork and seg.fork.splitter==id then return true,seg.fork end
+    if seg.bridges and seg.bridges[id] then return true,seg.bridges[id] end
     for _,v in ipairs(seg.ids) do if v==id then return true end end
     seg=seg.parent
   end
@@ -187,6 +201,10 @@ function R.alignment(r)
   end
   return "center"
 end
+function R.problem(r)
+  if r.reason=="bridge-range" then return B.span_error(r.nm,r.blocked_span or r.gap) end
+  return {"vitrea-optics."..r.reason}
+end
 function R.label(r)
   if (r.kind==W or r.kind==H) and not r.reason then
     return {"vitrea-planner.terminal",r.nm,r.dist,percent(r.power)}
@@ -195,7 +213,7 @@ function R.label(r)
   if r.reason=="open" then
     return {"vitrea-planner.open",values,r.left,r.purity}
   elseif r.reason then
-    return {"vitrea-planner.error",{"vitrea-optics."..r.reason},values}
+    return {"vitrea-planner.error",R.problem(r),values}
   else return values end
 end
 return R

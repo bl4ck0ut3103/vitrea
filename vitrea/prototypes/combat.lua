@@ -1,32 +1,5 @@
--- The Glass Brood is independent of Nauvis spawner evolution.
--- Only the stock laser's reserve and its on-shot callback are changed.
-local laser = data.raw["electric-turret"]["laser-turret"]
-local gun = table.deepcopy(laser)
-local attack = laser.attack_parameters
-local shot = attack.ammo_type.action
--- The continuous native attack reuses a single beam between shots. Dispatch
--- separate, short, native laser pulses so every volley gets its own callback
--- *before* the 800 kJ debit, then a damage event on impact one tick later.
-if attack.type == "beam" and shot.type == "direct" and shot.action_delivery.type == "beam" then
-  attack.type = "projectile"
-  attack.projectile_creation_distance = 0
-  attack.projectile_center = {0,-1}
-  attack.ammo_type.target_type = "entity"
-  shot.action_delivery.duration = 14
-  shot.action_delivery.source_offset = {0,-0.4}
-  attack.source_direction_count,attack.source_offset = nil,nil
-end
--- Electric turret buffers are prototype constants. A full volley must fit in
--- the buffer, while charging rate, idle drain and native shot cost stay stock.
-laser.energy_source.buffer_capacity = "2401kJ"
-local pulse = {type="direct",action_delivery={type="instant",
-  target_effects={{type="script",effect_id="vitrea-laser-volley"}}}}
-if shot.type then
-  attack.ammo_type.action = {pulse, shot}
-else
-  table.insert(shot, 1, pulse)
-end
-
+-- Leave the stock turret available for other mods to clone until final fixes.
+local gun = table.deepcopy(data.raw["electric-turret"]["laser-turret"])
 -- A separate category keeps laser speed/damage technologies from changing the
 -- prism cycle. The surrounding flash deals no damage.
 gun.name = "vitrea-prism-turret"
@@ -164,9 +137,3 @@ data:extend({
   {type="trigger-target-type",name="vitrea-brood"}
 })
 require("prototypes.brood-strains")
--- Avoid consuming charge or fuel on immune targets. Other creatures are
--- unaffected, including enemies beside a Mirrorback.
-for _,turret in ipairs{laser,data.raw["fluid-turret"]["flamethrower-turret"]} do
-  turret.ignore_target_mask=table.deepcopy(turret.ignore_target_mask or {})
-  table.insert(turret.ignore_target_mask,"vitrea-brood")
-end

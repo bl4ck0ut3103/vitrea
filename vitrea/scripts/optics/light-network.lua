@@ -3,6 +3,7 @@
 local N={}
 local F=require("scripts.world.fissures")
 local pump=require("scripts.optics.converter-power")
+local display=require("scripts.optics.converter-display")
 local paint=require("scripts.paint")
 local switch=require("scripts.optics.switch-ports")
 local planner=require("scripts.optics.light-planner")
@@ -61,11 +62,11 @@ end
 function N.snap(e)
   if grades.kind(e.name)~=B then return end
   local d=direction(e)
-  for dist=1,6 do
+  for dist=1,budget.max_span do
     local other=e.surface.find_entities_filtered{
       name=bridges,position=shift(e.position,d,-dist),limit=1}[1]
     if other then
-      if dist>=2 and other.force==e.force and direction(other)==d then
+      if dist>=budget.min_span and other.force==e.force and direction(other)==d then
         e.direction=opposite(d)*4
       end
       return
@@ -95,21 +96,25 @@ local function guide(net,n)
     if endpiece then
       ways[#ways+1]=d
       mask=mask+bits[d]
+      local flush=endpiece.kind==SW or endpiece.kind==AMP
       if endpiece.port then
+        n.docks=n.docks or {}
+        n.outputs=n.outputs or {}
+        n.outputs[d]=endpiece.kind==C or ((flush or endpiece.kind==XFORM) and not endpiece.input)
+        n.docks[d]=flush and "flat" or endpiece.kind==C and "collector" or "shop"
+      end
+      if endpiece.port and not flush then
         -- The guide ends underneath the lift. The port is above ground,
         -- so it contributes to pathfinding but never to the inlaid rail.
         sockets=sockets or {}
         sockets[d]=endpiece.e
-        n.docks=n.docks or {}
-        n.outputs=n.outputs or {}
-        n.outputs[d]=endpiece.kind==C or
-          ((endpiece.kind==AMP or endpiece.kind==XFORM or endpiece.kind==SW) and not endpiece.input)
-        n.docks[d]=(endpiece.kind==C or endpiece.kind==AMP or endpiece.kind==SW) and "collector" or "shop"
         if not primary or (n.outputs[primary] and not n.outputs[d]) then primary=d end
         -- Every lateral coupling sits on the floor axis. If a perpendicular
         -- north/south spigot shares its tile, retain the raised head too.
         if d%2==0 then raised=raised or d end
       else
+        -- Flat ports reserve this tile for the connection but use the
+        -- regular rail and its wavelength glow all the way to the seam.
         feed=d
         floor_mask=floor_mask+bits[d]
       end
@@ -123,8 +128,9 @@ local function guide(net,n)
   n.ways,n.mask,n.floor_mask=ways,mask,floor_mask
   local picture=floor_mask+1
   if n.docks then
+    n.flush=not primary
     n.busy=obstructed(net,e.surface,e.position)
-    if not n.busy then
+    if primary and not n.busy then
       -- One bearing and one direction mark, even for a single guide
       -- between two appliances. Only the extra spigot is duplicated.
       -- When two machines share a north/south guide the upper appliance
@@ -167,45 +173,54 @@ local function guide(net,n)
   if e.graphics_variation~=picture then e.graphics_variation=picture end
 end
 
-local function candidate(net,n)
+-- Pair the hardware independently of its current signal. A converter can
+-- change the usable distance without rebuilding either tower. The planner
+-- supplies an overlay and must never register a watch in the live network.
+function N.pair(n,nodes,overlay,watch)
   local e,d=n.e,n.dir
-  for k=1,6 do
+  -- Recognise a tower one tile past the global limit for the same
+  -- distance warning as every other colour. Never reserve that airspace.
+  for k=1,budget.max_span+1 do
     local p=shift(e.position,d,k)
-    local other=net.nodes[key(p)]
+    local i=key(p)
+    local other=overlay and overlay[i] or nodes[i]
     if other and other.kind==B then
-      if k<2 or other.e.force~=e.force or other.dir~=opposite(d) then return nil,"pair" end
-      return other,k
+      if other.e.valid and k>=budget.min_span and other.e.force==e.force and other.dir==opposite(d) then
+        n.mate,n.gap=other.e,k
+        if k>budget.max_span then n.reason="bridge-range" end
+      else n.reason="pair" end
+      return
     end
-    if (other and other.docks) or obstructed(net,e.surface,p) then return nil,"obstruction" end
+    if k>budget.max_span then break end
+    if watch then watch[i]=true end
+    local blocked,pending=grid.span_blocked(e.surface,p,other,overlay~=nil)
+    if blocked then n.reason,n.stop="obstruction",p return end
+    if watch and pending then planner.remember(pending) end
   end
-  return nil,"pair"
+  n.reason="pair"
 end
 
--- The raised case repeats the same glass-and-metal profile as the ground
--- channel. Shorten it to the visible edges of the bridge ferrules.
+-- The optical axis is 96 px above the foot in the 64 px/tile render.
+-- The glass sits 12 px from the centre toward the other tower.
+-- On the north-facing head the lid hides the last 10 px of the beam.
 local function span(list,n,hue)
   local e=n.e
   local vertical=n.dir%2==0
-  local d=vertical and 2 or 1
-  local start=shift(e.position,n.dir,n.dir==d and 0 or n.gap)
-  local low,high=vertical and .18 or .20,vertical and .33 or .20
-  local pieces=n.gap-1
-  local width=(n.gap-low-high)/pieces
-  local sx,sy=vertical and .8 or width,vertical and width or .8
-  local mask=vertical and 5 or 10
-  if not hue then
-    -- One projected silhouette meets both mast heads. Rounding each piece
-    -- separately left one-pixel seams at some zoom levels.
-    local projected=shift(start,d,n.gap*.5)
-    sprite(list,e,"bridge-span-"..mask,{projected.x+1.9304,projected.y+.1515},
-      "ground-patch-higher",{0,0,0,.46},vertical and sx or width*pieces,vertical and n.gap-.28 or sy)
-  end
-  for i=1,pieces do
-    local pt=shift(start,d,low+width*(i-.5))
-    pt.y=pt.y-1.5
-    sprite(list,e,(hue and "guide-glow-" or "bridge-span-")..mask,pt,
-      hue and "light-effect" or "higher-object-above",hue,sx,sy)
-  end
+  local axis=vertical and 2 or 1
+  local first=n.dir==axis and e or n.mate
+  local inset=12/64
+  local covered=vertical and 10/64 or 0
+  local a=shift(first.position,axis,inset)
+  a.y=a.y-1.5
+  local length=n.gap-2*inset-covered
+  local b=shift(a,axis,length)
+  local mid=shift(a,axis,length*.5)
+  local sx,sy=vertical and 1 or length,vertical and length or 1
+  local suffix=vertical and "v" or "h"
+  sprite(list,e,"bridge-beam-"..suffix,mid,"light-effect",hue,sx,sy)
+  sprite(list,e,"bridge-core-"..suffix,mid,"light-effect",nil,sx,sy)
+  sprite(list,e,"bridge-lens",a,"light-effect",hue,vertical and 1 or .82,1)
+  sprite(list,e,"bridge-lens",b,"light-effect",hue,.82,vertical and .65 or 1)
 end
 
 function N.rebuild(net)
@@ -256,18 +271,14 @@ function N.rebuild(net)
   for _,n in ipairs(guides) do guide(net,n) end
   local air={}
   for _,n in ipairs(bridges) do
-    local other,dist=candidate(net,n)
-    if not other then n.reason=dist
-    else
-      n.mate,n.gap=other.e,dist
-      if n.e.unit_number<other.e.unit_number then
-        for step=1,dist-1 do
-          local k=key(shift(n.e.position,n.dir,step))
-          if air[k] then
-            n.reason="crossing"
-            air[k].reason="crossing"
-          else air[k]=n end
-        end
+    N.pair(n,net.nodes,nil,net.watch)
+    if n.mate and not n.reason and n.e.unit_number<n.mate.unit_number then
+      for step=1,n.gap-1 do
+        local k=key(shift(n.e.position,n.dir,step))
+        if air[k] then
+          n.reason="crossing"
+          air[k].reason="crossing"
+        else air[k]=n end
       end
     end
   end
@@ -275,13 +286,36 @@ function N.rebuild(net)
     if n.mate then
       local other=net.nodes[key(n.mate.position)]
       n.reason=n.reason or other.reason
-      if not n.reason and n.e.unit_number<n.mate.unit_number then span(net.art,n) end
+      -- A facing pair can be aligned before its exit guide is built.
+      -- Only draw a laser when the incoming path has a guide at both ends.
+      local outlet=neighbor(net,n.mate.position,n.dir,n.e.force)
+      n.coupled=outlet and outlet.kind==G
     end
-    n.e.custom_status=n.reason and {diode=defines.entity_status_diode.red,
-      label={"vitrea-optics."..n.reason}} or {diode=defines.entity_status_diode.green,
-      label={"vitrea-optics.link",n.gap}}
   end
+  net.bridges=bridges
   net.dirty=false
+end
+
+-- A solve can change the wavelength without changing the map. Show the
+-- same local measurement at both heads, including on an unsuccessful hop.
+local function bridge_status(net,owners)
+  local diode=defines.entity_status_diode
+  for _,n in ipairs(net.bridges or {}) do
+    local leg=owners[n.e.unit_number] or (n.mate and owners[n.mate.unit_number])
+    local nm=leg and leg.band.nm
+    local reason=n.reason
+    if leg and leg.conflict then reason="crossing"
+    elseif leg and leg.bridge and (leg.bridge==n or leg.bridge.mate==n.e) then reason=leg.reason end
+    if n.shown_nm~=(nm or 0) or n.shown_reason~=reason then
+      n.shown_nm,n.shown_reason=nm or 0,reason
+      local text
+      if reason=="bridge-range" and nm then text=budget.span_error(nm,n.gap)
+      elseif reason then text={"vitrea-optics."..reason}
+      elseif nm then text={"vitrea-optics.span-live",nm,n.gap,budget.span[nm]}
+      else text={"vitrea-optics.link",n.gap} end
+      n.e.custom_status={diode=reason and diode.red or diode.green,label=text}
+    end
+  end
 end
 
 -- Each path is one optical leg up to a splitter, an input socket or an
@@ -440,7 +474,12 @@ local function trace(net,c,owners,preview)
         d=out
       elseif n.kind==B then
         if not leg.last_guide then return stop("socket") end
-        if n.reason then return stop(n.reason) end
+        leg.bridge=n
+        if n.reason then
+          leg.obstruction=n.stop
+          return stop(n.reason)
+        end
+        if n.gap>budget.span[band.nm] then return stop("bridge-range") end
         if cost+n.gap*step>maximum then
           local beyond=math.floor((maximum-cost)/step)+1
           dist,cost=dist+beyond,cost+beyond*step
@@ -450,6 +489,7 @@ local function trace(net,c,owners,preview)
         if visited[far.unit_number] then return stop("loop") end
         visited[far.unit_number]=true
         owners[far.unit_number]=leg
+        leg.bridge=nil
         leg.tiles[#leg.tiles+1]=n
         parts[#parts+1]=e
         parts[#parts+1]=far
@@ -460,6 +500,7 @@ local function trace(net,c,owners,preview)
       elseif n.kind==S then
         if split then return stop("split") end
         if cost>=maximum then return stop("range") end
+        leg.splitter=e.unit_number
         parts[#parts+1]=e
         local next_parts,seen={},{}
         for i,v in ipairs(parts) do next_parts[i]=v end
@@ -475,6 +516,11 @@ local function trace(net,c,owners,preview)
   return walk(shift(source.position,c.direction,1),c.direction,1,0,{},false,{},c.band,false)
 end
 
+-- A break further down the route leaves the first guide lit. An empty
+-- socket, exhausted range or a conflicting leg cannot carry the beam.
+local function carries(leg)
+  return not leg.conflict and leg.tiles[1]~=nil
+end
 local function present(c,root)
   local e=c.entity
   local minimum=1
@@ -489,20 +535,32 @@ local function present(c,root)
       for _,tile in ipairs(s.tiles) do
         if tile.kind==G then
           if tile.elbow then
-            sprite(c.graphics,e,"guide-elbow-glow-"..tile.elbow,tile.e,"higher-object-under",hue)
+            sprite(c.graphics,e,"guide-elbow-glow-"..tile.elbow,
+              {entity=tile.e,offset={0,1/64}},"object",hue)
           elseif tile.floor_mask~=0 then
-            sprite(c.graphics,e,"guide-glow-"..tile.floor_mask,tile.e,"floor",hue)
+            -- A flush socket exposes the live fibre under the casting's
+            -- shadow. A shared, raised terminal still covers its own feed.
+            local layer=tile.flush and "object-under" or "floor"
+            sprite(c.graphics,e,"guide-glow-"..tile.floor_mask,tile.e,layer,hue)
           end
-        elseif tile.kind==B then
+        elseif tile.kind==B and tile.coupled then
           span(c.graphics,tile,hue)
         end
       end
     end
     if s.branch and not reason then
       local r=storage.vitrea_switches[s.machine.unit_number]
-      if r then r.incoming=s.band.nm end
+      if r then
+        r.incoming=s.band.nm
+        r.forwarding=carries(s.children[1])
+      end
     end
     if s.children and not reason then
+      if s.machine and s.machine.name==AMP then
+        local m=storage.vitrea_converters[s.machine.unit_number]
+        local left,right=carries(s.children[1]),carries(s.children[2])
+        m.outlets=left and (right and "active" or "left") or (right and "right" or "input")
+      end
       for _,child in ipairs(s.children) do visit(child) end
       return
     end
@@ -529,14 +587,15 @@ function N.solve(net,sources)
   for id,e in pairs(net.members) do
     if e.valid and e.name==SW then
       local r=storage.vitrea_switches and storage.vitrea_switches[id]
-      if r then r.incoming=nil end
+      if r then r.incoming,r.forwarding=nil,false end
     end
     if e.valid and (e.name==XFORM or e.name==AMP) then
       local m=storage.vitrea_converters[id]
-      if m then m.seen=false end
+      if m then m.seen,m.outlets=false,nil end
     end
   end
   for i,c in ipairs(sources) do paths[i]=trace(net,c,owners) end
+  bridge_status(net,owners)
   for i,c in ipairs(sources) do
     present(c,paths[i])
     planner.update(c,paths[i])
@@ -548,7 +607,10 @@ function N.solve(net,sources)
     end
     if e.valid and (e.name==XFORM or e.name==AMP) then
       local m=storage.vitrea_converters[id]
-      if m and not m.seen then pump.set(m,nil) end
+      if m then
+        if not m.seen then pump.set(m,nil) end
+        display.update(m)
+      end
     end
   end
 end

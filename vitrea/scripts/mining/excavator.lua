@@ -419,6 +419,52 @@ end
 M.events[V.on_player_rotated_entity]=rotated
 M.events[V.on_player_flipped_entity]=rotated
 M.events[V.on_blueprint_settings_pasted]=rotated
+
+-- Restock the next tool in the slot, then the one currently cutting.
+-- The excavator's own quality does not dictate the quality of its bits.
+local function bit_quality(machine)
+  local burner=machine.burner
+  local spare=burner.inventory[1]
+  if spare.valid_for_read then return spare.quality.name end
+  local current=burner.currently_burning
+  return current and current.quality.name or "normal"
+end
+
+M.events[V.on_entity_settings_pasted]=function(ev)
+  local source,chest=ev.source,ev.destination
+  if not (source.valid and source.name==rig and chest.valid) then return end
+  local name=chest.name=="entity-ghost" and chest.ghost_name or chest.name
+  if name~="requester-chest" then return end
+  local point=chest.get_logistic_point(defines.logistic_member_index.logistic_container)
+  if not point then return end
+  local bit,quality="vitrea-diamond-drill-bit",bit_quality(source)
+  local target,slot
+  for _,section in ipairs(point.sections) do
+    if section.is_manual and section.active then
+      local filters=section.filters
+      local empty,has_bit
+      for i,filter in ipairs(filters) do
+        local item=filter.value
+        if item and item.name==bit and item.quality==quality then
+          -- Factorio rounds a scaled request of half an item up to one.
+          if (filter.min or 0)*section.multiplier>=.5 then return end
+          -- Even a zero request occupies this item/quality in its section.
+          has_bit=true
+        end
+        if not item and not empty then empty=i end
+      end
+      -- Never edit a shared logistics group or scale the two spare bits.
+      if not target and not has_bit and section.group=="" and section.multiplier==1 and (empty or #filters<1000) then
+        target,slot=section,empty or #filters+1
+      end
+    end
+  end
+  if not target then target,slot=point.add_section(),1 end
+  if target then
+    target.set_slot(slot,{value={type="item",name=bit,quality=quality,comparator="="},min=2})
+  end
+end
+
 local function mined(ev)
   local e=ev.entity
   if e and e.valid and e.name==rig then

@@ -1,4 +1,22 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.3
+Date: 2026-12-29
+  Bugfixes:
+    - Fixed a startup crash with Velora 2.4.5 when it copied the laser turret.
+  Changes:
+    - Removed advance warnings for Glass brood attacks. Normal attack alerts still work.
+    - Crystal deposits are rarer and farther apart. Small deposits of each kind are available near the landing site.
+    - Pulse accumulators now store 20 MJ at normal quality and scale like standard accumulators.
+    - Copying a Crystal excavator to a requester chest now requests diamond drill bits.
+    - Excavators start at 15 items per second for sulfur and carbon. Prismatic crystals take longer. Output is capped at 240 items per second.
+    - Adjusted intermediate production ratios, including glass and mirrors.
+    - Passive beam splitters send half the incoming signal to each output.
+    - Light bridges now project a laser over belts, pipes, inserters, chests and other low structures. You can pave underneath.
+    - Bridge spans range from 2 tiles at 400 nm to 12 tiles at 700 nm. Check existing bridges after updating.
+  Graphics:
+    - Softened the blue shoreline and added a rotating iris to the Glassworks.
+    - Lowered the Optical switch and Amplifying splitter. Illuminated paths show the active connections.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.2
 Date: 2026-12-28
   Changes:

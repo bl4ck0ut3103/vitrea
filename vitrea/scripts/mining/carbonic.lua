@@ -6,9 +6,9 @@ local start=require("shared.compact-start")
 local ore="vitrea-carbonic-crystal"
 local drill="vitrea-crystal-excavator"
 
-local function replace(s,tile,rng,show,variant)
+local function replace(s,tile,rng,show,variant,grade)
   local p=tile.position
-  local grade=sizes.pick(rng)
+  grade=grade or sizes.pick(rng)
   local amount=rng(grade.low,grade.high)*sizes.reserve(ore)
   local previous=tile.amount
   tile.destroy()
@@ -53,10 +53,10 @@ local function seam(s,area,bx,by)
   return best
 end
 
-return function(s,bx,by,area,map,orient,blocked,seed,show)
+return function(s,bx,by,area,map,orient,blocked,seed,show,outer)
   local rng=game.create_random_generator((seed+73531)%4294967296)
   local v=rng(1,10)
-  if (bx+16)^2+(by+16)^2<145^2 then
+  if not outer then
     local layout=start.layout(map)
     local x,y
     if layout==start.layouts[1] then x,y=orient(map,-70,15)
@@ -64,7 +64,7 @@ return function(s,bx,by,area,map,orient,blocked,seed,show)
     else x,y=orient(map,-20,-24) end
     if x<bx or x>=bx+32 or y<by or y>=by+32 then return end
     local coal=s.find_entity("coal",{x+.5,y+.5})
-    if coal then replace(s,coal,rng,show,v) end
+    if coal then return replace(s,coal,rng,show,v,sizes.starter) end
     return
   end
   local cells=seam(s,area,bx,by)
@@ -85,13 +85,13 @@ return function(s,bx,by,area,map,orient,blocked,seed,show)
         and s.count_tiles_filtered{area={{x-3,y-3},{x+4,y+4}},name=blocked,limit=1}==0 then
       local tile=s.find_entity("coal",{x+.5,y+.5})
       if tile and replace(s,tile,rng,show,v) then
-        if first or not want_two then return end
+        if first or not want_two then return true end
         first={x=x,y=y}
         v=(v+2)%10+1
       end
     end
   end
-  if first then return end
+  if first then return true end
   -- With no room for even one supported outcrop this was a clipped
   -- edge, not a usable field. Never touch coal from an older save.
   for _,a in ipairs(cells) do

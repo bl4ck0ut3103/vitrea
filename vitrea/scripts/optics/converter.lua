@@ -3,6 +3,7 @@
 local F=require("scripts.world.fissures")
 local net=require("scripts.optics.guide-index")
 local P=require("scripts.optics.converter-power")
+local display=require("scripts.optics.converter-display")
 local paint=require("scripts.paint")
 local control=require("scripts.optics.optical-control")
 local M={events={},demand=P.demand}
@@ -11,51 +12,12 @@ local device,load="vitrea-wavelength-converter","vitrea-converter-load"
 local amp,driver="vitrea-amplifying-splitter","vitrea-amplifier-load"
 local function state() return storage.vitrea_converters end
 local function graph(m) return storage.vitrea_optics.maps[m.surface] end
-local function off(m)
-  if m.pulse and m.pulse.valid then m.pulse.destroy() end
-  if m.hot and m.hot.valid then m.hot.destroy() end
-  m.pulse,m.hot=nil,nil
-end
 local function detach(m)
-  off(m)
+  display.clear(m)
   if m.load and m.load.valid then m.load.destroy() end
   local map=graph(m)
   if map then net.forget(map,m.id) end
   state()[m.id]=nil
-end
-local function display(m)
-  local e=m.entity
-  local live=m.powered and m.input or nil
-  if m.shown_strength==m.strength and m.shown==live and m.shown_nm==m.nm and m.shown_dir==e.direction
-      and m.shown_power==m.powered and m.shown_load==m.mw then return end
-  m.shown_strength,m.shown_load=m.strength,m.mw
-  m.shown,m.shown_nm,m.shown_dir,m.shown_power=live,m.nm,e.direction,m.powered
-  off(m)
-  local diode=defines.entity_status_diode
-  if live then
-    local hue=F.bands[m.nm].hue
-    local dir=math.floor((e.direction+2)/4)%4
-    local prefix=m.amplifier and "vitrea-amplifier-" or "vitrea-converter-"
-    m.hot=rendering.draw_sprite{sprite=prefix.."active-"..dir,surface=e.surface,
-      target={entity=e,offset={0,.015625}},render_layer="object",tint=hue}
-    m.pulse=rendering.draw_animation{animation=prefix.."pulse",surface=e.surface,
-      target={entity=e,offset={0,.015625}},render_layer="object",tint=hue}
-  end
-  if m.disabled then
-    e.custom_status={diode=diode.yellow,label={"vitrea-switch.converter-off"}}
-  elseif m.strength and m.strength<.30 then
-    e.custom_status={diode=m.powered and diode.yellow or diode.red,
-      label={"vitrea-tuning.weak-status",P.weak_percent(m.strength),math.ceil(m.mw)}}
-  elseif m.amplifier then
-    local status=not m.powered and "power" or live and "active" or "ready"
-    e.custom_status={diode=not m.powered and diode.red or live and diode.green or diode.yellow,
-      label={"vitrea-amplifier."..status,m.input or 0,math.ceil(m.mw or 100),string.format("%.1f",(m.strength or 0)*100)}}
-  elseif live then
-    e.custom_status={diode=diode.green,label={"vitrea-converter.active",live,m.nm,math.ceil(m.mw or 100)}}
-  else
-    e.custom_status={diode=m.powered and diode.yellow or diode.red,
-      label={m.powered and "vitrea-converter.ready" or "vitrea-converter.power",m.nm,math.ceil(m.mw or 100)}}
-  end
 end
 -- Keep the manual setting in its legacy blueprint slot. Never emit it on
 -- either of the input wires, even after a blueprint or settings paste.
@@ -82,7 +44,7 @@ function M.tune(e,nm)
   P.set(m,m.input,m.strength)
   local map=graph(m)
   if map then net.power(map,m.id) end
-  display(m)
+  display.update(m)
 end
 local function connect(m)
   local e=m.entity
@@ -94,24 +56,38 @@ local function connect(m)
   m.mw=nil
   P.set(m,m.input,m.strength)
 end
-local function add(e)
+local function add(e,previous)
   if not (e and e.valid and (e.name==device or e.name==amp)) then return end
   local id=e.unit_number
-  if state()[id] then off(state()[id]) end
+  if state()[id] then display.clear(state()[id]) end
   local m={entity=e,id=id,surface=e.surface.index,amplifier=e.name==amp,nm=e.name==device and read(e) or 550,powered=false,dir=e.direction}
   m.manual=m.nm
+  m.flush=m.amplifier
+  -- Keep the operating buffer until the network is solved again. Briefly
+  -- setting a loaded splitter to standby would discard most of its charge.
+  if m.amplifier and previous and previous.entity==e then
+    m.input,m.strength=previous.input,previous.strength
+  end
   state()[id]=m
   e.operable=true
   connect(m)
-  display(m)
+  display.update(m)
+  return m
 end
 function M.init()
-  for _,m in pairs(storage.vitrea_converters or {}) do off(m) end
+  local old=storage.vitrea_converters or {}
+  for _,m in pairs(old) do display.clear(m) end
   storage.vitrea_converters={}
   for _,s in pairs(game.surfaces) do
-    for _,e in ipairs(s.find_entities_filtered{name={device,amp}}) do add(e) end
+    -- Track actual assignments. A name-only lookup of the owner misses
+    -- higher quality machines and would destroy their working interfaces.
+    local used={}
+    for _,e in ipairs(s.find_entities_filtered{name={device,amp}}) do
+      local m=add(e,old[e.unit_number])
+      if m.load then used[m.load.unit_number]=true end
+    end
     for _,e in ipairs(s.find_entities_filtered{name={load,driver}}) do
-      if not s.find_entity(e.name==driver and amp or device,e.position) then e.destroy() end
+      if not used[e.unit_number] then e.destroy() end
     end
   end
 end
@@ -121,7 +97,7 @@ function M.oriented(e)
   local m=state()[e.unit_number]
   if m then
     m.dir=e.direction
-    display(m)
+    display.update(m)
   end
 end
 function M.tick(ev)
@@ -135,16 +111,21 @@ function M.tick(ev)
       local change=not m.amplifier and control.wavelength(m)
       P.set(m,m.input,m.strength)
       local map=graph(m)
-      if m.dir~=e.direction then
-        m.dir=e.direction
-        paint.sync(e,false)
-        P.set(m,nil)
+      -- Old saves cache the three raised fittings and the Y overlay.
+      -- Rebuild their network once, even without a mod version change.
+      if m.dir~=e.direction or (m.amplifier and not m.flush) then
+        m.flush=m.amplifier
+        if m.dir~=e.direction then
+          m.dir=e.direction
+          paint.sync(e,false)
+          P.set(m,nil)
+        end
         if map then net.queue(map,e,false) end
       end
       if change or before~=m.powered then
         if map then net.power(map,m.id) end
       end
-      display(m)
+      display.update(m)
     end
   end
 end

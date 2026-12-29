@@ -16,35 +16,40 @@ local function clean(r)
   for _,o in pairs(r.art) do if o.valid then o.destroy() end end
   r.art={}
 end
+local function status(r)
+  if not r.selected then return "idle" end
+  if not r.incoming then return "waiting" end
+  return r.forwarding and "active" or "blocked"
+end
 local function draw(r)
   local e=r.entity
   if r.pose==r.shown_pose and r.selected==r.shown_route and r.incoming==r.shown_nm
-      and r.command==r.shown_command and r.manual==r.shown_manual then return end
+      and r.forwarding==r.shown_forwarding and r.manual==r.shown_manual then return end
   r.shown_pose,r.shown_route,r.shown_nm=r.pose,r.selected,r.incoming
-  r.shown_command,r.shown_manual=r.command,r.manual
+  r.shown_forwarding,r.shown_manual=r.forwarding,r.manual
   clean(r)
   local selected=r.selected
   local ports=S.ports(e)
-  local band=selected and F.bands[r.incoming]
+  local band=selected and r.forwarding and F.bands[r.incoming]
   local chosen=band and band.hue or {.98,.73,.32,1}
-  if selected then
+  if band then
     r.art.lamp=rendering.draw_sprite{sprite=S.name.."-"..selected.."-"..r.pose,
       surface=e.surface,target={entity=e,offset={0,1/64}},render_layer="object",
-      tint=band and band.hue or {.52,.41,.19,1}}
+      tint=band.hue}
   end
   for _,arm in ipairs{"a","b"} do
     local pos=ports[arm]
     local lit=arm==selected
     r.art[arm]=rendering.draw_text{text=string.upper(arm),alignment="center",vertical_alignment="middle",
-      target={pos.x+.49*dx[pos.dir],pos.y+.49*dy[pos.dir]-(pos.dir%2==0 and .84 or 0)},
+      target={pos.x+dx[pos.dir],pos.y+dy[pos.dir]},
       surface=e.surface,forces={e.force},only_in_alt_mode=true,scale=.81,
       color=lit and chosen or {.9,.9,.93}}
   end
-  local reason=not selected and "idle" or band and "active" or "waiting"
+  local reason=status(r)
   e.custom_status={diode=not selected and diode.red or band and diode.green or diode.yellow,
     label={"vitrea-switch."..reason,string.upper(selected or r.manual),r.incoming or 0}}
+  return true
 end
-S.draw=draw
 local function detach(r)
   clean(r)
   local net=map(r)
@@ -57,7 +62,7 @@ local function select_output(r)
   local selection=powered and (r.command or r.manual) or nil
   if r.selected~=selection then
     r.selected=selection
-    r.incoming=nil
+    r.incoming,r.forwarding=nil,false
     local net=map(r)
     if net then index.power(net,r.id) end
   end
@@ -66,9 +71,11 @@ end
 local function sync(r)
   local e=r.entity
   local pose=S.pose(e)
-  if r.pose~=pose then
-    r.pose=pose
-    r.incoming=nil
+  -- Existing saves retain the previous raised terminals as render objects.
+  -- Rebuild just the affected networks once, even on a same-version reload.
+  if r.pose~=pose or not r.flush then
+    r.pose,r.flush,r.shown_pose=pose,true,nil
+    r.incoming,r.forwarding=nil,false
     paint.sync(e,false)
     local net=map(r)
     if net then index.queue(net,e,false) end
@@ -79,7 +86,7 @@ local function add(e)
   if not (e and e.valid and e.name==S.name) then return end
   local id=e.unit_number
   if devices()[id] then clean(devices()[id]) end
-  local row={id=id,entity=e,surface=e.surface.index,manual=S.manual(e),art={},pose=S.pose(e)}
+  local row={id=id,entity=e,surface=e.surface.index,manual=S.manual(e),art={},pose=S.pose(e),flush=true,forwarding=false}
   devices()[id]=row
   e.operable=true
   select_output(row)
@@ -91,8 +98,9 @@ function M.select(e,manual)
   local b=e.get_or_create_control_behavior()
   b.circuit_read_recipe_finished=false
   b.circuit_recipe_finished_signal={type="virtual",name=manual=="b" and "signal-B" or "signal-A",quality="normal"}
+  -- Save the button choice immediately. Commit it with the guides on the
+  -- next optical tick so the old path never blinks off before rerouting.
   row.manual=manual
-  select_output(row)
   return true
 end
 local function close(p)
@@ -108,9 +116,19 @@ local function update(p,r)
   main.pick.vt_switch_b.toggled=r.manual=="b"
   main.drive.caption={r.command and "vitrea-switch.wire" or "vitrea-switch.hand",string.upper(r.command or r.manual)}
   main.drive.style.font_color=r.command and {.52,.92,1} or {.95,.82,.59}
-  main.status.caption=not r.selected and {"vitrea-switch.idle"} or
-    {r.incoming and "vitrea-switch.active" or "vitrea-switch.waiting",string.upper(r.selected),r.incoming or 0}
-  main.status.style.font_color=not r.selected and {1,.42,.3} or r.incoming and {.65,1,.62} or {.98,.8,.39}
+  main.status.caption={"vitrea-switch."..status(r),string.upper(r.selected or r.manual),r.incoming or 0}
+  main.status.style.font_color=not r.selected and {1,.42,.3} or r.forwarding and {.65,1,.62} or {.98,.8,.39}
+end
+-- The solver runs after the switch poll. Refresh any open readout with
+-- the final path in the same tick, including changes to just the wavelength.
+function S.draw(r)
+  if not draw(r) then return end
+  for i,id in pairs(storage.vitrea_switch_windows) do
+    if id==r.id then
+      local p=game.get_player(i)
+      if p then update(p,r) end
+    end
+  end
 end
 function M.open(p,e)
   local r=devices()[e.unit_number]
@@ -195,7 +213,7 @@ for _,id in ipairs{V.on_player_rotated_entity,V.on_player_flipped_entity,
     if not r then return end
     if ev.source and ev.source.valid and ev.source.name==S.name then M.select(e,S.manual(ev.source))
     else r.manual=S.manual(e) end
-    sync(r)
+    if ev.name==V.on_player_rotated_entity or ev.name==V.on_player_flipped_entity then sync(r) end
   end
 end
 M.events[V.on_gui_opened]=function(ev)

@@ -2,7 +2,7 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-If you brought just enough carbon for one drill bit, put your first Crystal excavator on a **black Carbonic Crystal**. At the base rate, 13 cuts take 3.25 seconds and yield 260 carbon, enough for another bit. Keep a supply of tungsten plates coming from Vulcanus.
+If you brought just enough carbon for one drill bit, put your first Crystal excavator on a **black Carbonic Crystal**. At the base rate, 13 cuts take about 17.3 seconds and yield 260 carbon, enough for another bit. Keep a supply of tungsten plates coming from Vulcanus.
 
 ![A black Carbonic Crystal behind a purple prismatic formation, with yellow sulfur crystals and small shards on the right](../images/crystal-fields.jpg)
 
@@ -10,13 +10,15 @@ If you brought just enough carbon for one drill bit, put your first Crystal exca
 
 Run `/vitrea-guide` on Vitrea for nearby targets. Alt mode shows the original size of each formation. Small, medium and large deposits all take the same machine and give 20 items per cut. Size affects how long the deposit lasts.
 
-Look for violet Prismatic Crystals, yellow Sulfur Crystals and glossy black Carbonic Crystals. The black formations give you carbon directly.
+Near the landing site you'll find five small formations. Two violet Prismatic Crystals supply quartz sand and seed crystals when crushed, two yellow Sulfur Crystals sit among hand-minable shards, and one glossy black Carbonic Crystal gives you carbon directly.
+
+Farther out, groups are separated by at least one full chunk (32 tiles). Only some coal fields contain Carbonic Crystals.
 
 | Product | Per cut | Rate | Per bit |
 | --- | ---: | ---: | ---: |
 | Prismatic crystals | 5 s | 4/s | 240 |
-| Sulfur | 0.25 s | 80/s | 4,800 |
-| Carbon | 0.25 s | 80/s | 4,800 |
+| Sulfur | 1⅓ s | 15/s | 900 |
+| Carbon | 1⅓ s | 15/s | 900 |
 
 These figures assume uninterrupted cutting with a normal bit at 1 MW and no bonuses. Use ordinary drills on the coal around Carbonic Crystals and a Big mining drill on loose prismatic sand. The Crystal excavator fits over the solid formations.
 
@@ -50,15 +52,17 @@ Build it on Vitrea with a Big mining drill, 30 steel plates, 12 electric engine 
 2. Supply 1 MW at base load. Feed Diamond drill bits into the tool slot with an inserter. The machine fits a spare automatically when the current bit wears out.
 3. Put a belt directly against the arrow, running away from the machine. The outlet feeds both lanes. You can also put a chest directly against it.
 
+To have robots deliver spares, **Shift + right-click** the excavator and **Shift + left-click** a Requester chest. The chest requests two Diamond drill bits of the quality in the tool slot. If the slot is empty, it uses the bit currently cutting, or normal quality if there’s no bit at all. Pasting again keeps your existing request amount.
+
 For prism cores, crush one prismatic crystal in an assembler on Vitrea. The 16 quartz sand and two seed crystals supply two cycles of Crystal growth without washing more sand.
 
 ## Plan belt capacity
 
-An unstacked turbo belt moves 60 items/s. A base sulfur excavator produces 80/s, so its **48-slot buffer** fills by 20 items/s even with the belt running flat out. Stack height two raises the same belt to 120/s.
+A single excavator on sulfur or carbon fills both lanes of an unstacked yellow belt at 15 items/s. The **48-slot buffer** holds each batch while the belt carries it away. If the belt backs up, the excavator pauses when the buffer fills.
 
 The outlet automatically waits for a full belt stack of one item and quality. At height four, three rare crystals will sit in the buffer until a fourth arrives. Open the machine within reach and click a slot to take the whole stack, or right-click for half. A chest accepts partial stacks.
 
-Each excavator has eight module slots. Speed, mining productivity and beacons can raise output to **240 items/s**. A turbo belt stacked four high can carry that rate. Once the excavator reaches the cap, extra productivity saves the deposit.
+Each excavator has eight module slots. Speed, mining productivity and beacons can raise production to **240 items/s** across all qualities combined. A turbo belt stacked four high can carry that rate. Once the excavator reaches the cap, extra productivity saves the deposit. A newly connected chest can receive stored items faster than the machine mines them.
 
 ## Check tool life and quality
 

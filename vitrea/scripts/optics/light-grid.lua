@@ -7,23 +7,54 @@ function M.key(p) return math.floor(p.x)*stride+math.floor(p.y) end
 function M.direction(e) return math.floor((e.direction+2)/4)%4 end
 function M.shift(p,d,n) return {x=p.x+n*X[d],y=p.y+n*Y[d]} end
 
--- A recessed guide can pass below a span. Only the planner also considers
--- ghosts of permanent structures when checking the clearance.
+-- Only the planner considers ghosts of permanent structures.
 local transient={resource=true,character=true,unit=true,corpse=true,fish=true,car=true,
   ["spider-vehicle"]=true,["spider-leg"]=true,["tile-ghost"]=true,["item-entity"]=true,
   ["item-request-proxy"]=true,["construction-robot"]=true,["logistic-robot"]=true,
   ["combat-robot"]=true,["flying-text"]=true,particle=true,smoke=true,
   projectile=true,beam=true,stream=true,explosion=true,fire=true,sticker=true,
   ["highlight-box"]=true,["deconstructible-tile-proxy"]=true}
-function M.blocked(surface,p,preview)
+-- These families fit between the towers, never on a guide or a tower.
+-- Limit the footprint as well: the Spectrum Reactor is a container and
+-- several Vitrea optics use a constant combinator for their controls.
+local low={
+  ["transport-belt"]=true,["underground-belt"]=true,splitter=true,
+  ["linked-belt"]=true,loader=true,["loader-1x1"]=true,
+  pipe=true,["pipe-to-ground"]=true,["heat-pipe"]=true,["infinity-pipe"]=true,
+  inserter=true,container=true,["logistic-container"]=true,
+  ["linked-container"]=true,["infinity-container"]=true,
+  ["arithmetic-combinator"]=true,["decider-combinator"]=true,
+  ["selector-combinator"]=true,["constant-combinator"]=true,
+  ["display-panel"]=true,lamp=true
+}
+local function fits_under(name)
+  local proto=prototypes.entity[name]
+  if not low[proto.type] or proto.tile_width*proto.tile_height>2 then return false end
+  return proto.type~="constant-combinator" or name:sub(1,7)~="vitrea-"
+end
+local function blocked(surface,p,preview,span)
   if surface.get_tile(p).name=="vt-glass-crest" then return true end
+  local pending
   for _,e in ipairs(surface.find_entities_filtered{area={{p.x-.46,p.y-.46},{p.x+.46,p.y+.46}}}) do
-    if not transient[e.type] and (preview or e.type~="entity-ghost") and
-       grades.kind(grades.name(e))~="vitrea-light-guide" and e.name~="vitrea-light-fissure" then
-      local b=e.bounding_box
-      if b.right_bottom.x>b.left_top.x and b.right_bottom.y>b.left_top.y then return true end
+    if not transient[e.type] then
+      local name=grades.name(e)
+      if grades.kind(name)~="vitrea-light-guide" and name~="vitrea-light-fissure" and
+         not (span and fits_under(name)) then
+        local b=e.bounding_box
+        if b.right_bottom.x>b.left_top.x and b.right_bottom.y>b.left_top.y then
+          if preview or e.type~="entity-ghost" then return true end
+          pending=e
+        end
+      end
     end
   end
-  return false
+  return false,pending
+end
+function M.blocked(surface,p,preview)
+  return blocked(surface,p,preview,false)
+end
+function M.span_blocked(surface,p,node,preview)
+  if node and (node.kind~="vitrea-light-guide" or node.docks) then return true end
+  return blocked(surface,p,preview,true)
 end
 return M

@@ -22,8 +22,8 @@ local function hardware(mirror)
   local poses,plugs={},{}
   for i,key in ipairs{"north","east","south","west"} do
     poses[key]=art.switch(i-1,mirror)
-    local pt=art.switch_wire and art.switch_wire(i-1,mirror) or {.55,-.31}
-    plugs[i]={variation=18,main_offset=pt,shadow_offset={pt[1]+.89,pt[2]+.83},show_shadow=true}
+    local pt=art.switch_wire(i-1,mirror)
+    plugs[i]={variation=18,main_offset=pt,shadow_offset={pt[1]+.22,pt[2]+.13},show_shadow=true}
   end
   return {animation=poses},circuit_connector_definitions.create_vector(universal_connector_template,plugs)
 end

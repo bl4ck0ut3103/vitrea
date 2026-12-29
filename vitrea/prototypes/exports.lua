@@ -61,7 +61,7 @@ local pulse=building(cell,"accumulator","accumulator",10,100,30,{
   part("accumulator",10),part("battery",20),part("supercapacitor",8),
   v("resonance-crystal",2),v("induction-coil",2)})
 pulse.max_health=350
-pulse.energy_source.buffer_capacity="100MJ"
+pulse.energy_source.buffer_capacity="20MJ"
 pulse.energy_source.input_flow_limit,pulse.energy_source.output_flow_limit="10MW","25MW"
 art.install_energy()
 

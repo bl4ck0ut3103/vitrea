@@ -230,13 +230,13 @@ local function remove_fixed(s,f)
       c.leader=next(c.nests)
       local next_r=c.nests[c.leader]
       if next_r then
-        -- Preserve the exact 900-tick deadline if the announcing nest falls.
+        -- Preserve the exact 900-tick deadline if the lead nest falls.
         if r.release and next_r.slot~=r.slot then
           if s.slots[next_r.slot] then s.slots[next_r.slot][next_r.id]=nil end
           next_r.slot=r.slot
           bucket(s.slots,r.slot)[next_r.id]=next_r
         end
-        for _,k in ipairs{"alert","release","target","aim","optic","wave","samples","warned"} do next_r[k]=r[k] end
+        for _,k in ipairs{"alert","release","target","aim","optic","wave","samples","scouted"} do next_r[k]=r[k] end
       end
     end
     for key in pairs(r.guards) do
@@ -317,6 +317,8 @@ function M.init(s)
   s.raids=s.raids or {}
   s.retreats=s.retreats or {}
   for id,r in pairs(s.reefs) do
+    -- Older saves recorded the first target check as a warning stage.
+    if r.warned then r.scouted,r.warned=true,nil end
     if not eligible(r.entity) then env.unmark(r) s.reefs[id]=nil end
   end
   for _,surface in pairs(game.surfaces) do
@@ -572,10 +574,6 @@ local function growth(r,base,surface,optics)
   r.samples=samples
   return delta,target,optic
 end
-local function warn(target,base,label)
-  target.force.add_custom_alert(base,{type="item",name="vitrea-prism-turret"},
-      {"vitrea-brood."..label},true)
-end
 local function incoming(c,r,tick,surface)
   if tick>=r.release-60 then
     for _,n in pairs(c.nests) do
@@ -584,12 +582,12 @@ local function incoming(c,r,tick,surface)
   end
   if tick>=r.release then
     launch(state(),c,r,tick,env.evolution(surface),env.darkness(surface))
-    r.release,r.alert,r.target,r.optic,r.aim,r.warned=nil,0,nil,nil,nil,nil
+    r.release,r.alert,r.target,r.optic,r.aim,r.scouted=nil,0,nil,nil,nil,nil
   end
 end
-local function alarm(c,r,tick,base,surface,dark,optics)
+local function update_attack(c,r,tick,base,surface,dark,optics)
   if surface.peaceful_mode then
-    r.release,r.alert,r.target,r.optic,r.aim,r.warned=nil,0,nil,nil,nil,nil
+    r.release,r.alert,r.target,r.optic,r.aim,r.scouted=nil,0,nil,nil,nil,nil
     return
   end
   if r.release then return incoming(c,r,tick,surface) end
@@ -605,37 +603,28 @@ local function alarm(c,r,tick,base,surface,dark,optics)
   -- affects the continuously active seismic and crystal-growth senses.
   local gain=(delta+exposure*(1+.25*dark)-1)*(1+.60*dark)
   r.alert=min(180,max(0,r.alert+max(gain,-1)))
-  if r.alert<36 then r.warned=nil end
+  if r.alert<36 then r.scouted=nil end
   if r.alert<144 then return end
   c.awake=tick+3600
-  local stage=r.alert>=180 and 3 or 2
-  if (r.warned or 0)>=stage then return end
+  -- Scout once at 144 and commit at 180. Both checks can roll for a
+  -- competing Resonance beacon, so skipping the first changes raid RNG.
+  if r.alert<180 and r.scouted then return end
   local chosen=env.target(surface,origin,base.force,target,state().rng)
-  -- A diverted pack must not retain the growth chamber's priority optic.
-  if chosen~=target then optic=nil end
-  target=chosen
-  if not target or not target.valid or not base.force.is_enemy(target.force) then
+  if not chosen or not chosen.valid or not base.force.is_enemy(chosen.force) then
     r.alert=min(179,r.alert)
     return
   end
-  r.warned=stage
-  if stage==3 then
-    r.release,r.target,r.aim,r.optic=tick+900,target,target.position,optic
-    warn(target,base,"incoming")
-    target.force.play_sound{path="utility/alert_destroyed",volume_modifier=.8}
-    rendering.draw_circle{surface=surface,target=base,radius=4.3,width=6,color={1,.22,.1},
-      blink_interval=30,time_to_live=900}
-  else
-    warn(target,base,"gathering")
-    surface.play_sound{path="vitrea-night-call",position=base.position,volume_modifier=.68}
-    rendering.draw_circle{surface=surface,target=base,radius=4,width=3,color={1,.68,.18},
-      blink_interval=60,time_to_live=360}
-  end
+  if r.alert<180 then r.scouted=true return end
+  -- A diverted pack must not retain the growth chamber's priority optic.
+  if chosen~=target then optic=nil end
+  -- Keep the preparation time and the collector's W signal. Factorio
+  -- handles damage and destruction alerts when the pack reaches a target.
+  r.release,r.target,r.aim,r.optic=tick+900,chosen,chosen.position,optic
 end
 local function update(s,r,tick,optics)
   local base=r.entity
   local surface=base.surface
-  -- Never scan for growing crystals or raise new alarms outside Vitrea.
+  -- Never scan for growing crystals or schedule new raids outside Vitrea.
   -- A release already in flight still owns its original launch deadline.
   if surface.name~="vitrea" and not r.release then env.unmark(r) return end
   if surface.no_enemies_mode then base.destroy() return end
@@ -653,7 +642,7 @@ local function update(s,r,tick,optics)
     surface.play_sound{path="vitrea-night-call",position=base.position,volume_modifier=.38*dark}
     s.call=tick+2400
   end
-  alarm(c,r,tick,base,surface,dark,optics)
+  update_attack(c,r,tick,base,surface,dark,optics)
   for _,n in pairs(c.nests) do
     n.alert,n.release,n.wave=r.alert,r.release,r.wave
   end

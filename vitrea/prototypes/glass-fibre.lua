@@ -61,7 +61,8 @@ local function technology(id,prerequisites,cost,seconds,extra)
   return t.effects
 end
 local tiers={
-  {"","glass",2,data.raw.technology[prefix..base].effects},
+  -- Four Glassworks melting sand feed three drawing fibre and six tier-3 assemblers.
+  {"","glass",1.8,data.raw.technology[prefix..base].effects},
   {"clarified-","clarified-glass",4,technology("vacuum-fining",{"vitrea-optical-science-pack"},250,30)},
   {"optical-","optical-preform",8,technology("precision-fibre-optics",
     {"vitrea-vacuum-fining","vitrea-industrial-metrology","metallurgic-science-pack"},1500,60,
@@ -74,7 +75,8 @@ local tiers={
 intermediate("clarified-glass","1",4,100)
 intermediate("optical-preform","2",10,100,"vitrea")
 intermediate("ultra-low-loss-preform","3",40,25,"aquilo")
-produce("clarified-glass",12,{part("glass",8)},4)
+-- For 75% fibre, use four Glassworks for glass, three for fining and five for drawing.
+produce("clarified-glass",14.4,{part("glass",8)},4)
 local wet=produce("optical-preform",30,{part("clarified-glass",4),part("prism-core",2),fluid("water",100)},2,home)
 wet.crafting_machine_tint=autoclave
 

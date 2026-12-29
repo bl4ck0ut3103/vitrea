@@ -197,8 +197,7 @@ end
 function start.warning(t)
   patch(t,"brood-reef",-4,0,5)
   patch(t,"brood-nest",-4,0,3)
-  -- An isolated display nest keeps the guns trained on the pack. Show the
-  -- first eight runners only, with the full fifteen-second warning.
+  -- An isolated display nest keeps the guns trained on the first pack.
   t.nest=t.s.create_entity{name="vitrea-brood-nest",position=at(t,-4,0),force="neutral"}
   t.gun=build(t,"gun-turret",5.5,.5,D.west)
   t.gun.destructible=false
@@ -206,19 +205,17 @@ function start.warning(t)
   t.pack={}
 end
 function step.warning(t)
-  local age=t.age%1110
+  local age=t.age%330
   if age==0 then
     for _,e in ipairs(t.pack) do if e.valid then e.destroy() end end
     t.pack={}
     skin(t,false)
-    rendering.draw_circle{surface=t.s,target=t.nest,radius=4.3,width=6,color={1,.22,.1},
-      blink_interval=30,time_to_live=900}
+    label(t,"reef-defence")
     t.gun.insert{name="firearm-magazine",count=1}
   end
-  if age<900 and age%60==0 then label(t,"reef-time",15-age/60) end
-  if age==840 then
+  if age==60 then
     skin(t,true)
-  elseif age==900 then
+  elseif age==120 then
     label(t,"reef-attack")
     -- Stagger the first rank along the edge of the reef.
     for _,p in ipairs{{-.85,-1.8},{-1.28,-.45},{-.8,.6},{-1.32,1.85},
@@ -229,7 +226,7 @@ function step.warning(t)
         t.pack[#t.pack+1]=unit
       end
     end
-  elseif age==960 then
+  elseif age==180 then
     skin(t,false)
   end
 end

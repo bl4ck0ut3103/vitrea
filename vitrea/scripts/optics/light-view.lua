@@ -1,5 +1,8 @@
 local V={}
 local R=require("scripts.optics.light-readout")
+local limits=require("scripts.optics.light-budget")
+local share=limits.split_share
+local split_share=string.format("%.0f%%",100*share)
 local P=require("scripts.optics.light-projection")
 local F=require("scripts.world.fissures")
 local grades=require("shared.fibre-grades")
@@ -63,12 +66,33 @@ local function panel(p,r,plan,held)
   box.style.horizontally_stretchable=true
   box.style.vertical_spacing=compact and 0 or 2
   local text_width=width-50
+  if r.bridge then
+    note(box,{"entity-name.vitrea-light-bridge"},mint,text_width)
+    field(box,"band",r.nm.." nm",R.hue(r.nm))
+    if r.gap then field(box,"spacing",tr("length-value",r.gap),r.reason and warn or mint) end
+    field(box,"max-span",tr("length-value",limits.span[r.nm]),blue)
+    if r.reason then note(box,R.problem(r),warn,text_width) end
+    note(box,tr("centres"),grey,text_width)
+    return frame
+  end
+  if r.splitter then
+    local output=r.power*share
+    local value,color=R.percent(output).."%",output<.30 and warn or mint
+    note(box,{"entity-name.vitrea-beam-splitter"},mint,text_width)
+    field(box,"band",r.nm.." nm",R.hue(r.nm))
+    field(box,"input",R.percent(r.power).."%")
+    field(box,"split",split_share,amber)
+    field(box,"straight",value,color)
+    field(box,"reflected",value,color)
+    note(box,tr("split-tip"),grey,text_width)
+    return frame
+  end
   local grade=r.reason=="open" and grades.by_name[held] or nil
   local budget=R.extension(r,grade)
   local signalColor=budget.usable and (not r.precision or budget.power>=.8) and mint or warn
   local alert=plan and plan.block or r.reason and r.reason~="open"
   if alert then
-    note(box,r.reason and r.reason~="open" and {"vitrea-optics."..r.reason} or tr("blocked"),warn,text_width)
+    note(box,r.reason and r.reason~="open" and R.problem(r) or tr("blocked"),warn,text_width)
   elseif r.reason=="open" then
     note(box,tr("remaining",budget.left,budget.purity),budget.left>0 and mint or warn,text_width)
   elseif r.machine and r.machine.valid then
@@ -87,6 +111,9 @@ local function panel(p,r,plan,held)
     end
   end
   field(box,"band",r.nm.." nm",R.hue(r.nm))
+  if grades.kind(held)=="vitrea-light-bridge" or r.reason=="bridge-range" then
+    field(box,"max-span",tr("length-value",limits.span[r.nm]),blue)
+  end
   field(box,"length",tr("length-value",r.dist))
   field(box,"effective",tr("length-value",string.format("%.2f",budget.cost/grades.unit)))
   field(box,"budget",tr("points",budget.cost,r.budget),r.beyond and warn or blue)
@@ -107,7 +134,7 @@ local function panel(p,r,plan,held)
   elseif r.fault then note(box,{"vitrea-optics."..r.fault},amber,text_width) end
   if r.bends>0 then field(box,"bends",tr("loss",r.bends,string.format("%.2f",100*(1-.95^r.bends)))) end
   if r.span>0 then field(box,"spans",tr("loss",r.span,string.format("%.2f",100*(1-(1-r.loss)^(r.span_cost/grades.unit))))) end
-  if r.split then field(box,"split","45%",amber) end
+  if r.split then field(box,"split",split_share,amber) end
   if r.weak then note(box,tr("weak"),warn,text_width) end
   if plan then field(box,"guides",tr("guide-count",plan.count,plan.purity),blue) end
   if r.converter or r.amplifier then
@@ -160,14 +187,15 @@ function V.draw(p,v,rows,plan,selected)
   local focus,score
   for _,row in ipairs(rows) do
     local d=distance(row.mark,point)
-    local match=selected and R.contains(row,selected.unit_number)
+    local match,fork
+    if selected then match,fork=R.contains(row,selected.unit_number) end
     if match or (v.held and d<=112*112) then
       local rank=d+(match and -1e8 or row.reason=="open" and -1e5 or 0)
       if row.machine==selected and row.precision then
         if row.used then rank=rank-1000
         elseif row.fault=="fibre-weak" and row.power<.80 and (row.nm==400 or row.nm==700) then rank=rank-500 end
       end
-      if not score or rank<score then score,focus=rank,row end
+      if not score or rank<score then score,focus=rank,fork or row end
     end
     if (v.held or row.plan) and (not plan or plan.row.id~=row.id) and distance(row.mark,p.position)<128*128 then
       list[#list+1]={row=row,d=d}

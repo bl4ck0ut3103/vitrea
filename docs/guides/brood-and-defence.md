@@ -13,9 +13,9 @@ Bring gun turrets and magazines on your first trip. The Glass Brood takes double
 3. Cover the collectors and the guides leading to the Glassworks. A pack can head straight for the optics. Keep spare guides on hand and feed the guns from a local stock of magazines.
 4. Watch the first night before you expand. Lamps and active optics can attract the Brood after dusk, even where the vibration overlay looks clear. In full darkness the attackers also move 10% faster.
 
-## Read the warning before the swarm leaves
+## Set up an optional perimeter alarm
 
-Wire **one powered Light collector** to a programmable speaker. Set it to sound at `A ≥ 144`. Within 160 tiles the collector reports the highest alert on `A` and the earliest launch on `W`. Combining several collectors on the same wire adds their values and can set off a false alarm.
+Factorio gives you the usual alerts when the Brood damages or destroys buildings. For advance notice, wire **one powered Light collector** to a programmable speaker. Set it to sound at `A ≥ 144`. Within 160 tiles the collector reports the highest alert on `A` and the earliest launch on `W`. Combining several collectors on the same wire adds their values and can set off a false alarm.
 
 | Reading | What to do |
 | --- | --- |

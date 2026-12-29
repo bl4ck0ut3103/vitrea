@@ -4,6 +4,7 @@ local P={}
 local F=require("scripts.world.fissures")
 local grades=require("shared.fibre-grades")
 local grid=require("scripts.optics.light-grid")
+local max_span=require("scripts.optics.light-budget").max_span
 local G,B,C="vitrea-light-guide","vitrea-light-bridge","vitrea-light-collector"
 local A,X="vitrea-amplifying-splitter","vitrea-wavelength-converter"
 local W,R,H="vitrea-glassworks","vitrea-spectrum-reactor","vitrea-light-boiler"
@@ -94,7 +95,7 @@ local function connects(n,d,force)
   if n.port then return n.dir==(d+2)%4 end
   return n.kind~=B or n.dir==d
 end
-local function adjust(t)
+local function adjust(t,ghosts)
   local neighbours,bridges={},{}
   local parts={}
   local function mark(i)
@@ -106,34 +107,40 @@ local function adjust(t)
       if u and u.part then parts[u.part]=true end
     end
     local watch=t.map and t.map.watch[i]
-    if watch then parts[watch]=true end
+    if watch then
+      parts[watch]=true
+      -- The footprint index covers both towers even when a real obstacle
+      -- already breaks the span. A closer ghost may move the first stop.
+      for id in pairs(t.map.at[i] or {}) do
+        local e=t.map.units[id].e
+        if e.valid and grades.kind(e.name)==B and e.force==t.force then
+          local k=key(e.position)
+          bridges[k]=t.extra[k] or t.real[k]
+        end
+      end
+    end
+  end
+  -- The edge of a building may overlap the beam far from its optical ports.
+  if t.map and next(t.map.watch) then
+    for _,e in pairs(ghosts or {}) do
+      if e.valid and e.name=="entity-ghost" and not grades.by_name[e.ghost_name] and
+         e.force==t.force and e.surface==t.surface then
+        local box=e.bounding_box
+        for x=math.floor(box.left_top.x),math.floor(box.right_bottom.x) do
+          for y=math.floor(box.left_top.y),math.floor(box.right_bottom.y) do
+            local i=x*grid.stride+y
+            if t.map.watch[i] then mark(i) end
+          end
+        end
+      end
+    end
   end
   for i,node in pairs(t.extra) do
     mark(i)
     for d=0,3 do mark(i+steps[d]) end
     if node.kind==B then
-      -- Elevated spans have no intermediate ground nodes. A perpendicular
-      -- crossing can lie five tiles from either real pillar. Include both
-      -- real ends in the private span map before assigning air ownership.
-      local across=steps[(node.dir+1)%4]
-      for step=1,6 do
-        local cell=i+step*steps[node.dir]
-        mark(cell)
-        if step<6 then
-          for offset=-5,5 do
-            local j=cell+offset*across
-            local other=t.real[j]
-            if other and other.kind==B and other.dir%2~=node.dir%2 and other.gap then
-              local delta=steps[other.dir]
-              local relative=(cell-j)/delta
-              if relative>0 and relative<other.gap then
-                mark(j)
-                mark(j+other.gap*delta)
-              end
-            end
-          end
-        end
-      end
+      -- mark() uses the span index to find both ends of a crossing.
+      for step=1,max_span+1 do mark(i+step*steps[node.dir]) end
     end
   end
   local function at(i) return t.extra[i] or t.real[i] end
@@ -148,28 +155,27 @@ local function adjust(t)
     end
     t.extra[i]=q
   end
+  -- Blocking one span in a plan can free another far from the edited
+  -- tile. Re-evaluate the crossing pairs in the affected real components
+  -- together, without carrying a stale crossing into the overlay.
+  if next(bridges) and t.map then
+    for id in pairs(parts) do
+      local part=t.map.parts[id]
+      for _,n in ipairs(part and part.bridges or {}) do
+        if n.reason=="crossing" and n.e.valid and n.e.force==t.force then
+          local i=key(n.e.position)
+          bridges[i]=t.extra[i] or n
+        end
+      end
+    end
+  end
   -- Both directions between the same pair own one elevated span.
   local air={}
   for i,n in pairs(bridges) do
-    local q={kind=B,e=n.e,dir=n.dir,reason="pair"}
+    local q={kind=B,e=n.e,dir=n.dir}
     local delta=steps[n.dir]
-    for gap=1,6 do
-      local j=i+gap*delta
-      local other=at(j)
-      if other and other.kind==B then
-        if other.e.valid and gap>=2 and other.dir==(n.dir+2)%4 and other.e.force==t.force then
-          q.mate,q.gap,q.reason=other.e,gap,nil
-        end
-        break
-      end
-      if (other and (other.kind~=G or other.docks)) or P.blocked(t.surface,move(n.e.position,n.dir,gap)) then
-        q.reason="obstruction"
-        q.stop=move(n.e.position,n.dir,gap)
-        break
-      end
-    end
-    if n.reason=="crossing" then q.reason=n.reason end
-    if q.gap then
+    route.pair(q,t.real,t.extra)
+    if q.gap and q.gap<=max_span then
       for j=1,q.gap-1 do
         local k=i+j*delta
         local over=air[k]
@@ -230,7 +236,7 @@ local function regions(t)
     for d=0,3 do join(id,at(i+steps[d])) end
     if t.map then join(id,t.map.watch[i]) end
     if n.kind==B then
-      for j=1,6 do join(id,at(i+j*steps[n.dir])) end
+      for j=1,max_span+1 do join(id,at(i+j*steps[n.dir])) end
     end
   end
   local function add(id,token)
@@ -242,6 +248,7 @@ local function regions(t)
   end
   for i,n in pairs(t.extra) do
     local mark=n.reason or n.gap or ""
+    if n.stop then mark=mark.."/"..key(n.stop) end
     if n.kind==V then mark=selected(n.e) or "off"
     elseif n.kind==X then mark=target(n.e) end
     add(keys[i],i.."/"..(keys[i] or 0).."/"..(n.dir or 0).."/"..mark.."/"..grades.step(grades.name(n.e)))
@@ -266,7 +273,8 @@ function P.trace(surface,force,ghosts,ruler,emit,memo,devices)
   local t={surface=surface,force=force,map=map,real=map and map.nodes or {},extra={},sources={}}
   for _,e in pairs(ghosts or {}) do
     if e.valid and e.surface==surface and e.force==force then
-      if e.name=="entity-ghost" then cells(t,e)
+      if e.name=="entity-ghost" then
+        if route.member[e.ghost_name] then cells(t,e) end
       else
         -- Upgrade orders change only the private node's grade. Retain the
         -- installed entity's identity so the selected path is still found.
@@ -281,7 +289,7 @@ function P.trace(surface,force,ghosts,ruler,emit,memo,devices)
   for i,p in ipairs(ruler or {}) do
     cells(t,{name=ruler.guide or G,unit_number=-i,surface=surface,force=force,valid=true,position=p,direction=0})
   end
-  local affected=adjust(t)
+  local affected=adjust(t,ghosts)
   for id,c in pairs(s.sources) do
     if c.surface==surface.index and c.linked and c.entity.valid and c.entity.force==force then
       local unit=map and map.units[id]

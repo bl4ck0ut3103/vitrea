@@ -21,7 +21,13 @@ Build these plants in a Glassworks on Vitrea. You can ship the Solar Kiln and th
 
 Open a Dynamo or Reactor to compare **Available power** with **Grid demand**. The Solar Kiln shows **Solar input** and **Thermal storage**. A full kiln stores 24 GJ, enough for 120 seconds at 200 MW in darkness. If it runs out before dawn, check how much heat it stored during the day.
 
-For smaller outposts, a Concentrator solar panel produces 120 kW in full sun on Nauvis and 198 kW on Vitrea. A Tandem solar panel doubles both figures. A normal Pulse accumulator supplies 25 MW for four seconds from a full charge.
+For smaller outposts, a Concentrator solar panel produces 120 kW in full sun on Nauvis and 198 kW on Vitrea. A Tandem solar panel doubles both figures. A fully charged Pulse accumulator of normal quality supplies 25 MW for 0.8 seconds.
+
+## Build Resonance Chambers
+
+Each Spectrum Reactor needs two Resonance Chambers. For a continuous supply, set **five Glassworks to Thermal Matrix, three to Induction Coil and one to Resonance Chamber**. At normal quality without modules or beacons, the last machine uses 30 matrices and 12 coils every 16 seconds. Supply one Light collector, 100 prism cores and 4 cut diamonds per craft as well.
+
+Let the matrices and coils pile up for a couple of batches before starting the last machine. With the built-in productivity bonus, it makes three chambers every 32 seconds.
 
 ## Keep crystals in stock
 
@@ -45,9 +51,13 @@ Use an **Optical switch** to share a fissure between machines that run at differ
 
 Open the switch to choose its manual setting. A uses two tiles of range inside the switch. B uses three and takes a 5% turn loss. Both keep the incoming wavelength and continue the existing route.
 
-If you want two outputs at once, a passive Beam splitter passes 45% of the signal to each branch. An **Amplifying splitter** takes light at the rear and starts two full-strength beams from its sides. A **Wavelength converter** starts one full-strength beam from the front. Set its slider, or hover over it and press **Alt + W** to advance by 50 nm. After 700 nm it wraps to 400 nm.
+Follow the glowing groove on the lid to see which outlet is carrying light. The other branch stays dark. If both are dark, check the power and the input first. A **blocked** outlet means light reached the switch but could not enter the first guide on that branch.
+
+For two simultaneous outputs, a passive [Beam splitter](light-network.md#cross-or-split-a-line) sends 50% of the incoming signal to each branch. An **Amplifying splitter** takes light at the rear and starts two full-strength beams from its sides. A **Wavelength converter** starts one full-strength beam from the front. Set its slider, or hover over it and press **Alt + W** to advance by 50 nm. After 700 nm it wraps to 400 nm.
 
 Both powered devices start a fresh range allowance and keep the original collector's identity. Each path can use one converter and one amplifying splitter.
+
+The T on the Amplifying splitter shows which guides carry light. Each arm lights up when the beam enters its first guide. Open the splitter to check the two outputs by compass direction. If only one arm is lit, check the guide at the dark socket first. A break farther down the line leaves the section before the break lit.
 
 ## Budget for conversion
 
@@ -70,7 +80,7 @@ A Light collector needs 150 kW to report its readings. With the scanner off, all
 | `R` / `L` | Local vibration / artificial light after dusk |
 | `E` / `D` | Vitrea evolution / darkness, in percent |
 
-For an early warning, wire a lamp to one collector and set it to `A ≥ 144`. At 180 the nest flashes and a pack leaves 15 seconds later. Set a second lamp to `W > 0` to show when that countdown is running.
+For an early warning, wire a lamp to one collector and set it to `A ≥ 144`. At 180 the colony commits to an attack. Set a second lamp to `W > 0` to light up during the 15 seconds before the pack leaves.
 
 A **Seismic sensor** works without power on Vitrea. Open it for a storm forecast. It samples a 32 × 32 tile area once a second.
 

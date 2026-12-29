@@ -27,6 +27,14 @@ local function dirty(t)
   t.revision=t.revision+1
   if next(t.by_force) then t.by_force={} end
 end
+-- Ghost-only spans have no entry in the live network's tile index.
+function M.has_plans(index)
+  local t=state() and state().maps[index]
+  return t and next(t.ghosts)~=nil
+end
+function M.obstacle_changed(index)
+  if M.has_plans(index) then dirty(state().maps[index]) end
+end
 -- Recipe selection can change the receiver's required reference pair
 -- without changing a single node. Reuse the paths, re-evaluate the pairs.
 function M.recipe_changed(e)
@@ -63,13 +71,15 @@ local function collect(surface,force,ghosts,cells,memo,devices)
   end
   if next(ghosts) or cells then
     local unchanged={}
-    covered=P.trace(surface,force,ghosts,cells,function(c,root,nodes,saved)
-      local planned=saved or R.collect(c,root,true,nodes)
+    covered=P.trace(surface,force,ghosts,cells,function(c,root,_,saved)
+      local planned=saved or R.collect(c,root,true)
       local same=c.plans and #c.plans==#planned
       if same then
         for i,r in ipairs(planned) do
           local old=c.plans[i]
           if old.machine~=r.machine or old.reason~=r.reason or old.power~=r.power or old.step~=r.step
+            or old.blocked_span~=r.blocked_span
+            or (r.reason=="obstruction" and P.key(old.mark)~=P.key(r.mark))
             or old.cost~=r.cost or old.span_cost~=r.span_cost or not same_stage(old.converter,r.converter)
             or not same_stage(old.amplifier,r.amplifier)
             or old.dist~=r.dist or old.nm~=r.nm or P.key(old.p)~=P.key(r.p) then
@@ -227,6 +237,9 @@ local function remember(e)
   state().registry[id]=t
   dirty(t)
 end
+-- The live bridge scan also finds non-optical ghosts over its span.
+-- Track only those obstructions, using the same cleanup as optical ghosts.
+M.remember=remember
 local function changed(ev)
   local e=ev.destination or ev.ghost or ev.entity
   if not (e and e.valid) then return end
@@ -235,8 +248,7 @@ local function changed(ev)
     local v=ev.player_index and state().views[ev.player_index]
     if v and v.held then v.at=e.position end
   else
-    local t=state().maps[e.surface.index]
-    if t and next(t.ghosts) then dirty(t) end
+    M.obstacle_changed(e.surface.index)
   end
 end
 for _,id in ipairs{V.on_built_entity,V.on_robot_built_entity,V.on_space_platform_built_entity,
@@ -309,9 +321,10 @@ local function reset(ev)
 end
 M.events[V.on_pre_surface_deleted]=reset
 M.events[V.on_pre_surface_cleared]=reset
-M.events[V.on_forces_merged]=function()
+function M.invalidate()
   for _,t in pairs(state().maps) do t.memo={} dirty(t) end
 end
+M.events[V.on_forces_merged]=M.invalidate
 local function research(ev)
   if ev.research.name=="vitrea-converter-efficiency" then
     for _,t in pairs(state().maps) do dirty(t) end

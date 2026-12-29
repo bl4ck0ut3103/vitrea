@@ -16,8 +16,8 @@ device.factoriopedia_simulation=nil
 require("prototypes.optical-faces")(device,"amplifier")
 local pulse={
   type="animation",name="vitrea-amplifier-pulse",filename=art.."pulse.png",
-  width=112,height=112,frame_count=24,line_length=6,animation_speed=.2,
-  scale=.5,shift={0,-1.25-1/64},draw_as_glow=true,blend_mode="additive"
+  width=32,height=32,frame_count=24,line_length=6,animation_speed=.2,
+  scale=.5,shift={0,-1/64},draw_as_glow=true,blend_mode="additive"
 }
 
 -- Size the prototype for the peak demand including the weak-input penalty.

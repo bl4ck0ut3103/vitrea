@@ -73,8 +73,9 @@ end
 
 -- A furnace infers the recipe from the charge. The Glassworks can select
 -- either charge explicitly without gaining access to unrelated ore smelting.
+-- Speed 3 and the built-in 50% bonus give each Glassworks 1.25 glass/s.
 for _, sand in ipairs({"prismatic-sand", "quartz-sand"}) do
-  recipe(sand == "prismatic-sand" and "glass" or "glass-from-quartz", 3.2,
+  recipe(sand == "prismatic-sand" and "glass" or "glass-from-quartz", 3.6,
     {v(sand, 2)}, {
       categories = {"smelting", glassworking}, results = {v("glass", 1)},
       icons = badge("vitrea-glass", "vitrea-" .. sand),
@@ -124,7 +125,8 @@ recipe("glassworks", 10, {
   part("stone-brick", 20), part("electric-furnace", 2)
 }, {categories = {"advanced-crafting"}, surface_conditions = home})
 recipe("light-collector", 5, {v("glass", 10), part("steel-plate", 5), part("electronic-circuit", 5)})
-recipe("mirror", 1, {v("glass", 5), part("iron-plate", 2)}, {allow_productivity = true})
+-- Two assembling machines 3 use the 3.75 glass/s from three Glassworks.
+recipe("mirror", 4, {v("glass", 6), part("iron-plate", 2)}, {allow_productivity = true})
 recipe("light-guide", 1, {v("glass", 1), part("iron-plate", 2)},
   {results={v("light-guide",5)}})
 recipe("light-bridge", 3, {v("light-guide", 2), v("mirror", 2), part("steel-plate", 2)},

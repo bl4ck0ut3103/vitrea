@@ -2,7 +2,7 @@
 local small ={key="small", scale=.65, low= 250000, high= 500000}
 local medium={key="medium",scale=.82, low= 750000, high=1500000}
 local large ={key="large", scale=1,   low=2000000, high=4000000}
-local M={starter={large,small,medium},
+local M={starter=small,
   ores={["vitrea-prismatic-crystal"]="prismatic",["vitrea-sulfur-crystal"]="sulfur",
         ["vitrea-carbonic-crystal"]="carbonic"}}
 function M.reserve(name)

@@ -4,9 +4,18 @@
 local bands=require("scripts.world.fissures").bands
 local grades=require("shared.fibre-grades")
 local unit=grades.unit
-local B={}
+-- Tower centres are measured in physical tiles. Fibre grade changes the
+-- route budget, never the distance a laser can cover in open air.
+local B={split_share=.5,min_span=2,
+  span={[400]=2,[450]=3,[500]=4,[550]=6,[600]=8,[650]=10,[700]=12}}
+B.max_span=B.span[700]
+function B.span_error(nm,gap)
+  return {"vitrea-optics.span-limit",nm,gap,B.span[nm]}
+end
 function B.power(band,cost,bends,split)
-  return (1-band.loss)^(cost/unit)*.95^bends*(split==true and .45 or 1)
+  -- Each passive outlet gets half even if the other is open. A powered
+  -- stage marks an upstream fork as "spent" and starts at full strength.
+  return (1-band.loss)^(cost/unit)*.95^bends*(split==true and B.split_share or 1)
 end
 function B.measure(nm,dist,bends,split,cost,step)
   local band=bands[nm]

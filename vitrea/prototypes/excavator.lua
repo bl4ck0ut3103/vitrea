@@ -104,6 +104,7 @@ end
 local reference=data.raw["mining-drill"]["electric-mining-drill"]
 local drill={
   type="mining-drill",name=id,icon=icon,icon_size=64,
+  additional_pastable_entities={"requester-chest"},
   flags={"placeable-player","player-creation"},max_health=1500,
   build_sound=table.deepcopy(data.raw["utility-sounds"].default.build_huge),
   impact_category="metal",dying_explosion="big-explosion",
@@ -116,12 +117,12 @@ local drill={
   resource_categories={"vitrea-reef"},require_resources_to_place=true,
   resource_searching_radius=.49,resource_drain_rate_percent=100,
   quality_affects_mining_radius=false,quality_affects_module_slots=false,
-  -- The native 20-item batches take 2 / 0.4 = 5 s on prismatic formations
-  -- and 0.1 / 0.4 = 0.25 s on carbonic and sulfur formations.
+  -- The native 20-item batches take 300 ticks on prismatic formations
+  -- and 80 ticks on carbonic and sulfur formations.
   mining_speed=.4,vector_to_place_result={0,0},module_slots=8,
   -- The feed governor meters research before the engine advances. Keep
   -- even a same-tick module or beacon change below a single native cycle
-  -- (6/15 regular, 12/15 bonus). Never queue uncapped research output.
+  -- (6/80 regular, 12/80 bonus). Never queue uncapped research output.
   uses_force_mining_productivity_bonus=false,
   effect_receiver={speed_limits={low=-.8,high=5},productivity_limits={low=-.8,high=2}},
   allowed_effects={"quality","speed","productivity","pollution","consumption"},

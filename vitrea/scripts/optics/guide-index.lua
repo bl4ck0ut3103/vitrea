@@ -5,6 +5,7 @@ local route=require("scripts.optics.light-network")
 local switch=require("scripts.optics.switch-ports")
 local grades=require("shared.fibre-grades")
 local grid=require("scripts.optics.light-grid")
+local max_span=require("scripts.optics.light-budget").max_span
 local I={names=route.names,member=route.member,snap=route.snap}
 local stride,step=grid.stride,grid.steps
 local neighbors={0,-1,stride,1,-stride}
@@ -30,7 +31,7 @@ local function cells(e)
     local offset=step[grid.direction(e)]
     if name=="vitrea-light-collector" then return {k+offset} end
     local keys={k}
-    for i=1,6 do keys[i+1]=k+i*offset end
+    for i=1,max_span do keys[i+1]=k+i*offset end
     return keys
   end
   return {k}
@@ -92,6 +93,19 @@ end
 function I.power(map,id)
   local row=map.units[id]
   if row and row.part then map.solve[row.part]=true end
+end
+
+-- Re-register the whole footprint once. A saved six-tile index would miss
+-- construction, demolition and crossings on the far half of a red span.
+function I.recheck_bridges(map)
+  local towers={}
+  for _,row in pairs(map.units) do
+    if row.e.valid and grades.kind(row.e.name)=="vitrea-light-bridge" then
+      towers[#towers+1]=row.e
+    end
+  end
+  for _,e in ipairs(towers) do I.queue(map,e,false) end
+  for _,idx in pairs(map.watch) do map.dirty[idx]=true end
 end
 
 local function adjacent(map,row,visit)

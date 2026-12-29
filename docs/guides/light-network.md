@@ -42,11 +42,31 @@ The ruler stops at your pointer. Leave enough range to reach the centre of the m
 
 ## Cross or split a line
 
-You can walk across a guide. Belts, pipes, rails and buildings need their own tiles. To cross a second guide, place two Light bridges **2 to 6 tiles apart**, measured from centre to centre. Face the ends towards each other and put a guide behind each one. Only a flat guide can pass underneath. Keep its raised connectors outside the crossing.
+To run light across a belt, place a **Light bridge** tower on each side. Face them towards each other and connect a guide behind each one. Measure from the centre of one tower to the centre of the other. The minimum spacing is **2 tiles**, leaving one clear tile for the belt.
 
-To supply two Glassworks, put a **Beam splitter** on each of the two source lines. Send one branch from each source to each machine. Each branch keeps 45% of the incoming signal. You can use one passive splitter per path.
+| Incoming wavelength | Maximum centre distance | Free tiles between towers |
+|---:|---:|---:|
+| 400 nm | 2 | 1 |
+| 450 nm | 3 | 2 |
+| 500 nm | 4 | 3 |
+| 550 nm | 6 | 5 |
+| 600 nm | 8 | 7 |
+| 650 nm | 10 | 9 |
+| 700 nm | 12 | 11 |
 
-Every ordinary bend costs another 5% of the remaining signal. A 40-tile path at 550 nm through standard guides carries 66.9% straight through. With one splitter, the straight branch arrives at **30.1%**. Add one bend at the same total length and only **28.6%** arrives. The machine stops even though the path is shorter than 48 tiles.
+Each crossing uses the wavelength at its entrance. For example, a 700 nm beam can span 12 tiles before a converter. If you tune the output to 400 nm, the next pair of towers must be exactly 2 tiles apart. Higher fibre purity saves distance on the whole route. The maximum spacing of each pair stays the same.
+
+When light reaches the second tower, a laser links the two lenses. Its colour matches the incoming light. If the gap stays dark, hover over a tower in Alt mode to compare its spacing with the local limit. Check both guides and the remaining range at the first tower too.
+
+You can build either the bridge or the equipment underneath first. The span clears belts of every speed, underground belt entrances and exits, belt splitters, pipes, inserters, chests, combinators, display panels, lamps and flat Light guides. You can also pave the ground with concrete or refined concrete.
+
+Keep raised guide connectors, walls, rails, large machines and other bridges out of the span. Each tower and each ground guide still needs its own tile.
+
+To supply two Glassworks, put a **Beam splitter** on each of the two source lines. Send one branch from each source to each machine. Each outlet gets half of the signal that reaches the splitter. **80% in gives 40% at each outlet**, even if you connect only one. Both branches still count as the same source. Use at most one passive splitter per path.
+
+In **Alt mode**, hover over the splitter to see the input and both outputs at the housing. Hover over a guide on either branch to check how much reaches the far end.
+
+The splitter's side outlet has no extra bend loss. Each bend in the guides costs 5% of the remaining signal. A straight 48-tile path at 550 nm through standard guides delivers 61.7% without a splitter. With one splitter, a branch of the same total length delivers **30.9%**. Add one guide bend at that length and the signal drops to **29.3%**, just below the Glassworks threshold.
 
 If you only need one destination at a time, an [Optical switch](power-and-circuits.md#route-a-beam) avoids the split loss.
 
@@ -64,6 +84,18 @@ Fibre purity sets the range. Factorio quality is separate. A legendary 50% guide
 At 550 nm you have 48 × 30 = 1,440 points. A straight run of 20 standard tiles and 40 ultra-low-loss tiles costs 20 × 30 + 40 × 15 = 1,200 points. That's 60 physical tiles with the loss of 40 standard tiles. About 67% signal reaches the end.
 
 The fibre next to each machine also covers the distance inside its housing. On a bridge, the lower purity applies to both ends and the gap. If one end is 50% and the other is 95%, upgrade the 50% end first.
+
+## Size a production line
+
+For mirrors, feed **three Glassworks into two assembling machines 3**. Each mirror costs 6 glass and 2 iron plates. Both assemblers together use 3.75 glass per second, exactly what the three Glassworks supply. If you're making glass from stone, put two more assembling machines 3 on Stone crushing upstream.
+
+| Product | Glassworks melting sand | Glassworks refining glass | Glassworks drawing fibre | Assembling machines 3 | Output per minute |
+|---|---:|---:|---:|---:|---:|
+| Mirrors | 3 | — | — | 2 | 37.5 mirrors |
+| Standard guides (50%) | 4 | — | 3 | 6 | 2,250 guides |
+| Clarified fibre (75%) | 4 | 3 | 5 | — | 337.5 spools |
+
+These lines use normal quality machines without modules or beacons. The Glassworks delivers its 50% productivity bonus every second craft. Let a few batches collect on the belt before starting the next stage.
 
 ## Make high-purity fibre
 

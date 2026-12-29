@@ -7,10 +7,12 @@ local spectral=require("scripts.world.fissures")
 local L={}
 local amber,teal,muted={1,.72,.36},{.58,.96,.78},{.78,.81,.85}
 local topics={"light-guide","light-bridge","wavelength-converter","optical-switch","beam-splitter","light-guide"}
+-- Start the splitter exercise one tile beyond the receiver threshold.
+local split_limit=budget.measure(600,0,0,true).limit
 local function setup(s)
   if not s.lesson then s.lesson=1 end
   if not s.exercise then
-    s.exercise={nm=400,distance=s.lesson==5 and 54 or 13,bends=0,split=false,channels={},input=50,output=550,
+    s.exercise={nm=400,distance=s.lesson==5 and split_limit+1 or 13,bends=0,split=false,channels={},input=50,output=550,
       front=50,back=50,automatic=false,charge=81,manual="a",signal=0}
   end
   return s.exercise
@@ -34,7 +36,7 @@ function L.act(p,state,a,value,e)
   if a=="topic" then
     state.lesson=e.selected_index
     if state.lesson==2 then z.distance=13
-    elseif state.lesson==5 then z.distance=54 end
+    elseif state.lesson==5 then z.distance,z.bends=split_limit+1,0 end
   elseif a=="reset" then state.exercise=nil
   elseif a=="fact" then
     local obj=prototypes.entity["vitrea-"..topics[state.lesson]]
@@ -68,7 +70,8 @@ function L.draw(p,state,box,w,ui)
   ui.select(head,"topic",options,state.lesson,math.max(172,w-150))
   ui.button(head,"reset","reset")
   local n=state.lesson
-  line("task"..n,amber)
+  if n==5 then line("task5",amber,split_limit+1)
+  else line("task"..n,amber) end
   if n==1 then
     local grid=box.add{type="table",column_count=5}
     grid.style.horizontal_spacing=2
@@ -130,7 +133,7 @@ function L.draw(p,state,box,w,ui)
     line("route-"..selected,teal)
     line(z.signal==1 and z.manual=="a" and "switch-ok" or "switch-rule",muted)
   elseif n==5 then
-    choices("distance",{12,32,48,53,54})
+    choices("distance",{12,32,48,split_limit,split_limit+1})
     line("elbows",muted)
     choices("bends",{0,1,2,4})
     local leg=budget.measure(600,z.distance,z.bends,true)

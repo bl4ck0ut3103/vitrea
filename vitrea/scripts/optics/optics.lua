@@ -9,6 +9,9 @@ local converter=require("scripts.optics.converter")
 local grades=require("shared.fibre-grades")
 local pair=require("scripts.optics.fibre-pair")
 local planner=require("scripts.optics.light-planner")
+local iris=require("scripts.optics.glassworks-iris")
+local split_share=require("scripts.optics.light-budget").split_share
+local bridge_version=3
 local M={events={}}
 local V=defines.events
 local diode=defines.entity_status_diode
@@ -99,7 +102,7 @@ local function add(e)
   elseif name==POWER then
     s.reactors[id]={entity=e,hits={},incoming=0,direction=cardinal(e)}
   elseif name==SHOP or name==BOILER then
-    if s.shops[id] then set_bonus(s.shops[id],0) end
+    if s.shops[id] then set_bonus(s.shops[id],0) iris.remove(s,id) end
     s.shops[id]={entity=e,reason="unverified",hits={},incoming=0,changed=true,bonus=0}
     local r=e.get_recipe()
     e.disabled_by_script=name==BOILER or pair.needs(r and r.name)
@@ -116,7 +119,7 @@ local function remove(e)
   if map then net.queue(map,e,true) end
   if id then
     if s.sources[id] then disconnect(s.sources[id]);s.sources[id]=nil end
-    if s.shops[id] then set_bonus(s.shops[id],0) end
+    if s.shops[id] then set_bonus(s.shops[id],0) iris.remove(s,id) end
     s.shops[id]=nil
     s.reactors[id]=nil
   end
@@ -198,6 +201,17 @@ local function poll_source(c)
 end
 
 local function resolve(s)
+  -- Script-only updates can leave live routes and ghost previews cached.
+  if s.split_share~=split_share or s.bridge_version~=bridge_version then
+    if s.bridge_version~=bridge_version then
+      for _,map in pairs(s.maps) do net.recheck_bridges(map) end
+    end
+    if s.split_share~=split_share then
+      for id,c in pairs(s.sources) do net.power(s.maps[c.surface],id) end
+    end
+    planner.invalidate()
+    s.split_share,s.bridge_version=split_share,bridge_version
+  end
   for _,map in pairs(s.maps) do net.resolve(map,s.sources,report) end
 end
 
@@ -277,6 +291,7 @@ local function poll_machine(record)
     end
   end
   record.reason=reason
+  iris.sample(state(),record)
   -- The mechanical press and the growth autoclave share a blower and
   -- valve train. Only the vessel circulates liquid. The pickup follows
   -- a completed batch, so losing power cannot cause phantom deliveries.
@@ -302,6 +317,7 @@ function M.active_optics(machine)
 end
 
 function M.tick(event)
+  if event.tick%2==0 and state().irises then iris.advance(state()) end
   -- Refresh each alarm once per second, between production checks. Changes
   -- to the optical path itself still update the signals immediately.
   if event.tick%10==5 then
@@ -343,7 +359,8 @@ function M.init()
   end
   local alerts={}
   for i=5,55,10 do alerts[i]={} end
-  storage.vitrea_optics={sources={},shops={},reactors={},maps={},alerts=alerts,next_alert=5}
+  storage.vitrea_optics={sources={},shops={},reactors={},maps={},alerts=alerts,next_alert=5,
+    split_share=split_share,bridge_version=bridge_version}
   if old then
     for _,force in pairs(game.forces) do
       local tech=force.technologies["vitrea-optical-science-pack"]
@@ -370,6 +387,7 @@ function M.init()
       if not surface.find_entity(COL,e.position) then e.destroy() end
     end
   end
+  if old then iris.restore(old,state()) end
   if old and not old.maps then
     for _,force in pairs(game.forces) do
       local tech=force.technologies["vitrea-optical-processing"]
@@ -438,13 +456,18 @@ M.events[V.script_raised_teleported]=function(event)
 end
 local function changed_tiles(event)
   local map=state().maps[event.surface_index]
-  if not map then return end
+  local watched=map and next(map.watch)
+  if not watched and not planner.has_plans(event.surface_index) then return end
+  local changed=false
   for _,tile in ipairs(event.tiles) do
     if not tile.old_tile or tile.old_tile.name=="vt-glass-crest" or
        game.surfaces[event.surface_index].get_tile(tile.position).name=="vt-glass-crest" then
+      changed=true
+      if not watched then break end
       net.tile(map,tile.position.x,tile.position.y)
     end
   end
+  if changed then planner.obstacle_changed(event.surface_index) end
 end
 for _,id in ipairs{V.on_player_built_tile,V.on_robot_built_tile,V.on_player_mined_tile,
                    V.on_robot_mined_tile,V.script_raised_set_tiles} do

@@ -42,7 +42,7 @@ product(RECEIVER,"a-receiver",15,{part(MATRIX,5),part("vitrea-concentrator-solar
   part("electric-engine-unit",5)},10,100)
 product(K,"b",60,{part(RECEIVER,8),part("steel-plate",200),part("copper-plate",200),
   part("processing-unit",30)},1,1000,true)
-product(COIL,"c",20,{part("copper-cable",100),part("steel-plate",8),
+product(COIL,"c",18,{part("copper-cable",100),part("steel-plate",8),
   part("superconductor",4),part("vitrea-glass",6)},20,25)
 product(CELL,"d",30,{part("vitrea-prismatic-crystal",2),part("vitrea-prism-core",4),
   part("vitrea-industrial-diamond",1),part("vitrea-glass",8)},20,25)
@@ -50,7 +50,8 @@ product(BANK,"d-bank",20,{part("supercapacitor",8),part("processing-unit",5),
   part("steel-plate",10)},20,50)
 product(D,"e",90,{part(COIL,12),part(BANK,10),part("copper-plate",300),part("steel-plate",150),
   part("vitrea-prism-core",60),part("tungsten-plate",80)},1,1000,true)
-product(CHAMBER,"e-chamber",45,{part("vitrea-light-collector",1),part(COIL,12),part(MATRIX,30),
+-- Five Glassworks making matrices and three making coils supply one chamber craft every 16 s.
+product(CHAMBER,"e-chamber",48,{part("vitrea-light-collector",1),part(COIL,12),part(MATRIX,30),
   part("vitrea-prism-core",100),part("vitrea-cut-diamond",4)},5,200)
 product(R,"f",120,{part(CHAMBER,2),part(BANK,24),part("tungsten-plate",300),part("steel-plate",200)},1,1000,true)
 local function research(name,folder,pre,unlocks,count)

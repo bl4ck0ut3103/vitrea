@@ -2,7 +2,6 @@
 -- shoes. The castings are world-aligned. Only the optics and ports turn.
 local foundations = {
   {"light-collector", "collector", 256},
-  {"amplifying-splitter", "amplifier", 256},
   {"wavelength-converter", "converter", 384}
 }
 local root = "__vitrea__/graphics/optical-foundations/"

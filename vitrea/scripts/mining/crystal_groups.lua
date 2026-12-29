@@ -32,8 +32,25 @@ local function free(s,x,y,home)
   return clear_route(s,x,y)
 end
 
--- Neighbouring groups are at least 13 tiles apart, including diagonals.
--- The extra clearance at the origin protects the rotated starter at ±36.
+-- Only the lowest rank among nine chunks may host a wild pocket.
+-- Checking coordinates alone keeps the gap independent of exploration order.
+local function rank(seed,x,y)
+  local rng=game.create_random_generator((seed*65537+x*83492791+y*49979687+9719)%4294967296)
+  rng()
+  return rng()
+end
+
+local function isolated(seed,bx,by)
+  local here=rank(seed,bx,by)
+  for y=by-32,by+32,32 do
+    for x=bx-32,bx+32,32 do
+      if (x~=bx or y~=by) and rank(seed,x,y)<=here then return false end
+    end
+  end
+  return true
+end
+
+-- Leave room for the drill and the rotated starter at ±36.
 local function inside(value,base)
   return value>=base+(base==-32 and 9 or 6)
     and value<=base+(base==0 and 23 or 25)
@@ -49,10 +66,9 @@ local function adjacent(points,x,y)
   return near
 end
 
-local function plan(s,bx,by,markers,random,cfg,map)
+local function plan(s,bx,by,markers,random,cfg,map,outer)
   local layout=start.layout(map)
   local group_size=cfg.size or 1
-  local outer=(bx+16)^2+(by+16)^2>160^2
   local points={}
   local seen={}
   local home
@@ -75,27 +91,11 @@ local function plan(s,bx,by,markers,random,cfg,map)
     local dx=x-bx<16 and 10 or -10
     local dy=y-by<16 and 10 or -10
     add(x,y,true)
-    if #points==1 then
-      add(x+dx,y+dy,true)
-      if layout==start.layouts[1] then
-        add(x+(math.abs(x)==36 and dx or 0),y+(math.abs(y)==36 and dy or 0),true)
-      else
-        add(x+dx,y,true)
-      end
-    end
+    if #points==1 then add(x+dx,y+dy,true) end
   else
-    -- Thin whole non-starter pockets, not their individual crystals.
-    -- Use a separate per-chunk roll so retained sites have the same size
-    -- and reserves regardless of exploration order. Raising frequency
-    -- also brings back progressively more of the eligible reef pockets.
-    local frequency=outer and cfg.frequency or 1
-    local chance=math.min(.56,0.40*math.sqrt(math.max(1,math.min(6,frequency))))
-    local seed=(map.seed*65537+bx*83492791+by*49979687+9719)%4294967296
-    local roll=game.create_random_generator(seed)()
-    if roll>chance then
-      if roll>chance*1.78 or not outer then return end
-      kind=sulfur
-    end
+    if not outer then return end
+    -- Reef noise controls frequency. One in three eligible pockets is sulfur.
+    if random(1,3)==1 then kind=sulfur end
     table.sort(markers,function(a,b)
       local p,q=a.position,b.position
       return p.y<q.y or (p.y==q.y and p.x<q.x)
@@ -111,10 +111,8 @@ local function plan(s,bx,by,markers,random,cfg,map)
   end
   if #points==0 then return end
   local limit=kind==sulfur and 4 or 5
-  local wanted=home and 3 or random(2,limit)
-  -- Keep the three starter sites fixed. Change the number of neighbours
-  -- in a pocket, never the individual ore ranges or the 2–5 group limits.
-  if not home and group_size~=1 and outer then
+  local wanted=home and 2 or random(2,limit)
+  if not home and group_size~=1 then
     local weight=math.max(1/6,math.min(6,group_size))
     local target=weight<1 and 2 or limit
     local bias=weight<1 and 1-weight or 1-1/weight
@@ -130,8 +128,8 @@ local function plan(s,bx,by,markers,random,cfg,map)
     add(p.x+a,p.y+b)
   end
   if #points<2 then return end
-  for i,p in ipairs(points) do
-    local size=home and sizes.starter[i] or sizes.pick(random)
+  for _,p in ipairs(points) do
+    local size=home and sizes.starter or sizes.pick(random)
     p.amount=random(size.low,size.high)*sizes.reserve(kind)
   end
   return points,kind
@@ -143,10 +141,11 @@ local function landing_sulfur(s,bx,by,map,rng)
   if x<bx or x>=bx+32 or y<by or y>=by+32 then return end
   local u,v=orient(map,normal and -87 or -21,normal and -80 or 7)
   if free(s,x,y,true) and free(s,u,v,true) then
-    local function site(x,y,size)
+    local function site(x,y)
+      local size=sizes.starter
       return {x=x,y=y,amount=rng(size.low,size.high)*sizes.reserve(sulfur)}
     end
-    return {site(x,y,sizes.starter[3]),site(u,v,sizes.starter[1])}
+    return {site(x,y),site(u,v)}
   end
 end
 
@@ -189,11 +188,15 @@ return function(s,bx,by,show,legacy)
   local coal=not legacy and s.count_entities_filtered{area=area,name="coal",limit=1}>0
   if #candidates==0 and not (coal or home) then return end
   if #candidates>0 then s.destroy_decoratives{area=area,name=marker} end
-  -- Replaying conversion on an old chunk must not merge two groups.
-  if s.count_entities_filtered{name={ore,sulfur,"vitrea-carbonic-crystal"},area=area,limit=1}>0 then return end
+  -- The whole pocket must clear the 160-tile landing zone.
+  local outer=(bx+16)^2+(by+16)^2>180^2
   local map=s.map_gen_settings
+  if outer and not isolated(map.seed,bx,by) then return end
+  -- Keep a gap beside older, more densely populated chunks as well.
+  local check=outer and {{bx-32,by-32},{bx+64,by+64}} or area
+  if s.count_entities_filtered{name={ore,sulfur,"vitrea-carbonic-crystal"},area=check,limit=1}>0 then return end
   local seed=(map.seed+bx*73856093+by*19349663)%4294967296
-  if coal then carbonic(s,bx,by,area,map,orient,blocked,seed,show) end
+  if coal and carbonic(s,bx,by,area,map,orient,blocked,seed,show,outer) then return end
   local rng=game.create_random_generator(seed)
   local cfg=map.autoplace_controls and map.autoplace_controls.vitrea_crystal_groups
   local points,kind
@@ -201,7 +204,7 @@ return function(s,bx,by,show,legacy)
     points=landing_sulfur(s,bx,by,map,rng)
     if points then kind=sulfur end
   end
-  if not points and #candidates>0 then points,kind=plan(s,bx,by,candidates,rng,cfg or {},map) end
+  if not points and #candidates>0 then points,kind=plan(s,bx,by,candidates,rng,cfg or {},map,outer) end
   if not points then return end
   local placed={}
   for i,p in ipairs(points) do

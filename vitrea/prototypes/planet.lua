@@ -47,11 +47,11 @@ end
 local spans={["glass-crest"]=8,
              ["brood-nest"]=8,["brood-heart"]=4}
 local layer=36
-local function tile(name,template,rgb,expr)
+local function tile(name,template,rgb,expr,tint)
   local t=table.deepcopy(data.raw.tile[template])
   t.name="vt-"..name
   t.map_color=rgb
-  t.tint=nil
+  t.tint=tint
   layer=layer+1
   t.layer=layer
   -- Keep the optical placement and reserved area, sharing the surrounding
@@ -179,7 +179,8 @@ tile("mica-shale","dirt-5",{89,89,121},"2*(0.49*vt_breccia+vt_rim+0.29*vt_fold+0
 tile("quartz-dust","sand-1",{119,102,136},"3*(vt_dune>0.21)")
 tile("dune","sand-2",{139,124,161},"4*(vt_dune>0.37)")
 tile("dune-crest","sand-3",{155,144,182},"5*(vt_dune>0.55)")
-tile("lagoon-shore","dirt-3",{84,111,150},"7*(vt_oasis > -0.157+0.035*vt_grit)")
+-- Tone the blue shore material towards the surrounding mica shale, including its transitions.
+tile("lagoon-shore","dirt-3",{92,94,123},"7*(vt_oasis > -0.157+0.035*vt_grit)",{1,.84,.85})
 tile("crystal-reef","dirt-6",{97,74,120},"8*(vt_reef<0)*(vt_oasis< -0.10)")
 tile("crystal-ridge","dirt-7",{115,101,153},"10*(vt_crag>0)")
 tile("glass-crest","sand-3",{143,135,179},"11*(vt_crag>0.033)")

@@ -112,6 +112,16 @@ for i,side in pairs({[0]="north",[1]="east",[2]="south",[3]="west"}) do
   fittings[#fittings+1]=lens
 end
 data:extend{{type="sprite",name="vitrea-glassworks-fittings",layers=fittings}}
+-- Both recipe rigs include the sealed lid for idle machines and ghosts.
+-- The upper half of the sheet holds the moving insert, the lower half
+-- only the exposed melt. Its centre is (156,116) on the 448px rig.
+local function iris_layer(heat)
+  return {filename="__vitrea__/graphics/glassworks-iris.png",
+    width=112,height=112,scale=.5,shift={-68/64,-paint[shop.name].up-110/64},
+    frame_count=24,line_length=6,y=heat and 448 or 0,draw_as_glow=heat}
+end
+data:extend{{type="animation",name="vitrea-glassworks-iris",
+  layers={iris_layer(false),iris_layer(true)}}}
 local function cycle(name)
   local art=sprite(name.."-animation",paint[shop.name].size,paint[shop.name].up)
   art.frame_count=48
@@ -221,11 +231,13 @@ for mask=0,15 do
     glow.type,glow.name,glow.draw_as_glow="sprite","vitrea-guide-glow-"..mask,true
     data:extend{glow}
   end
-  if mask==5 or mask==10 then
-    local tube=table.deepcopy(base)
-    tube.type,tube.name="sprite","vitrea-bridge-span-"..mask
-    data:extend{tube}
-  end
+end
+-- Stretch the beam only along its axis. Keep the two lens flares at
+-- native size, independent of the distance between towers.
+for i,part in ipairs{"beam-h","beam-v","core-h","core-v","lens"} do
+  data:extend{{type="sprite",name="vitrea-bridge-"..part,
+    filename="__vitrea__/graphics/bridge-laser.png",size=64,x=(i-1)*64,scale=.5,
+    draw_as_glow=true,blend_mode=i>2 and "additive" or "normal"}}
 end
 -- A complete riser includes the last tile of rail. The native guide
 -- still owns the tile and its collision but must not draw a second bed.
@@ -248,7 +260,12 @@ for _,i in ipairs{0,1,2,6,7,8} do
     piece.x,piece.y=192*(i%3),192*math.floor(i/3)
     piece.type,piece.name="sprite","vitrea-guide-elbow"..suffix.."-"..i
     if suffix=="-mask" then piece.flags={"mask"} end
-    if suffix=="-glow" then piece.draw_as_glow=true end
+    if suffix=="-glow" then
+      piece.draw_as_glow=true
+      -- Cancel the one-pixel sort offset used to keep the light on its
+      -- fitting, behind any bridge tower closer to the camera.
+      piece.shift={0,-.625-1/64}
+    end
     data:extend{piece}
   end
 end

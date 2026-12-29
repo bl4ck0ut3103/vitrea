@@ -28,7 +28,8 @@ for _,v in ipairs{
   crystal.name="vitrea-"..v[1].."-crystal"
   crystal.icon="__vitrea__/icons/"..v[1].."-crystal.png"
   crystal.order="z[vitr]-d-"..v[1]
-  crystal.minable=batch(v[2],.1)
+  -- At 0.4 mining speed a batch takes 80 ticks, or 15 items per second.
+  crystal.minable=batch(v[2],8/15)
   crystal.map_color,crystal.mining_visualisation_tint=v[3],v[4]
   data:extend{crystal}
 end

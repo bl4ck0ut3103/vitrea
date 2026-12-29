@@ -20,10 +20,10 @@ local function cell(row,id,title)
   value.style.font="default-bold"
   return value
 end
-local function line(parent,id)
+local function line(parent,id,title)
   local row=parent.add{type="flow",direction="horizontal",name="vt_"..id}
   row.style.horizontally_stretchable=true
-  return cell(row,"readout",id)
+  return cell(row,"readout",title or id)
 end
 -- Lift dark channels only on the charcoal UI panel. The actual light
 -- keeps its saturated colour in guides and fracture sprites.
@@ -32,6 +32,12 @@ local function ink(band)
   return {.36+.64*rgb[1],.36+.64*rgb[2],.36+.64*rgb[3]}
 end
 local function percent(n) return string.format("%.1f",100*n) end
+local compass={[0]="north","east","south","west"}
+local function output(row,live,direction)
+  if direction then row.children[1].caption={"vitrea-tuning."..compass[direction]} end
+  row.readout.caption=live and "100%" or "0%"
+  row.readout.style.font_color=live and {.48,1,.56} or {1,.62,.35}
+end
 local function update(p,m)
   local gui=p.gui.screen[name]
   if not (gui and m and m.entity.valid and m.entity.force==p.force) then close(p) return end
@@ -54,11 +60,17 @@ local function update(p,m)
       m.command and "vitrea-switch.circuit" or "vitrea-switch.manual",m.manual}
     main.vt_control.readout.tooltip={"vitrea-switch.tuning-help"}
   end
-  main.vt_gain.readout.caption=active and "100%" or "0%"
-  main.vt_gain.readout.style.font_color=active and {.48,1,.56} or {1,.62,.35}
+  local condition=active and "active" or "standby"
   if m.amplifier then
-    main.vt_secondary.readout.caption=main.vt_gain.readout.caption
-    main.vt_secondary.readout.style.font_color=main.vt_gain.readout.style.font_color
+    local dir=math.floor((m.entity.direction+2)/4)%4
+    local left=active and (m.outlets=="active" or m.outlets=="left")
+    local right=active and (m.outlets=="active" or m.outlets=="right")
+    output(main.vt_gain,left,(dir+3)%4)
+    output(main.vt_secondary,right,(dir+1)%4)
+    if active and not (left and right) then condition=(left or right) and "single" or "input-only" end
+    active=left or right
+  else
+    output(main.vt_gain,active)
   end
   main.vt_reach.readout.caption=known and {"vitrea-tuning.distance",b.range} or "—"
   main.vt_speed.readout.caption=known and F.signed(b.bonus).."%" or "—"
@@ -75,7 +87,7 @@ local function update(p,m)
   end
   main.condition.caption=m.disabled and {"vitrea-switch.converter-off"} or
     not m.powered and {"vitrea-tuning.shortage",string.format("%.1f",m.mw or 100)}
-    or {active and "vitrea-tuning.active" or "vitrea-tuning.standby"}
+    or {"vitrea-tuning."..condition}
   main.condition.style.font_color=not m.powered and {1,.46,.32} or active and {.52,.95,.48} or {.96,.77,.38}
 end
 function M.open(p,e)
@@ -123,8 +135,7 @@ function M.open(p,e)
   end
   line(main,"gain")
   if m.amplifier then
-    main.vt_gain.children[1].caption={"vitrea-tuning.primary"}
-    line(main,"secondary")
+    line(main,"secondary","gain")
   end
   line(main,"reach")
   line(main,"speed")
