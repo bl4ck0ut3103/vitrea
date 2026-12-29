@@ -1,5 +1,6 @@
 -- The native combinator owns its wire connections and network propagation.
 -- Its one private section is output only. Never edit a player's group.
+local planet=require("scripts.world.planet")
 local panel=require("scripts.world.seismic-panel")
 local M={events=panel.events,storm=require("scripts.world.storm-cycle").storm}
 local resonance=require("scripts.world.resonance")
@@ -15,15 +16,21 @@ local floor=math.floor
 local function number(v) return math.min(2147483647,floor(v+.5)) end
 local function stop(r)
   if r.loop and r.loop.valid then r.loop.destroy() end
-  r.loop=nil
+  if r.cast and r.cast.valid then r.cast.destroy() end
+  r.loop,r.cast=nil,nil
 end
 local function drive(r)
   local e=r.entity
   if not resonance.running(e) then
-    if r.loop then stop(r) end
-  elseif not (r.loop and r.loop.valid) then
+    if r.loop or r.cast then stop(r) end
+  elseif not (r.loop and r.loop.valid and r.cast and r.cast.valid) then
+    -- A saved drive from before the shadow pass has only the body.
+    -- Start the pair on the same tick, including after a power outage.
+    stop(r)
     r.loop=rendering.draw_animation{animation="vitrea-resonance-stroke",surface=e.surface,
       target={entity=e,offset={0,1/128}},render_layer="object",animation_frame=0,animation_speed=1}
+    r.cast=rendering.draw_animation{animation="vitrea-resonance-cast",surface=e.surface,
+      target=e,render_layer="lower-object",animation_frame=0,animation_speed=1}
   end
 end
 local function output(e)
@@ -70,7 +77,7 @@ local function add(e)
   local s,id=e.surface,e.unit_number
   local slot=state.slots[id%60]
   if state.drives[id] then stop(state.drives[id]) state.drives[id]=nil end
-  if s.name~="vitrea" then
+  if not planet.is_vitrea(s) then
     slot[id]=nil
     if e.name==SENSOR then output(e) end
     e.custom_status=nil
@@ -101,14 +108,14 @@ end
 function M.init()
   panel.init()
   reset()
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   if s then
     for _,e in ipairs(s.find_entities_filtered{name={SENSOR,BEACON}}) do add(e) end
   end
 end
 local function cleared(ev)
   local s=game.surfaces[ev.surface_index]
-  if s and s.name=="vitrea" then reset() end
+  if planet.is_vitrea(s) then reset() end
 end
 M.events[V.on_pre_surface_deleted]=cleared
 M.events[V.on_surface_cleared]=cleared
@@ -133,7 +140,7 @@ function M.tick(ev)
   -- thousands of combinators in one frame when the weather changes.
   local slot=state.slots[ev.tick%60]
   if not next(slot) then return end
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   if s then update(slot,s,M.storm(s,ev.tick)) end
 end
 return M

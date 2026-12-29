@@ -2,23 +2,18 @@ local R={}
 local P=require("scripts.optics.light-projection")
 local B=require("scripts.optics.light-budget")
 local grades=require("shared.fibre-grades")
-local pair=require("scripts.optics.fibre-pair")
+local receiver=require("scripts.optics.fibre-pair")
+local S=require("shared.spectral")
 local pump=require("scripts.optics.converter-power")
 local F=require("scripts.world.fissures")
 local G,A,X="vitrea-light-guide","vitrea-amplifying-splitter","vitrea-wavelength-converter"
 local H,W="vitrea-light-boiler","vitrea-glassworks"
 local V="vitrea-optical-switch"
 local function percent(power)
-  if power<.30 then return pump.weak_percent(power) end
-  if power<.80 and power>=.79995 then return "79.99" end
+  if power<S.threshold then return pump.weak_percent(power) end
   return string.format("%.2f",power*100)
 end
 R.percent=percent
-local function recipe(e)
-  local r=e.get_recipe()
-  return r and r.name
-end
-function R.precision(e) return recipe(e)==pair.precision end
 -- Unconnected transmitters inherit the first guide's material. Changing
 -- the cursor never changes what a completed segment has already spent.
 function R.extension(r,grade)
@@ -140,51 +135,53 @@ function R.contains(row,id)
   end
   return false
 end
--- Report the selected pair's growth bonus, never the sum of two rays.
--- Multiple branches of one collector still constitute only one source.
-function R.pairs(rows)
+function R.live(e)
+  local record=storage.vitrea_optics.shops[e.unit_number]
+  return record and record.hits or {},record and record.weak_hits,record and record.active_hit
+end
+function R.blank(e)
+  local live,weak=R.live(e)
+  return {blank=true,kind=W,machine=e,plan=e.name=="entity-ghost" or #live>0 or weak~=nil,
+    live_count=#live,input_count=0,sockets={},fault="single-missing"}
+end
+-- Evaluate the complete projection once per receiver. Retain the measured
+-- signal at each port, including weak arrivals, without retaining paths or
+-- creating cycles between cached rows. Only the solver selects active rays.
+function R.receivers(rows)
   local receivers={}
   for _,row in ipairs(rows) do
     if (row.kind==W or row.kind==H) and row.machine.valid then
-      if row.kind==W then
-        local live=storage.vitrea_optics.shops[row.machine.unit_number]
-        row.live_count=live and #live.hits or 0
-        row.precision=R.precision(row.machine)
+      local id=row.machine.unit_number
+      local group=receivers[id] or {rows={},rays={},count=0}
+      receivers[id]=group
+      group.rows[#group.rows+1]=row
+      -- Weak paths explain a failure but do not count as live inputs.
+      if not row.reason then group.count=group.count+1 end
+      if not row.reason or (row.kind==W and row.reason=="weak") then
+        group.rays[#group.rays+1]=row
       end
-      if not row.reason then
-        local id=row.machine.unit_number
-        local group=receivers[id] or {}
-        receivers[id]=group
-        group[#group+1]=row
-      end
+      if row.plan then group.plan=true end
     end
   end
   for _,group in pairs(receivers) do
-    local best,fault,left,right
-    local projected=false
-    for _,a in ipairs(group) do
-      projected=projected or a.plan
-      if a.kind==H then
-        best=math.max(best or -100,a.bonus)
+    local first=group.rows[1]
+    if first.kind==W then
+      local live=#R.live(first.machine)
+      local _,fault,best,active=receiver.select(group.rays)
+      local sockets={}
+      for _,r in ipairs(group.rows) do
+        r.live_count,r.input_count=live,group.count
+        r.receiver_plan=group.plan or live~=group.count
+        r.speed,r.fault,r.used=best,fault,r==active
+        r.sockets=sockets
+        if not r.reason or r.reason=="weak" then
+          sockets[r.direction]={nm=r.nm,power=r.power,used=r.used}
+        end
       end
-    end
-    if group[1].kind==W then
-      local parts
-      parts,fault,best,left,right=pair.select(group,group[1].precision and pair.precision)
-    end
-    for _,r in ipairs(group) do
-      r.speed=best
-      if r.kind==W then
-        r.input_count=#group
-        r.pair_plan=projected
-        r.used=r==left or r==right
-      end
-      if not best then r.fault=fault end
-    end
-  end
-  for _,row in ipairs(rows) do
-    if row.kind==W and row.reason and row.machine.valid then
-      row.input_count=#(receivers[row.machine.unit_number] or {})
+    else
+      local best
+      for _,r in ipairs(group.rays) do best=math.max(best or -100,r.bonus) end
+      for _,r in ipairs(group.rays) do r.speed=best end
     end
   end
 end

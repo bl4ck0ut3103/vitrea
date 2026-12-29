@@ -1,6 +1,6 @@
 {
   "name": "vitrea",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "title": "Vitrea • Precision optics",
   "author": "Vitrea",
   "homepage": "https://github.com/bl4ck0ut3103/vitrea",
@@ -8,9 +8,9 @@
   "dependencies": [
     "base >= 2.1.0",
     "space-age >= 2.1.0",
-    "vitrea-graphics-1 = 1.0.3",
-    "vitrea-graphics-2 = 1.0.3"
+    "vitrea-graphics-1 = 1.1.0",
+    "vitrea-graphics-2 = 1.1.0"
   ],
   "space_travel_required": true,
-  "description": "Research the Big mining drill on Vulcanus to discover Vitrea. Approach from Vulcanus or Gleba and import metals and rocket components. Harvest prismatic sand and cut towering crystals with diamond drill bits. Draw glass fibre, grow prism cores and refine the best preforms on Aquilo. Combine four grades of optical guides and bridges with switches and converters. Forecast resonance storms, defend your outposts against the Glass brood and export optical technology to other planets."
+  "description": "Build a factory powered by light on Vitrea, a new planet for Space Age. Mine towering crystals with diamond drill bits and route beams from glowing fissures to your Glassworks. Grow prism cores, ship optical science home and hold the line against the Glass Brood with Shotgun Turrets. In 1.1.0, every Glassworks recipe needs one beam at 30% strength or higher."
 }

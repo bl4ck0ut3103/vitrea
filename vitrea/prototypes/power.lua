@@ -145,8 +145,9 @@ local function loop(key,src,w,h,cols,count,up,speed,blend)
     width=w,height=h,frame_count=count,line_length=cols,scale=.5,animation_speed=speed,
     shift={0,-up-3/64},draw_as_glow=true,blend_mode=blend or "normal"}}
 end
-loop("heat","kiln/active",192,256,4,16,2.5,.36)
-loop("run","dynamo/run",192,192,6,24,.5,.5)
-loop("exchange","dynamo/exchange",192,192,6,24,.5,.5)
+-- Keep the receiver's original 16 / .36 tick period at the higher sample rate.
+loop("heat","kiln/active",192,256,9,45,2.5,45*.36/16)
+loop("run","dynamo/run",192,192,8,48,.5,1)
+loop("exchange","dynamo/exchange",192,192,12,96,.5,1)
 loop("loaded","dynamo/loaded",192,192,1,1,.5,1)
-loop("pulse","spectrum/pulse",128,128,8,16,1.25,.5,"additive")
+loop("pulse","spectrum/pulse",128,128,8,32,1.25,1,"additive")

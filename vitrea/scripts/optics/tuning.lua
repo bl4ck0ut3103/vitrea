@@ -38,9 +38,13 @@ local function output(row,live,direction)
   row.readout.caption=live and "100%" or "0%"
   row.readout.style.font_color=live and {.48,1,.56} or {1,.62,.35}
 end
+-- The active view can be remote while the character stays on another planet.
+local function accessible(p,m)
+  return m and m.entity.valid and m.entity.force==p.force and m.entity.surface==p.surface
+end
 local function update(p,m)
   local gui=p.gui.screen[name]
-  if not (gui and m and m.entity.valid and m.entity.force==p.force) then close(p) return end
+  if not (gui and gui==p.opened and accessible(p,m)) then close(p) return end
   local b=F.bands[m.nm]
   local main=gui.main
   local active=m.input and m.powered
@@ -92,7 +96,7 @@ local function update(p,m)
 end
 function M.open(p,e)
   local m=storage.vitrea_converters[e.unit_number]
-  if not m or e.force~=p.force then p.opened=nil return end
+  if not accessible(p,m) then p.opened=nil return end
   close(p)
   local gui=p.gui.screen.add{type="frame",name=name,direction="vertical"}
   gui.style.width=408
@@ -178,9 +182,15 @@ M.events[V.on_gui_value_changed]=function(ev)
   if not ev.element.valid or ev.element.name~="vitrea_nm" then return end
   local p=game.get_player(ev.player_index)
   local m=storage.vitrea_converters[storage.vitrea_windows[p.index]]
-  if not m or not m.entity.valid or m.entity.force~=p.force then close(p) return end
+  if not accessible(p,m) then close(p) return end
+  local gui=p.gui.screen[name]
+  if not gui or gui~=p.opened or m.amplifier or ev.element~=gui.main.vitrea_nm then return end
   converter.tune(m.entity,math.floor(ev.element.slider_value+.5))
   update(p,m)
+end
+M.events[V.on_player_changed_surface]=function(ev)
+  local id=storage.vitrea_windows[ev.player_index]
+  if id then update(game.get_player(ev.player_index),storage.vitrea_converters[id]) end
 end
 M.events[V.on_player_removed]=function(ev) storage.vitrea_windows[ev.player_index]=nil end
 function M.tick(ev)

@@ -18,3 +18,5 @@ Both source recordings are released under [CC0 1.0](https://creativecommons.org/
 ## Glass Brood
 
 Vitrea's original recorded creature effects supply the skitter, breath, slate, glass, chirr and snarl layers. The edited sounds create the two nesting calls, movement loops, shard impacts, worm attacks and deaths, carrier movements, burrowing and the distant nocturnal call.
+
+The Crystal Swarmhost uses original synthesized sounds for its breathing, footsteps, opening plates, hatchlings, bite and death. Filtered noise gives the plates a rough scrape and short resonances give the shell its glassy ring.

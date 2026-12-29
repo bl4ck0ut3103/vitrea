@@ -1,15 +1,18 @@
--- Turrets are tinted by the engine. Other Vitrea buildings need one
--- static enamel layer, attached to the entity so it follows its lifetime.
+-- Enamel follows the building's lifetime. Turrets also carry a rotating
+-- layer for the owner's colour on the head.
 local M={events={}}
 local V=defines.events
 local fibre=require("shared.fibre-grades")
 local guide=fibre.list[1].guide
-local turret="vitrea-prism-turret"
+local crowns={
+  ["vitrea-prism-turret"]="vitrea-prism-crown",
+  ["vitrea-shotgun-turret"]="vitrea-shotgun-crown"
+}
 local specs={}
 for name,spec in pairs(require("shared.paint-spec")) do specs[name]=spec end
 local switch=require("scripts.optics.switch-ports")
 specs[switch.name]={directional=true}
-specs[turret]={directional=false}
+for name in pairs(crowns) do specs[name]={directional=false} end
 specs["vitrea-wavelength-converter"]={directional=true}
 specs["vitrea-amplifying-splitter"]={directional=true}
 for _,name in ipairs{"vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor"} do
@@ -27,6 +30,7 @@ local function state()
   return storage.vitrea_paint
 end
 local function sprite(e)
+  if crowns[e.name] then return "vitrea-prism-turret-paint-0" end
   if e.name==switch.name then return switch.name.."-paint-"..switch.pose(e) end
   local i=specs[e.name].directional and math.floor((e.direction+2)/4)%4 or 0
   if e.name=="vitrea-wavelength-converter" then return "vitrea-converter-mask-"..i end
@@ -101,23 +105,55 @@ local function sun(surface)
   local noon=t>.5 and t-1 or t
   return math.max(0,math.min(6,math.floor(3.5+noon*12)))
 end
-local function pose(row,index,move)
-  local e=row.entity
-  local function art(key)
-    return e.name.."-"..key.."-"..index
-  end
+local solar={}
+for step=0,24 do
+  local prefix="vitrea-concentrator-solar-panel-"
+  local stop=math.floor((step+2)/4)
+  local parked=step%4==0
+  solar[step]={
+    body=prefix..(parked and "angle-"..stop or "tilt-"..step),
+    shade=prefix..(parked and "shade-"..stop or "cast-"..step),
+    paint=prefix.."paint-"..stop,angle=stop
+  }
+end
+local function pose(row,step)
+  local e,frame=row.entity,solar[step]
   if not row.trough then
-    row.trough=rendering.draw_sprite{sprite=art("angle"),target=e,
+    row.trough=rendering.draw_sprite{sprite=frame.body,target=e,
       surface=e.surface,render_layer="object"}
-    row.shade=rendering.draw_sprite{sprite=art("shade"),target=e,
+    row.shade=rendering.draw_sprite{sprite=frame.shade,target=e,
       surface=e.surface,render_layer="lower-object"}
   else
-    row.trough.sprite=art("angle")
-    row.shade.sprite=art("shade")
+    row.trough.sprite=frame.body
+    row.shade.sprite=frame.shade
   end
-  row.layer.sprite=art("paint")
-  row.angle=index
-  if move then e.surface.play_sound{path="vitrea-works-Track",position=e.position} end
+  -- The enamel is on the fixed supports, outside the rotating troughs.
+  if row.angle~=frame.angle then
+    row.layer.sprite=frame.paint
+    row.angle=frame.angle
+  end
+end
+local function turn(field,start)
+  if not field.surface.valid or not next(field.members) then return end
+  local goal=field.angle*4
+  local step=field.step+(goal>field.step and 1 or -1)
+  local audible=start and {}
+  for _,r in pairs(field.members) do
+    if r.entity.valid and r.layer.valid and r.trough.valid and r.shade.valid then
+      pose(r,step)
+      if audible then
+        -- Share one servo sound per chunk at the start of the entire slew.
+        local p=r.entity.position
+        local key=math.floor(p.x/32)*65536+math.floor(p.y/32)
+        if not audible[key] then
+          field.surface.play_sound{path="vitrea-works-Track",position=p}
+          audible[key]=true
+        end
+      end
+    end
+  end
+  field.step=step~=goal and step or nil
+  return field.step
 end
 local function detach(r)
   for _,o in ipairs{r.layer,r.trough,r.shade} do if o.valid then o.destroy() end end
@@ -142,7 +178,7 @@ local function attach(e,owner)
   -- objects still occlude it. The sprite shift cancels this vertical offset.
   local layer=rendering.draw_sprite{
     sprite=sprite(e),target={entity=e,offset={0,1/64}},surface=e.surface,
-    tint=tint(e,owner),render_layer=e.name==turret and "lower-object" or "object"
+    tint=tint(e,owner),render_layer=crowns[e.name] and "lower-object" or "object"
   }
   local row={entity=e,owner=owner,layer=layer,sockets=old and old.sockets}
   rows[id]=row
@@ -151,8 +187,8 @@ local function attach(e,owner)
   if passive[e.name] or e.name=="vitrea-diamond-press" or e.name=="vitrea-light-boiler" then
     state().passive[id]=row
   end
-  if e.name==turret then
-    row.crown=rendering.draw_animation{animation="vitrea-prism-crown",surface=e.surface,
+  if crowns[e.name] then
+    row.crown=rendering.draw_animation{animation=crowns[e.name],surface=e.surface,
       target={entity=e,offset={0,1/64}},orientation_target=e,use_target_orientation=true,
       render_layer="higher-object-under",tint=tint(e,owner)}
   end
@@ -167,7 +203,7 @@ local function attach(e,owner)
     fields[index]=field
     row.field,row.id=field,id
     field.members[id]=row
-    pose(row,field.angle,false)
+    pose(row,field.step or field.angle*4)
   end
 end
 function M.init()
@@ -279,6 +315,14 @@ function M.tick(ev)
   -- A script can assign force.custom_color without a player colour event.
   -- Check only forces in steady state, never iterate the buildings per tick.
   local s=state()
+  -- A full end-to-end slew lasts 24 ticks, shorter than the sun sample.
+  -- Parked fields require no additional scans or per-panel callbacks.
+  if s.turning then
+    for index,field in pairs(s.turning) do
+      if not turn(field,false) then s.turning[index]=nil end
+    end
+    if not next(s.turning) then s.turning=nil end
+  end
   if ev.tick%30~=0 then return end
   for index,field in pairs(s.fields) do
     if not field.surface.valid or not next(field.members) then
@@ -286,16 +330,10 @@ function M.tick(ev)
     else
       local angle=sun(field.surface)
       if angle~=field.angle then
-        field.angle=angle
-        local audible={}
-        for _,r in pairs(field.members) do
-          if r.entity.valid and r.layer.valid and r.trough.valid and r.shade.valid then
-            -- Share a servo sound within each chunk of a large solar farm.
-            local p=r.entity.position
-            local key=math.floor(p.x/32)*65536+math.floor(p.y/32)
-            pose(r,angle,not audible[key])
-            audible[key]=true
-          end
+        field.step,field.angle=field.angle*4,angle
+        if turn(field,true) then
+          s.turning=s.turning or {}
+          s.turning[index]=field
         end
       end
     end

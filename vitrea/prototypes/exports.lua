@@ -32,13 +32,13 @@ local function building(key,type,base,stack,weight,duration,ingredients,count)
   end
   item.place_result,item.stack_size,item.weight=name,stack,weight*kg
   item.default_import_location="vitrea"
-  item.order=item.order.."-vitrea"
-  entity.minable.result=name
+  item.order=(item.order or base).."-vitrea"
+  entity.minable=entity.minable or {mining_time=.2}
+  entity.minable.results,entity.minable.result,entity.minable.count=nil,name,nil
   entity.next_upgrade=nil
   data:extend{item,entity,{type="recipe",name=name,enabled=false,
     ingredients=ingredients,results={part(name,count or 1)},energy_required=duration,
     categories={"crafting"},allow_quality=true,allow_productivity=false}}
-  if not source.next_upgrade and source.fast_replaceable_group then source.next_upgrade=name end
   return entity
 end
 
@@ -70,13 +70,23 @@ local barrier=building(wall,"wall","stone-wall",100,10,5,{
 local door=building(gate,"gate","gate",50,20,4,{
   part("gate",1),part("steel-plate",2),v("glass",3),v("prism-core",1)})
 barrier.max_health,door.max_health=800,700
-for _,entity in ipairs{barrier,door} do
-  for _,resistance in pairs(entity.resistances) do
-    if resistance.type=="physical" then resistance.decrease,resistance.percent=5,30
-    elseif resistance.type=="explosion" then resistance.decrease,resistance.percent=15,45
-    elseif resistance.type=="acid" then resistance.percent=85
-    elseif resistance.type=="laser" then resistance.percent=90 end
+local function reinforce(entity,kind,percent,decrease)
+  local list=entity.resistances
+  for _,resistance in ipairs(list) do
+    if resistance.type==kind then
+      resistance.percent=percent
+      if decrease then resistance.decrease=decrease end
+      return
+    end
   end
+  list[#list+1]={type=kind,percent=percent,decrease=decrease}
+end
+for _,entity in ipairs{barrier,door} do
+  entity.resistances=entity.resistances or {}
+  reinforce(entity,"physical",30,5)
+  reinforce(entity,"explosion",45,15)
+  reinforce(entity,"acid",85)
+  reinforce(entity,"laser",90)
 end
 
 -- The collision geometry, foundations, status lamps, rail beds and gate
@@ -87,23 +97,36 @@ pv.picture={layers={
   {filename=dir.."tandem.png",width=224,height=224,shift={0,-.25},scale=.5},
   {filename=dir.."tandem-shadow.png",width=448,height=256,shift={1.5,0},scale=.5,draw_as_shadow=true}
 }}
+-- Graphic replacements may supply single sprites or reuse one table for
+-- several orientations. Give each orientation its own set of layers.
+local function layers_for(owner,key)
+  local graphic=owner[key]
+  if not graphic then return end
+  local layers=table.deepcopy(graphic.layers or {graphic})
+  owner[key]={layers=layers}
+  return layers
+end
 for i,key in ipairs{"single","straight_vertical","straight_horizontal","corner_right_down",
     "corner_left_down","t_up","ending_right","ending_left"} do
-  local layers=barrier.pictures[key].layers
-  layers[#layers+1]={filename=dir.."wall.png",width=128,height=128,x=(i-1)*128,
-    repeat_count=layers[1].variation_count,shift={0,-.25},scale=.5}
+  local layers=layers_for(barrier.pictures,key)
+  if layers then
+    layers[#layers+1]={filename=dir.."wall.png",width=128,height=128,x=(i-1)*128,
+      repeat_count=layers[1].variation_count,shift={0,-.25},scale=.5}
+  end
 end
 for _,axis in ipairs{"vertical","horizontal"} do
   local horizontal=axis=="horizontal"
   for _,side in ipairs{"","left","right"} do
     local track=side~=""
     local attribute=track and axis.."_rail_animation_"..side or axis.."_animation"
-    local layers=door[attribute].layers
-    local slug=track and not horizontal and "rail-vertical" or axis
-    layers[#layers+1]={filename=dir.."gate-"..slug..".png",width=128,
-      height=224,line_length=8,frame_count=16,shift={0,horizontal and .125 or 0},scale=.5}
-    layers[#layers+1]={filename=dir.."sleeve.png",width=128,height=128,x=horizontal and 128 or 0,
-      repeat_count=16,shift={0,-.25},scale=.5}
+    local layers=layers_for(door,attribute)
+    if layers and layers[1].frame_count==16 then
+      local slug=track and not horizontal and "rail-vertical" or axis
+      layers[#layers+1]={filename=dir.."gate-"..slug..".png",width=128,
+        height=224,line_length=8,frame_count=16,shift={0,horizontal and .125 or 0},scale=.5}
+      layers[#layers+1]={filename=dir.."sleeve.png",width=128,height=128,x=horizontal and 128 or 0,
+        repeat_count=16,shift={0,-.25},scale=.5}
+    end
   end
 end
 
@@ -113,13 +136,15 @@ end
 local native=data.raw.item["processing-unit"]
 data:extend{{type="recipe",name=V..chip,enabled=false,icon=icon(chip),icon_size=64,
   localised_name={"recipe-name."..V..chip},localised_description={"recipe-description."..V..chip},
-  categories={"crafting-with-fluid","electromagnetics"},subgroup=native.subgroup,order=native.order.."-vitrea",
+  categories={"crafting-with-fluid","electromagnetics"},subgroup=native.subgroup,
+  order=(native.order or native.name).."-vitrea",
   ingredients={part("electronic-circuit",24),part("advanced-circuit",3),v("prism-core",1),
     {type="fluid",name="sulfuric-acid",amount=10}},
   results={part("processing-unit",2)},energy_required=16,allow_quality=true,
   allow_productivity=true,maximum_productivity=1.25,auto_recycle=false}}
-local productivity=data.raw.technology["processing-unit-productivity"].effects
-productivity[#productivity+1]={type="change-recipe-productivity",recipe=V..chip,change=.1}
+local bonus={type="change-recipe-productivity",recipe=V..chip,change=.1}
+require("prototypes.integration").append_once(data.raw.technology["processing-unit-productivity"],
+  "effects",bonus,function(effect) return effect.type==bonus.type and effect.recipe==bonus.recipe end)
 
 local function research(key,prerequisites,unlocks,count,time,extra)
   local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1}}

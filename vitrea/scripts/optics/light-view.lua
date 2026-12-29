@@ -6,10 +6,12 @@ local split_share=string.format("%.0f%%",100*share)
 local P=require("scripts.optics.light-projection")
 local F=require("scripts.world.fissures")
 local grades=require("shared.fibre-grades")
+local S=require("shared.spectral")
 local mint,amber,warn={.51,1,.76},{1,.82,.39},{1,.49,.33}
 local blue={.51,.85,1}
 local grey={.81,.83,.86}
 local A,X="vitrea-amplifying-splitter","vitrea-wavelength-converter"
+local W="vitrea-glassworks"
 local window="vitrea_light_plan"
 local function tr(id,...) return {"vitrea-planner."..id,...} end
 local function field(box,id,value,color)
@@ -46,26 +48,81 @@ local function station(box,r,k,stage,width,grade)
     end
   end
 end
+-- The solver records travel direction. A southbound beam reaches the
+-- north port. Compare a planned change with the live value on that port.
+local function receiver(box,r,projected,width)
+  local counts=projected and tr("planned-count",r.live_count,r.input_count)
+    or tr("live-count",r.live_count)
+  field(box,"inputs",counts,r.speed and mint or amber)
+  if r.fault then
+    note(box,S.status(r.fault),amber,width)
+  else
+    note(box,S.requirement(),blue,width)
+  end
+  local live,active={}
+  if projected and r.machine.valid then
+    local hits,weak
+    hits,weak,active=R.live(r.machine)
+    for _,hit in ipairs(hits) do live[hit.dir]=hit end
+    for _,ray in ipairs(weak or {}) do live[ray.direction]=ray end
+  end
+  local function strength(ray)
+    return ray and tr("strength",ray.nm,R.percent(ray.power)) or "–"
+  end
+  local function side(i) return tr("side-"..(i%4)) end
+  for i=0,3 do
+    local dir=(i+2)%4
+    local ray,current=r.sockets[dir],live[dir]
+    -- If only the selected source changes, label the existing reading once.
+    -- A second reading is useful only when the signal itself will change.
+    local changed=projected and (not current or not ray or ray.nm~=current.nm
+      or ray.power~=current.power)
+    if current and changed then
+      field(box,tr(current==active and "live-used-side" or "live-side",side(i)),strength(current),grey)
+    end
+    if ray or current then
+      local used=ray and ray.used
+      local weak=not ray or ray.power<S.threshold
+      local title=side(i)
+      if changed then title=tr(used and "planned-used-side" or "planned-side",title)
+      elseif projected and used and current~=active then title=tr("planned-used-side",title)
+      elseif projected and not used and current==active then title=tr("live-used-side",title)
+      elseif used then title=tr("used-side",title)
+      elseif not weak then title=tr("backup-side",title) end
+      field(box,title,strength(ray),
+        weak and warn or used and mint or R.hue(ray.nm))
+    end
+  end
+  if r.speed then field(box,"combined",F.signed(r.speed).."%",mint) end
+  if r.input_count>1 then note(box,tr("fallback"),grey,width) end
+end
 local function panel(p,r,plan,held)
   local width=math.max(278,math.min(310,math.floor(p.display_resolution.width/p.display_scale*.28)))
   local compact=p.display_resolution.height/p.display_scale<800
+  if r.kind==W then width=math.max(width,320) end
   local frame=p.gui.left.add{type="frame",name=window,direction="vertical"}
   frame.style.width=width
   local title=frame.add{type="flow",direction="horizontal"}
   title.style.horizontally_stretchable=true
   title.add{type="label",style="frame_title",caption=tr("title")}
   title.add{type="empty-widget"}.style.horizontally_stretchable=true
-  local is_plan=r.plan or r.pair_plan
+  local is_plan=r.plan or r.receiver_plan
   local badge=title.add{type="label",caption=tr(plan and "ruler" or is_plan and "planned" or "live")}
   badge.style.font_color=(plan or is_plan) and blue or mint
   badge.style.font="default-bold"
   local inner=frame.add{type="frame",style="inside_shallow_frame",direction="vertical"}
   inner.style.horizontally_stretchable=true
   inner.style.padding=8
-  local box=inner.add{type="flow",direction="vertical"}
+  local parent=inner
+  if r.kind==W then
+    parent=inner.add{type="scroll-pane",horizontal_scroll_policy="never",vertical_scroll_policy="auto"}
+    parent.style.maximal_height=math.max(240,math.floor(p.display_resolution.height/p.display_scale)-180)
+    parent.style.horizontally_stretchable=true
+  end
+  local box=parent.add{type="flow",direction="vertical"}
   box.style.horizontally_stretchable=true
   box.style.vertical_spacing=compact and 0 or 2
-  local text_width=width-50
+  local text_width=width-(r.kind==W and 66 or 50)
   if r.bridge then
     note(box,{"entity-name.vitrea-light-bridge"},mint,text_width)
     field(box,"band",r.nm.." nm",R.hue(r.nm))
@@ -89,26 +146,19 @@ local function panel(p,r,plan,held)
   end
   local grade=r.reason=="open" and grades.by_name[held] or nil
   local budget=R.extension(r,grade)
-  local signalColor=budget.usable and (not r.precision or budget.power>=.8) and mint or warn
+  local signalColor=budget.usable and mint or warn
   local alert=plan and plan.block or r.reason and r.reason~="open"
-  if alert then
+  if alert and not (r.kind==W and r.reason=="weak" and r.fault) then
     note(box,r.reason and r.reason~="open" and R.problem(r) or tr("blocked"),warn,text_width)
   elseif r.reason=="open" then
     note(box,tr("remaining",budget.left,budget.purity),budget.left>0 and mint or warn,text_width)
   elseif r.machine and r.machine.valid then
     note(box,{"entity-name."..r.kind},mint,text_width)
   end
-  if r.kind=="vitrea-glassworks" then
-    local counts=(is_plan or plan) and tr("planned-count",r.live_count or 0,r.input_count or 0)
-      or tr("live-count",r.live_count or 0)
-    field(box,"inputs",counts,r.speed and mint or amber)
-    if r.precision and r.fault~="fibre-weak" and r.fault~="fibre-spectrum" then
-      note(box,tr("precision"),blue,text_width)
-    end
-    if r.blank then
-      note(box,tr("empty"),amber,text_width)
-      return frame
-    end
+  if r.kind==W then
+    receiver(box,r,is_plan or plan,text_width)
+    if r.blank then return frame end
+    box.add{type="line"}
   end
   field(box,"band",r.nm.." nm",R.hue(r.nm))
   if grades.kind(held)=="vitrea-light-bridge" or r.reason=="bridge-range" then
@@ -120,22 +170,17 @@ local function panel(p,r,plan,held)
   if r.reason=="open" then
     field(box,"compare",tr("options",R.extension(r,grades.list[1]).left,R.extension(r,grades.list[4]).left),blue)
   end
-  field(box,r.precision and "reference" or "power",R.percent(budget.power).."%",signalColor)
+  field(box,"power",R.percent(budget.power).."%",signalColor)
   local meter=box.add{type="progressbar",value=math.min(1,budget.power)}
   meter.style.horizontally_stretchable=true
   meter.style.height=7
   meter.style.color=signalColor
-  if not r.precision then field(box,"speed",F.signed(r.bonus).."%",R.hue(r.nm)) end
-  if r.precision and r.speed and not r.used then note(box,tr("spare"),grey,text_width) end
-  if r.speed then field(box,"combined",F.signed(r.speed).."%",mint)
-  elseif r.fault=="missing" then
-    local function side(i) return tr("side-"..((r.direction+i)%4)) end
-    note(box,tr("second",side(2),side(1),side(3)),amber,text_width)
-  elseif r.fault then note(box,{"vitrea-optics."..r.fault},amber,text_width) end
+  field(box,"speed",F.signed(r.bonus).."%",R.hue(r.nm))
+  if r.kind~=W and r.speed then field(box,"combined",F.signed(r.speed).."%",mint) end
   if r.bends>0 then field(box,"bends",tr("loss",r.bends,string.format("%.2f",100*(1-.95^r.bends)))) end
   if r.span>0 then field(box,"spans",tr("loss",r.span,string.format("%.2f",100*(1-(1-r.loss)^(r.span_cost/grades.unit))))) end
   if r.split then field(box,"split",split_share,amber) end
-  if r.weak then note(box,tr("weak"),warn,text_width) end
+  if r.weak and r.kind~=W then note(box,tr("weak"),warn,text_width) end
   if plan then field(box,"guides",tr("guide-count",plan.count,plan.purity),blue) end
   if r.converter or r.amplifier then
     box.add{type="line"}
@@ -191,10 +236,7 @@ function V.draw(p,v,rows,plan,selected)
     if selected then match,fork=R.contains(row,selected.unit_number) end
     if match or (v.held and d<=112*112) then
       local rank=d+(match and -1e8 or row.reason=="open" and -1e5 or 0)
-      if row.machine==selected and row.precision then
-        if row.used then rank=rank-1000
-        elseif row.fault=="fibre-weak" and row.power<.80 and (row.nm==400 or row.nm==700) then rank=rank-500 end
-      end
+      if row.machine==selected and row.kind==W and row.used then rank=rank-1000 end
       if not score or rank<score then score,focus=rank,fork or row end
     end
     if (v.held or row.plan) and (not plan or plan.row.id~=row.id) and distance(row.mark,p.position)<128*128 then
@@ -209,9 +251,8 @@ function V.draw(p,v,rows,plan,selected)
         draw_on_ground=true,width=4,color=blue,dash_length=.42,gap_length=.2}
     end
     marker(p,v,plan.block or plan.goal,plan.block and warn or blue)
-  elseif selected and P.kind(selected)=="vitrea-glassworks" and (not focus or focus.machine~=selected) then
-    focus={blank=true,kind="vitrea-glassworks",machine=selected,plan=selected.name=="entity-ghost",
-      precision=R.precision(selected)}
+  elseif selected and P.kind(selected)==W and (not focus or focus.machine~=selected) then
+    focus=R.blank(selected)
   elseif focus then
     marker(p,v,focus.mark,(focus.reason and focus.reason~="open") and warn or mint)
   end

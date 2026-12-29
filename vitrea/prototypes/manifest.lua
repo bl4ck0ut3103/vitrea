@@ -10,7 +10,7 @@ local function add(kind,name,topic,entry)
   local e=data.raw[kind] and data.raw[kind][name]
   if not e then return end
   e.factoriopedia_description={"",e.factoriopedia_description or "",e.factoriopedia_description and "\n" or "",
-    {"vitrea-manifest."..entry},{"vitrea-manifest.practice"}}
+    entry and {"vitrea-manifest."..entry} or {"recipe-description."..name},{"vitrea-manifest.practice"}}
   if topic then
     e.factoriopedia_simulation={mods={"vitrea"},planet="vitrea",checkboard=true,
       init_file="__vitrea__/field-guide/scenes.lua",update=('vitrea_lesson("%s",true)'):format(topic),
@@ -37,7 +37,8 @@ data:extend{{type="tips-and-tricks-item",name="vitrea-drawing",category="vitrea"
 for _,grade in ipairs(require("shared.fibre-grades").list) do
   local reel=grade.prefix.."glass-fibre"
   add("item",reel,nil,"draw-"..grade.purity)
-  add("recipe",reel,nil,"draw-"..grade.purity)
+  -- The recipe page gets its light requirement from prototypes.spectral.
+  add("recipe",reel)
   -- The matching hardware pages are registered with the entities in fibre-hardware.
 end
 add("recipe","vitrea-clarified-glass",nil,"fining")

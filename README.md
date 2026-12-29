@@ -2,19 +2,30 @@
 
 <img align="right" src="vitrea/graphics/vitrea.png" width="17%" alt="Vitrea from orbit, with violet ridges and turquoise lakes">
 
-Vitrea adds a planet to *Factorio: Space Age* where you route light through your factory alongside belts and pipes. Light collectors tap glowing fissures in the rock. Where beams from two fissures meet, you can grow crystals.
+Vitrea adds a planet to *Factorio: Space Age* where you route light through your factory alongside belts and pipes. Tap a glowing fissure, grow your first prism core and turn it into optical science packs.
 
 Fly in from Vulcanus or Gleba. There's no iron or copper ore on Vitrea, so expect a busy supply route.
 
 <br clear="right">
 
-![Turquoise and amber beams enter the Glassworks from the left and above. A blue beam heats water in the Light Boiler beside the Diamond Press.](docs/images/outpost.jpg)
+## 1.1.0 – The Brood Awakens
+
+Wound a [Crystal Swarmhost](docs/guides/brood-and-defence.md#stop-a-crystal-swarmhost) and the plates on its back open. Up to a hundred runners spill out in four waves. Take it down early or load a [Shotgun Turret](docs/guides/brood-and-defence.md#cover-a-gap-with-a-shotgun-turret) with Crystal lance shells to catch several rows at once.
+
+> [!WARNING]
+> **Breaking changes for existing saves.** Before updating, let **Resonant growth** finish and save a copy. Machines switch to Crystal growth and lose their nest bonus. Every Glassworks now needs a beam at 30% strength or higher. Off-world Glassworks will stop. Run `/vitrea-light-check` to find machines waiting for light. [Update your factory](docs/guides/light-network.md#update-an-existing-factory).
+
+![One collector sends a green 550 nm beam to the Glassworks. The belt above carries quartz sand and seed crystals. The belt below carries prism cores.](docs/images/outpost.jpg)
 
 ## Building with light
 
 <img align="right" src="docs/images/glassworks.png" width="23%" alt="Prism cores growing under the glass dome of a Glassworks">
 
-The best spot for a **Glassworks** depends on which two fissures you can reach. Violet light grows prism cores quickly but fades after a short run. Red light can reach a distant outpost, though you'll wait much longer for each core.
+Smelt your first glass in a furnace. On Vitrea, an assembler can turn that glass into standard fibre for your first [Light guides](docs/guides/first-landing.md#connect-the-collector).
+
+Every **Glassworks** needs electricity and light. [One beam](docs/guides/light-network.md#connect-a-glassworks) runs every recipe, from melting sand to drawing the purest fibre. Watch the light inside the dome change colour as the machine picks the fastest available beam.
+
+Violet light grows prism cores quickly but fades after a short run. Red light can reach a distant outpost, though you'll wait much longer for each core.
 
 Every bend weakens the beam. Purer glass fibre buys you more range. Splitters and circuit-controlled switches let several workshops share a source.
 
@@ -34,8 +45,6 @@ The **Crystal excavator** cuts into giant deposits of prismatic crystal, sulfur 
 
 The brood can feel your machines through the ground. After dark, even factory lights can draw a swarm. Ordinary laser turrets won't hurt them. Prism turrets stun attackers while gun turrets fire piercing crystal rounds through the pack.
 
-Far from the landing site, you might spare a nest on purpose. The Glassworks can use light scattered by a nearby colony to double prism core output with Resonant growth.
-
 ## Power at home and away
 
 <p align="center">
@@ -43,9 +52,9 @@ Far from the landing site, you might spare a nest on purpose. The Glassworks can
   <img src="docs/images/spectrum-reactor.png" width="30%" alt="Spectrum Reactor receiving violet light on the left and red on the right">
 </p>
 
-The **Fissure Dynamo** (left) runs on Resonance Crystals you can ship to any planet. The **Spectrum Reactor** (right) needs Vitrea's natural light. Resonance storms boost its output and make the brood more sensitive to vibration.
+The **Fissure Dynamo** (left) runs on Resonance Crystals you can ship to any planet. To run the **Spectrum Reactor** (right), feed it crystals and two natural beams of different wavelengths on opposite sides. Resonance storms boost its output and make the brood more sensitive to vibration.
 
-Ship optical science packs home to your labs. Prism cores save circuits on processing units and go into the calibrated vials that let a Glassworks make more science packs per craft. Optical radar keeps distant outposts in view.
+Use **Crystal growth** to make prism cores. On Vitrea, turn them into optical science packs or calibrated vials for the Glassworks. Ship finished packs home to your labs and spare cores to factories where they save circuits on processing units. Optical radar keeps distant outposts in view.
 
 ## Guides
 
@@ -58,13 +67,11 @@ Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English.
 
 In Factorio, open **Mods → Install** and search for [Vitrea • Precision optics](https://mods.factorio.com/mod/vitrea). The game downloads both graphics packs automatically.
 
-For a **manual install**, put all three ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
+For a **manual install**, put all three matching ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
 
-- [`vitrea_1.0.3.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.3/vitrea_1.0.3.zip)
-- [`vitrea-graphics-1_1.0.3.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.3/vitrea-graphics-1_1.0.3.zip)
-- [`vitrea-graphics-2_1.0.3.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.3/vitrea-graphics-2_1.0.3.zip)
-
-The earlier [single-file release 1.0.0](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.0.0/vitrea_1.0.0.zip) includes its own graphics.
+- [`vitrea_1.1.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.1.0/vitrea_1.1.0.zip)
+- [`vitrea-graphics-1_1.1.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.1.0/vitrea-graphics-1_1.1.0.zip)
+- [`vitrea-graphics-2_1.1.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.1.0/vitrea-graphics-2_1.1.0.zip)
 
 <details>
 <summary>Build from source</summary>

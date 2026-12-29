@@ -1,5 +1,6 @@
 -- The native resource owns the amount, map marker and drill targeting.
 -- Stationary formations use static sprites and no per-tick searches.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local V=defines.events
 local sizes=require("scripts.mining.crystal_sizes")
@@ -41,7 +42,7 @@ function M.init()
   end
   local state={rows={},depth_sorted=true,field_variants=true}
   storage.vitrea_deposits=state
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   if not s then return end
   -- Existing saves: queue chunk coordinates once. Only a handful of local
   -- searches per tick, never enumerate all the entities on a planet.
@@ -94,7 +95,7 @@ function M.fracture(machine,art,scale,phase)
   local tint=M.tint(art) or {.74,.66,1}
   rendering.draw_animation{animation="vitrea-field-shatter",surface=machine.surface,
     target=machine,x_scale=scale,y_scale=scale*(1-.09*(phase-1)),tint=tint,
-    render_layer="cargo-hatch",animation_speed=.5,animation_frame=0,time_to_live=32}
+    render_layer="cargo-hatch",animation_speed=1,animation_frame=0,time_to_live=32}
 end
 function M.tip(e,index)
   return tips[M.appearance(e).."-"..M.stage(e)][index]
@@ -150,7 +151,7 @@ end
 
 M.events[V.on_chunk_generated]=function(ev)
   local p=ev.area.left_top
-  if ev.surface.name=="vitrea" then generate(ev.surface,p.x,p.y,M.show) end
+  if planet.is_vitrea(ev.surface) then generate(ev.surface,p.x,p.y,M.show) end
 end
 function M.tick(ev)
   if not storage.vitrea_deposits then M.init() end
@@ -159,7 +160,7 @@ function M.tick(ev)
   if not t.pending then return end
   for _=1,4 do
     local p=table.remove(t.pending)
-    if not p or not t.surface.valid then
+    if not p or not planet.is_vitrea(t.surface) then
       t.pending,t.surface=nil,nil
       return
     end

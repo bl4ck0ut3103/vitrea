@@ -56,14 +56,19 @@ local b=station(beacon,3,900,100,20,{part("steel-plate",20),part("engine-unit",1
 b.type="electric-energy-interface"
 -- Input-only electric interfaces do not advance their native animation
 -- at full load. Use the first pose for previews, ghosts and power loss.
--- All 30 moving poses share that silhouette. Keep one ground shadow and
--- sort the working body between the idle sprite and the enamel mask.
+-- Sort the working body between the idle sprite and the enamel mask.
 b.picture=art.art(beacon)
-local drive=art.run(beacon).layers[1]
+local drive=table.deepcopy(b.picture.layers[1])
 drive.type,drive.name="animation","vitrea-resonance-stroke"
+drive.line_length,drive.frame_count,drive.animation_speed=10,60,1
 drive.shift[2]=drive.shift[2]-1/128
+-- Only the extension past the fixed ground shadow needs a moving layer.
+local cast={type="animation",name="vitrea-resonance-cast",
+  filename="__vitrea__/graphics/roadmap/resonance-beacon-cast.png",
+  width=128,height=64,line_length=10,frame_count=60,animation_speed=1,
+  draw_as_shadow=true,scale=.5,shift={2.5,.75}}
 b.gui_mode="none"
 b.energy_source={type="electric",usage_priority="secondary-input",buffer_capacity="2.5MJ",
                  input_flow_limit="50MW",output_flow_limit="0W",drain="0W"}
 b.energy_usage,b.energy_production="25MW","0W"
-data:extend{s,b,drive}
+data:extend{s,b,drive,cast}

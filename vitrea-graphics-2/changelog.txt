@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-29
+  Graphics:
+    - Updated the Crystal Excavator animations for Vitrea 1.1.0 – The Brood Awakens. The drill heads move more smoothly on all three crystal sizes.
+    - The animation of a crystal breaking apart now uses 32 frames instead of 16.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-29
   Changes:

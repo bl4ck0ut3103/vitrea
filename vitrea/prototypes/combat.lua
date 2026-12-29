@@ -48,8 +48,8 @@ enamel.type,enamel.name="sprite","vitrea-prism-turret-paint-0"
 enamel.line_length,enamel.apply_runtime_tint=nil,nil
 local shift=enamel.shift or {0,0}
 enamel.shift={shift.x or shift[1],(shift.y or shift[2])-1/64}
--- The 64-angle overlay contains only panels visible throughout the three
--- charge positions. Follow Factorio's own orientation and projection.
+-- The 64-angle overlay contains only fixed panels visible throughout the
+-- focus stroke. Follow Factorio's own orientation and projection.
 data:extend{enamel,{type="rotated-animation",name="vitrea-prism-crown",
   filename="__vitrea__/graphics/prism-turret-crown.png",flags={"mask"},
   width=192,height=192,scale=.5,direction_count=64,line_length=8,
@@ -75,17 +75,31 @@ gun.preparing_sound,gun.folding_sound=nil,nil
 gun.rotating_sound={sound=prism_sound("Slew",.16,1,.32,2),fade_ticks=6}
 gun.starting_attack_sound=prism_sound("Focus",.18,3,.36,1)
 local function pose(charging)
-  local base="__vitrea__/graphics/prism-turret"..(charging and "-focus" or "")
-  local count,columns=charging and 3 or 1,charging and 12 or 8
+  local base="__vitrea__/graphics/prism-turret"
+  if charging then
+    -- Twelve outward ticks, then twelve back to the exact beam origin.
+    -- Reuse the same 13 physical positions on the return stroke.
+    local travel={2,3,4,5,6,7,8,9,10,11,12,13,12,11,10,9,8,7,6,5,4,3,2,1}
+    return {layers={
+      {filename=base.."-focus-sheet.png",width=152,height=152,shift={0,-56/64},
+       scale=.5,direction_count=64,frame_count=13,line_length=26,frame_sequence=travel},
+      {filename=base.."-crown.png",flags={"mask"},tint=steel,
+       width=192,height=192,shift={0,-.5625},scale=.5,direction_count=64,
+       frame_count=1,line_length=8,repeat_count=24},
+      {filename=base.."-focus-shadow.png",draw_as_shadow=true,
+       width=192,height=128,shift={76/64,4/64},scale=.5,direction_count=64,
+       frame_count=13,line_length=26,frame_sequence=travel}
+    }}
+  end
   local head={filename=base.."-sheet.png",
-    width=192,height=192,scale=.5,direction_count=64,line_length=columns,frame_count=count,shift={0,-.5625}}
+    width=192,height=192,scale=.5,direction_count=64,line_length=8,frame_count=1,shift={0,-.5625}}
   local mask=table.deepcopy(head)
   mask.filename=base.."-mask.png"
   mask.flags={"mask"}
   mask.tint=steel
   return {layers={head,mask,
     {filename=base.."-shadow.png",draw_as_shadow=true,
-     width=320,height=192,scale=.5,direction_count=64,line_length=columns,frame_count=count,shift={1,0}}
+     width=320,height=192,scale=.5,direction_count=64,line_length=8,frame_count=1,shift={1,0}}
   }}
 end
 gun.folded_animation, gun.prepared_animation = pose(), pose()

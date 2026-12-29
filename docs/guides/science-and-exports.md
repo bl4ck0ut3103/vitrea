@@ -2,9 +2,9 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-Send optical science packs to your labs first. Once you've researched **Precision dispensing**, leave room in the next shipment for a Glassworks and some prism cores. A factory with a supply of stone can then make its own glass and turn each imported core into enough vials for 90 science packs on average.
+Ship optical science packs from Vitrea to your labs. Once you've researched **Precision dispensing**, use the same light network to make calibrated vials for other science packs. Each prism core supplies enough vials for 90 packs on average with the Glassworks’ built-in productivity.
 
-![Two collectors feed a Glassworks from adjacent sides. The belt below carries quartz sand and seed crystals for the prism cores.](../images/outpost.jpg)
+![Inserters feed quartz sand and seed crystals into the Glassworks. A single green beam lights the crystals under the dome.](../images/outpost.jpg)
 
 ## From the first glass to the first shipment
 
@@ -13,34 +13,40 @@ You can leave the labs on Nauvis. For each research unit below, supply one autom
 | Step | Cost | What to do next |
 | --- | ---: | --- |
 | Planet discovery Vitrea | 1,000 of each | Research the Big mining drill, Space platform thruster, Lamp and Electric energy distribution 1 first. Fly in from Vulcanus or Gleba. |
-| Glassworks | Craft 50 glass | Smelt 100 prismatic sand. Build the Glassworks on Vitrea. |
-| Optical processing | 100 of each | Wash sand for seeds and quartz. Route two independent beams into adjacent sides of the Glassworks and start Crystal growth. |
-| Optical science pack | 200 of each | Make the first optical packs. This also unlocks Resonant growth near live nests. |
+| Glassworks | Craft 50 glass | Smelt 100 prismatic sand in a furnace. Spend 20 glass on the Glassworks and save the rest for the collector, guides and optical packs. |
+| Optical processing | 100 of each | Assemble one collector, 50% fibre and [the first guides](first-landing.md#connect-the-collector). Wash sand for quartz and seeds. Start Crystal growth on the 550 nm beam. |
+| Optical science pack | 200 of each | Keep the same line connected and use your first prism core to make optical packs. |
 
 **Photothermal compression** branches off after Optical processing. Spend 400 of each pack and craft a Diamond drill bit to unlock the Crystal excavator. You can ship science while you build the [diamond line](crystal-mining.md).
 
+You can research [shotgun shells](brood-and-defence.md#shoot-through-a-swarm) before your first optical science shipment. After Military 3 and Optical processing, **Quartz sabot shells** cost 100 each of automation, logistic, military, chemical and space science. Once you have that research and the Crystal excavator, **Crystal lance shells** cost 250 of each.
+
 ### A first batch for Precision dispensing
 
-Set a Glassworks on Vitrea to **Optical science pack**. This recipe runs on electricity alone. If you have only one Glassworks, stockpile cores before switching recipes. A second machine can turn them into packs as they arrive.
+Use a single beam of any wavelength at **30% signal or higher** for both Crystal growth and **Optical science pack**. If you have one Glassworks, stockpile cores before switching recipes.
 
-Each craft takes 1 prism core, 4 glass and 2 advanced circuits. The recipe gives 4 packs, and the Glassworks adds another batch every second craft through its built-in 50% productivity. At normal quality without modules, that's 12 packs every 20 seconds with a steady supply.
+Each craft takes 1 prism core, 4 glass and 2 advanced circuits. The recipe gives 4 packs, and the Glassworks adds another batch every second craft through its built-in 50% productivity.
 
-For a 250-unit research project, run **42 crafts**. You'll spend 42 prism cores, 168 glass and 84 advanced circuits for 252 optical packs. That takes seven minutes at crafting speed 3. Send them to a lab or biolab with the other required packs. Research productivity and biolabs can stretch the shipment further.
+For a 250-unit research project, allow **11 minutes 40 seconds** of crafting time in one normal Glassworks on the 550 nm starter line without modules or beacons.
 
-## Make science where you already have the ingredients
+1. Run **28 cycles of Crystal growth** with 224 quartz sand and 28 seed crystals. The Glassworks uses 550 nm at full speed. You get 42 prism cores in 4 minutes 40 seconds.
+2. Add 168 glass and 84 advanced circuits for **42 crafts of optical science**. At 550 nm the 252 packs take 7 minutes.
+
+Send the packs to a lab or biolab with the other required packs. Research productivity and biolabs can stretch the shipment further.
+
+## Fill calibrated vials on Vitrea
 
 <img align="right" src="../images/glassworks.png" width="23%" alt="Prism cores under the glass dome of a Glassworks">
 
 Research **Precision dispensing** after Optical science pack and Military science pack. It costs 250 each of automation, logistic, chemical, space and optical science. Military science is a prerequisite but the labs don't consume any for this research.
 
-1. Ship a Glassworks from Vitrea. It weighs 200 kg. Each spare prism core adds 4 kg.
-2. Select **Stone crushing** in an assembling machine. One stone yields 2 quartz sand. Smelt those in a furnace for 1 glass.
-3. In the Glassworks, combine 10 glass and 1 prism core to make 40 calibrated vials before productivity. Two crafts give 120 vials with the built-in bonus.
-4. Choose the **Precision dispensing** recipe for the pack you want to make. Feed in its usual ingredients and one vial per pack in the original batch. Use a second Glassworks if you want to keep making vials at the same time.
+1. Select **Stone crushing** in an assembling machine. One stone yields 2 quartz sand. Smelt those in a furnace for 1 glass, or use local prismatic sand.
+2. Supply one beam of any wavelength at 30% strength or higher to the Glassworks. Combine 10 glass and 1 prism core to make 40 calibrated vials before productivity. Two crafts give 120 vials with the built-in bonus.
+3. Keep the same beam for all six **Precision dispensing** recipes. Feed in the pack's usual ingredients and one vial per pack in the original batch. You can still use the ordinary pack recipes in assemblers without light.
 
 <br clear="right">
 
-For a full yellow belt of vials, use two Glassworks to melt sand and a third to make vials. Supply one prism core every four seconds. At normal quality without modules or beacons, the line averages **15 vials per second**.
+For a full yellow belt of vials, use two Glassworks to melt sand and a third to make vials. At 550 nm and crafting speed 3, supply one prism core every four seconds for **15 vials per second**. With only 600 nm at all three machines, the line averages 12 vials per second.
 
 | Science pack | Vials per craft | Packs from two crafts with the built-in bonus |
 | --- | ---: | ---: |
@@ -52,7 +58,7 @@ The last row needs **Industrial metrology**. Research it after Precision dispens
 
 For example, 120 vials cover 40 crafts of production science. Supply 40 electric furnaces, 40 productivity modules and 1,200 rails. The Glassworks makes **180 production science packs** from components that would normally give 120, before any extra modules.
 
-Those 120 empty vials weigh 60 kg. The two cores needed to make them weigh just 8 kg. Once you have a Glassworks and local glass, ship the cores to save cargo space.
+Keep the vials on Vitrea and export the finished packs. If shipping the ingredients to Vitrea costs too much, use the regular science recipes at your home factory.
 
 ## Choose a research project for the next outpost
 
@@ -60,6 +66,7 @@ The numbers below are research units. Each project uses the same five science pa
 
 | Technology and cost | What you can build |
 | --- | --- |
+| Shotgun Turret<br>300 + military | [Cover a gate](brood-and-defence.md#cover-a-gap-with-a-shotgun-turret) safely with any of the four shell types. Research Gun turret and Quartz sabot shells first. |
 | Optical reconnaissance<br>750 | Optical radar keeps a 13 × 13 chunk square in live view at normal quality. Allow 1.8 MW. |
 | Crystal reinforcement<br>750 + military | Crystal walls have 800 HP and Crystal gates have 700 HP. Mix them with existing walls and rail crossings. |
 | Photonic circuitry<br>1,000 + production | Make processing units from prism cores in a fluid-capable assembler or an electromagnetic plant. |
@@ -90,7 +97,7 @@ On Nauvis, **Crystal reinforcement** requires Gate and Military science pack. Tu
 
 After **Solar energy**, research **Concentrator solar panel**. Each takes 2 ordinary solar panels, 10 glass and 2 cores. With Utility science pack and Advanced photovoltaics, combine two concentrators with 2 more cores, 2 processing units and 4 low density structures for a tandem panel. Two concentrators and one tandem give the same peak power. The tandem frees up half the land.
 
-If you need power through the night, follow the concentrator branch to **Solar Kiln**, then **Fissure Dynamo**. Build these on Vitrea and ship the finished machines. A normal Fissure Dynamo supplies 550 MW anywhere you can keep it fed with Resonance Crystals. Grow replacements on Vitrea with two beams. You won't need a fissure at the destination.
+If you need power through the night, follow the concentrator branch to **Solar Kiln**, then **Fissure Dynamo**. Build these on Vitrea with one beam and ship the finished machines. A normal Fissure Dynamo supplies 550 MW anywhere you can keep it fed with [Resonance Crystals](power-and-circuits.md#keep-crystals-in-stock). Grow replacements on Vitrea on the same line. You won't need a fissure at the destination.
 
 For brief loads, research **Pulse energy storage** after Fissure Dynamo and Electric energy accumulators. Combine 10 accumulators, 20 batteries, 8 supercapacitors, 2 Resonance Crystals and 2 Induction Coils. A Pulse accumulator stores four times as much energy as a standard accumulator of the same quality. At normal quality, it delivers 20 MJ in 0.8 seconds at 25 MW. Recharging at 10 MW takes two seconds.
 
@@ -102,8 +109,8 @@ The Glass Brood is immune to lasers. On Vitrea, use [gun turrets and Prism turre
 
 ## When a line stalls
 
-- **No optical packs off-world.** Only a Glassworks on Vitrea can make them. Ship finished packs for research and cores for local dispensing or processing units.
+- **The Glassworks is idle off-world.** Both optical science and Precision dispensing need light from Vitrea's fissures. Ship finished packs for research and spare cores for processing units.
 - **A recipe asks for more vials than expected.** Check the original batch size. A single utility science craft needs three vials, even though its productivity bonus can produce more than three packs.
-- **The Glassworks won't grow Resonance Crystals.** Check the planet and connect two separate fissures to adjacent sides at 30% strength or higher. These crystals are a different item from prism cores.
+- **The Glassworks won't grow Resonance Crystals.** Check electricity and the signal at the machine. Any beam at 30% or higher works. Check for inputs, especially an industrial diamond and two whole prismatic crystals.
 
 [First landing](first-landing.md) · [Light network](light-network.md) · [Power and circuits](power-and-circuits.md) · [Brood and defence](brood-and-defence.md)

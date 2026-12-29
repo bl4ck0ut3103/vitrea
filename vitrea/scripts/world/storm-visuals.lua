@@ -1,5 +1,6 @@
 -- Cosmetic only. Each observer sees a bounded selection of crystals
 -- and fissures. Never change the deposit art, its ore or the fault band.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local V=defines.events
 local seismic=require("scripts.world.seismic")
@@ -101,7 +102,7 @@ end
 function M.tick(ev)
   local tick=ev.tick
   if tick%6~=0 then return end
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   local active,_,strength=seismic.storm(s,tick)
   if not active then
     if storage.vitrea_storm_views then M.init() end
@@ -139,7 +140,7 @@ M.events[V.on_entity_died]=function(ev)
   local e=ev.entity
   if not (e and e.valid and (e.name=="vitrea-brood-nest" or e.name=="vitrea-thrower-nest")) then return end
   local s,p=e.surface,e.position
-  if s.name~="vitrea" then return end
+  if not planet.is_vitrea(s) then return end
   local rng=game.create_random_generator((e.unit_number*367+ev.tick)%4294967296)
   for j=1,18 do
     local a=tau*(j+rng()*.75)/18

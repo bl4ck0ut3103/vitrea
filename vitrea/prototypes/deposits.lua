@@ -55,7 +55,7 @@ for _,kind in ipairs{"sulfur","carbonic","prismatic"} do
   end
 end
 data:extend{{type="animation",name="vitrea-field-shatter",filename=path.."shatter.png",
-  width=320,height=320,scale=.76,shift={0,-1.03},frame_count=16,line_length=4}}
+  width=320,height=320,scale=.76,shift={0,-1.03},frame_count=32,line_length=8}}
 
 -- These are loose fragments, not drill targets. Fixed contents let a
 -- player budget the starter acid from the size of each visible shard.

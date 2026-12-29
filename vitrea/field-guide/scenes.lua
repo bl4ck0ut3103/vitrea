@@ -98,18 +98,18 @@ function start.drawing(t)
   local fibre="vitrea-glass-fibre"
   recipes[fibre].enabled=true
   recipes[guide].enabled=true
-  t.workshop=build(t,"vitrea-glassworks",-3,0)
+  t.workshop=build(t,"assembling-machine-2",-2,0)
   t.workshop.set_recipe(fibre)
   t.assembler=build(t,"assembling-machine-2",2,0)
   t.assembler.set_recipe(guide)
-  t.blank=build(t,"steel-chest",-7,0)
-  inserter(t,-6,0,D.west)
+  t.blank=build(t,"steel-chest",-5,0)
+  inserter(t,-4,0,D.west)
   inserter(t,0,0,D.west)
   t.plates=build(t,"steel-chest",2,-3)
   inserter(t,2,-2,D.north)
   inserter(t,4,0,D.west)
   t.guides=build(t,"steel-chest",5,0)
-  icon(t,"item/vitrea-glass",-7,-1.2)
+  icon(t,"item/vitrea-glass",-5,-1.2)
   icon(t,"item/iron-plate",3.1,-3)
   icon(t,"item/"..fibre,0,-1.4)
   icon(t,"item/"..guide,5,-1.3)
@@ -117,28 +117,22 @@ end
 function step.drawing(t)
   local a=t.age%720
   if a==0 then
-    t.blank.insert{name="vitrea-glass",count=2}
+    t.blank.insert{name="vitrea-glass",count=3}
     t.plates.insert{name="iron-plate",count=6}
     t.guides.clear_items_inside()
     label(t,"drawing-input")
-  elseif a==85 then label(t,"drawing-roll")
+  elseif a==185 then label(t,"drawing-roll")
   elseif t.guides.get_item_count(guide)==15 then label(t,"drawing-done") end
 end
 
 function start.guides(t)
-  local function collector(x,y,d)
-    patch(t,"light-halo",x,y,2)
-    patch(t,"light-fissure",x,y,0)
-    build(t,"vitrea-light-collector",x,y,d)
-  end
-  collector(-6,2,D.east)
-  collector(2,-4,D.south)
+  patch(t,"light-halo",-6,2,2)
+  patch(t,"light-fissure",-6,2,0)
+  build(t,"vitrea-light-collector",-6,2,D.east)
   t.shop=build(t,"vitrea-glassworks",2,2)
   game.forces.player.recipes["vitrea-crystal-growth"].enabled=true
   t.shop.set_recipe("vitrea-crystal-growth")
   for x=-4,-2 do build(t,guide,x,2) end
-  build(t,guide,2,-2)
-  build(t,guide,2,-1)
 end
 function step.guides(t)
   local age=t.age%900
@@ -275,7 +269,8 @@ end
 function step.bridges(t)
   local age=t.age%420
   if age==0 then
-    t.block=build(t,"steel-chest",1,0)
+    -- Chests fit below the beam. A wall demonstrates an actual obstruction.
+    t.block=build(t,"stone-wall",1,0)
     rendering.draw_rectangle{surface=t.s,left_top=at(t,.46,-.54),right_bottom=at(t,1.54,.54),
       color={1,.33,.13},width=4,time_to_live=120,render_layer="light-effect"}
   elseif age==120 then t.block.destroy{raise_destroy=true} end
@@ -334,8 +329,6 @@ function start.switch(t)
   t.shop=build(t,"vitrea-glassworks",-1,-6)
   game.forces.player.recipes["vitrea-crystal-growth"].enabled=true
   t.shop.set_recipe("vitrea-crystal-growth")
-  source(t,-7,-6,D.east)
-  run(t,-5,-6,1,0,2)
   controls(t,2,2,t.switch)
 end
 function step.switch(t)
@@ -354,12 +347,12 @@ end
 -- Camera position, zoom for the tip, zoom for the smaller Factoriopedia
 -- preview, baseline for the step caption.
 local camera={
-  drawing={-1,-.38,.84,.59,4.0},
+  drawing={0,-.38,.84,.59,4.0},
   bridges={-.5,-.35,.72,.56,4.7},convert={0,.12,.74,.58,5.25},
   divert={-.4,-.78,.76,.62,5.35},amplify={0,.8,.72,.59,6.6},
   switch={-.7,-1.7,.58,.49,6.8},
   washing={0,-.8,1.25,1.05,2.5},
-  guides={-1.6,-.65,.87,.72,5.25},
+  guides={-1.6,2,.95,.77,5.65},
   excavation={-.5,-.2,1.04,.89,4.18},
   warning={-1,0,.98,.71,4.6}
 }

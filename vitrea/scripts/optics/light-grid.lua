@@ -33,7 +33,11 @@ local function fits_under(name)
   return proto.type~="constant-combinator" or name:sub(1,7)~="vitrea-"
 end
 local function blocked(surface,p,preview,span)
-  if surface.get_tile(p).name=="vt-glass-crest" then return true end
+  local tile=surface.get_tile(p)
+  -- The other tower can disappear with its chunk. An ungenerated tile
+  -- contains no obstacle to report, but cannot host a proposed guide.
+  if not tile.valid then return not span end
+  if tile.name=="vt-glass-crest" then return true end
   local pending
   for _,e in ipairs(surface.find_entities_filtered{area={{p.x-.46,p.y-.46},{p.x+.46,p.y+.46}}}) do
     if not transient[e.type] then
@@ -42,7 +46,7 @@ local function blocked(surface,p,preview,span)
          not (span and fits_under(name)) then
         local b=e.bounding_box
         if b.right_bottom.x>b.left_top.x and b.right_bottom.y>b.left_top.y then
-          if preview or e.type~="entity-ghost" then return true end
+          if preview or e.type~="entity-ghost" then return true,nil,e end
           pending=e
         end
       end

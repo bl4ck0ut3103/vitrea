@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-29
+  Changes:
+    - Matches Vitrea 1.1.0 – The Brood Awakens. The new Crystal Swarmhost sprites ship with the main mod. The artwork in this pack is unchanged.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-29
   Changes:

@@ -1,6 +1,7 @@
 -- While aiming a Crown Mill, show the actual formation as a short
 -- mineral core in the drill's open throat. Keep the tall sprite and
 -- shadow for everyone else. Never touch resource selection or collision.
+local planet=require("scripts.world.planet")
 local M={}
 local drill="vitrea-crystal-excavator"
 local ores={"vitrea-prismatic-crystal","vitrea-carbonic-crystal","vitrea-sulfur-crystal"}
@@ -67,7 +68,7 @@ local function update(p,leaving)
   local views=state().views or {}
   local old=views[p.index]
   local current
-  if not leaving and p.surface.get_property("vitrea")>0 and aiming(p) then
+  if not leaving and planet.is_vitrea(p.surface) and aiming(p) then
     local point=p.position
     if old and old.surface==p.surface and math.abs(point.x-old.x)<12 and math.abs(point.y-old.y)<12 then return end
     -- Daybreak reflections are anchored to the tall tips. They live

@@ -4,6 +4,9 @@
 local M={events={}}
 local V=defines.events
 local prefix="vitrea-legacy-"
+local retired={"industrial-diamond","diamond-drill-bit","solar-kiln","fissure-dynamo","spectrum-reactor"}
+local replacements={[prefix.."light-guide"]="vitrea-light-guide"}
+for _,id in ipairs(retired) do replacements[prefix..id]="vitrea-"..id end
 local function return_items(e,items,id)
   local input=e.get_inventory(defines.inventory.crafter_input)
   local output=e.get_inventory(defines.inventory.crafter_output)
@@ -21,8 +24,8 @@ end
 
 local function convert(e)
   local recipe,quality=e.get_recipe()
-  if not recipe or recipe.name:sub(1,#prefix)~=prefix then return end
-  local id="vitrea-"..recipe.name:sub(#prefix+1)
+  local id=recipe and replacements[recipe.name]
+  if not id then return end
   -- A Foundry cannot run the new steam process.
   local next_id=id
   if id=="vitrea-industrial-diamond" then next_id=nil end
@@ -31,25 +34,49 @@ local function convert(e)
   if e.direction~=direction then e.direction=direction end
   return_items(e,items,id)
 end
-function M.init()
+
+-- Restore only effects first introduced after this save. Mod changes must
+-- not reset recipe flags a scenario set after researching the technology.
+local function unlock(force,technology,recipes)
+  local tech=force.technologies["vitrea-"..technology]
+  if not (tech and tech.researched) then return end
+  for _,effect in pairs(tech.prototype.effects or {}) do
+    if effect.type=="unlock-recipe" then
+      for _,id in ipairs(recipes) do
+        if effect.recipe=="vitrea-"..id then force.recipes[effect.recipe].enabled=true end
+      end
+    end
+  end
+end
+function M.init(previous)
   local old=storage.vitrea_legacy050
   local fibre=storage.vitrea_legacy110
   if not (old or fibre) then return end
   storage.vitrea_legacy050=nil
   storage.vitrea_legacy110=nil
+  if not previous then return end
   for _,force in pairs(game.forces) do
     if old then
-      for _,id in ipairs{"industrial-diamond","diamond-drill-bit","solar-kiln","fissure-dynamo","spectrum-reactor"} do
+      for _,id in ipairs(retired) do
         force.recipes[prefix..id].enabled=false
       end
+      if helpers.compare_versions(previous,"0.2.11")<0 then
+        unlock(force,"optical-processing",{"light-bridge"})
+      end
+      unlock(force,"photothermal-compression",{"light-boiler","diamond-press","photothermal-steam",
+        "cut-diamond"})
+      -- Thermal matrix already belonged to the kiln from 0.3.8 onwards.
+      local kiln=force.technologies["vitrea-solar-kiln"]
+      if not (kiln and kiln.researched) then
+        unlock(force,"photothermal-compression",{"thermal-matrix"})
+      end
+      unlock(force,"solar-kiln",{"solar-receiver"})
+      unlock(force,"fissure-dynamo",{"capacitor-bank"})
+      unlock(force,"spectrum-reactor",{"resonance-chamber"})
     end
     if fibre then
       force.recipes[prefix.."light-guide"].enabled=false
-      local tech=force.technologies["vitrea-optical-processing"]
-      if tech and tech.researched then
-        force.recipes["vitrea-glass-fibre"].enabled=true
-        force.recipes["vitrea-light-guide"].enabled=true
-      end
+      unlock(force,"optical-processing",{"glass-fibre","light-guide"})
     end
   end
   for _,surface in pairs(game.surfaces) do

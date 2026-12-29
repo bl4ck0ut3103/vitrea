@@ -1,50 +1,26 @@
--- Shared by actual Glassworks and by the read-only Light Planner. "id"
--- identifies the collector, including after any powered regeneration.
-local P={precision="vitrea-ultra-low-loss-glass-fibre"}
-local required={
-  ["vitrea-crystal-growth"]=true, ["vitrea-resonant-growth"]=true,
-  ["vitrea-resonance-crystal"]=true, ["vitrea-optical-preform"]=true,
-  [P.precision]=true
-}
-function P.needs(recipe)
-  return required[recipe]==true
+-- The planner and the live machine must pick the same socket, even when
+-- their collector lists have different orders. Directions are world-space
+-- bearings of the incoming ray, named "direction" on planner rows.
+local threshold=require("shared.spectral").threshold
+local P={}
+local function better(ray,chosen)
+  local bonus,current=ray.bonus or 0,chosen.bonus or 0
+  if bonus~=current then return bonus>current end
+  if ray.power~=chosen.power then return ray.power>chosen.power end
+  local a,b=ray.dir or ray.direction or 0,chosen.dir or chosen.direction or 0
+  if a~=b then return a<b end
+  return (ray.id or 0)<(chosen.id or 0)
 end
 
--- A planner row carries direction; the solver uses dir. Try every pair
--- before rejecting a shop. An unrelated third input must not lock it out.
-function P.select(rays,recipe)
-  if not rays or #rays<2 then return nil,"missing" end
-  local precision=recipe==P.precision
-  local same,adjacent,weak
-  local best,left,right
-  for i=1,#rays-1 do
-    local a=rays[i]
-    for j=i+1,#rays do
-      local b=rays[j]
-      if a.id==b.id then
-        same=true
-      elseif ((a.dir or a.direction)-(b.dir or b.direction))%2==1 then
-        adjacent=true
-        if not precision or (a.nm==400 and b.nm==700) or (a.nm==700 and b.nm==400) then
-          local threshold=precision and .80 or .30
-          if (a.power or 0)<threshold or (b.power or 0)<threshold then
-            weak=true
-          else
-            local score=precision and 0 or ((a.bonus or 0)+(b.bonus or 0))/2
-            if not best or score>best then best,left,right=score,a,b end
-          end
-        end
-      end
+function P.select(rays)
+  if not rays or #rays==0 then return nil,"single-missing" end
+  local chosen
+  for _,ray in ipairs(rays) do
+    if (ray.power or 0)>=threshold and (not chosen or better(ray,chosen)) then
+      chosen=ray
     end
   end
-  if not best then
-    if weak then return nil,precision and "fibre-weak" or "weak" end
-    if adjacent then return nil,"fibre-spectrum" end
-    return nil,same and "same" or "perpendicular"
-  end
-  local parts={}
-  if left.parts then for _,m in ipairs(left.parts) do parts[#parts+1]=m end end
-  if right.parts then for _,m in ipairs(right.parts) do parts[#parts+1]=m end end
-  return parts,nil,best,left,right
+  if not chosen then return nil,"weak" end
+  return chosen.parts or {},nil,chosen.bonus or 0,chosen
 end
 return P

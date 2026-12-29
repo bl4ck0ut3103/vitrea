@@ -2,7 +2,10 @@
 -- belt extends under the machine. Only this first tile is ever scripted.
 local M={}
 local drill,hopper="vitrea-crystal-excavator","vitrea-excavator-buffer"
-local cv="vitrea-excavator-"
+local belts={"vitrea-excavator-transport-belt","vitrea-excavator-fast-transport-belt",
+             "vitrea-excavator-express-transport-belt","vitrea-excavator-turbo-transport-belt"}
+local helpers={[hopper]=true}
+for _,name in ipairs(belts) do helpers[name]=true end
 local destinations={"transport-belt","underground-belt","splitter","loader","loader-1x1",
                     "linked-belt","container","logistic-container","infinity-container"}
 local destination_type={}
@@ -12,43 +15,106 @@ local function tile(e,n)
   local d,p=offset[e.direction],e.position
   return {x=p.x+d[1]*n,y=p.y+d[2]*n}
 end
-local function put(entity,stack,inventory)
-  local count=inventory and inventory.valid and inventory.insert(stack) or 0
-  if count<stack.count then
-    entity.surface.spill_item_stack{position=entity.position,allow_belts=false,drop_full_stack=true,
-      stack={name=stack.name,quality=stack.quality,count=stack.count-count}}
+local function same(a,b) return a.x==b.x and a.y==b.y end
+local function put(entity,stack,inventory,reserved,force)
+  local size=prototypes.item[stack.name].stack_size
+  local left=stack.count
+  local item={name=stack.name,quality=stack.quality}
+  if inventory and inventory.valid then
+    local space=left
+    if reserved and reserved>0 then space=inventory.get_insertable_count(item)-reserved*size end
+    if space>0 then
+      item.count=math.min(left,space)
+      left=left-inventory.insert(item)
+    end
+  end
+  -- drop_full_stack keeps the entire supplied count together, even if it
+  -- exceeds the prototype's stack size. Split before spilling the overflow.
+  while left>0 do
+    item.count=math.min(left,size)
+    entity.surface.spill_item_stack{position=entity.position,allow_belts=false,
+      drop_full_stack=true,force=force,stack=item}
+    left=left-item.count
   end
 end
-local function recover(b,recipient)
+local function recover(b,receive)
   for i=1,2 do
     local line=b.get_transport_line(i)
-    for _,stack in ipairs(line.get_contents()) do put(b,stack,recipient) end
+    for _,stack in ipairs(line.get_contents()) do receive(stack) end
     line.clear()
   end
   b.destroy()
 end
 local function disconnect(r)
-  if r.belt and r.belt.valid then recover(r.belt,r.inventory) end
+  if r.belt and r.belt.valid then recover(r.belt,function(stack) put(r.belt,stack,r.inventory) end) end
   r.belt,r.target,r.dest,r.lanes,r.interval,r.next_feed=nil,nil,nil,nil,nil,nil
+  r.bearing,r.target_position=nil,nil
 end
-function M.remove(r,recipient)
-  if r.belt and r.belt.valid then recover(r.belt,recipient) end
-  if r.buffer and r.buffer.valid then
-    for _,stack in ipairs(r.inventory.get_contents()) do put(r.buffer,stack,recipient) end
-    r.buffer.destroy()
+local products={carbon=true,sulfur=true,["vitrea-prismatic-crystal"]=true}
+function M.remove(r,event)
+  local cargo={}
+  local function collect(stack)
+    local grades=cargo[stack.name] or {}
+    cargo[stack.name]=grades
+    grades[stack.quality]=(grades[stack.quality] or 0)+stack.count
   end
+  local inventory,reserved,force=nil,0,nil
+  if event then
+    -- Factorio has already returned the modules and spare bits. Leave the
+    -- machine in the mining event and reserve its space in the backpack.
+    -- A construction robot needs its single cargo slot for that machine.
+    if event.player_index then inventory=game.get_player(event.player_index).get_main_inventory()
+    else force=event.entity.force end
+    local free=inventory and inventory.count_empty_stacks(false,false)
+    for _,stack in ipairs(event.buffer.get_contents()) do
+      if products[stack.name] then
+        -- A final native batch may still be waiting for room in the hopper.
+        stack.count=event.buffer.remove(stack)
+        collect(stack)
+      elseif inventory then
+        local size=prototypes.item[stack.name].stack_size
+        local dedicated=inventory.get_insertable_count(stack)-free*size
+        reserved=reserved+math.max(0,math.ceil((stack.count-dedicated)/size))
+      end
+    end
+  end
+  if r.belt and r.belt.valid then recover(r.belt,collect) end
+  if r.inventory and r.inventory.valid then
+    for _,stack in ipairs(r.inventory.get_contents()) do collect(stack) end
+  end
+  local origin=r.buffer and r.buffer.valid and r.buffer or r
+  for name,grades in pairs(cargo) do
+    for quality,count in pairs(grades) do
+      put(origin,{name=name,quality=quality,count=count},inventory,reserved,force)
+    end
+  end
+  if r.buffer and r.buffer.valid then r.buffer.destroy() end
 end
 function M.helper(e)
-  return e.name==hopper or e.type=="transport-belt" and e.name:sub(1,#cv)==cv
+  return helpers[e.name]
 end
 function M.copy(from,to)
   if from and from.inventory and from.inventory.valid then
     for _,stack in ipairs(from.inventory.get_contents()) do put(to.buffer,stack,to.inventory) end
   end
+  -- The native copies of hidden helpers are discarded. Include the two lanes
+  -- once, even if the clone area ends before the receiving belt.
+  if from and from.belt and from.belt.valid then
+    for i=1,2 do
+      local line=from.belt.get_transport_line(i)
+      local dest=to.belt and to.belt.get_transport_line(i)
+      for j=1,#line do
+        local stack=line[j]
+        if dest then dest.force_insert_at(line.get_item_position(j),stack,stack.count)
+        else put(to.buffer,stack,to.inventory) end
+      end
+    end
+  end
 end
 local function create(e,name,p)
   local h=e.surface.create_entity{name=name,position=p,direction=e.direction,
     force=e.force,create_build_effect_smoke=false}
+  if not h then return end
   h.destructible=false
   h.operable=false
   h.rotatable=false
@@ -57,38 +123,56 @@ end
 function M.init(r,old)
   local e=r.machine
   r.lane=old and old.lane or 1
-  if old and old.buffer and old.buffer.valid then
-    r.buffer,r.belt=old.buffer,old.belt
-    if r.buffer.surface~=e.surface or r.buffer.position.x~=e.position.x or r.buffer.position.y~=e.position.y then
-      disconnect(old)
-      r.buffer.teleport(e.position,e.surface)
-    end
-    r.buffer.force=e.force
-  else
-    r.buffer=create(e,hopper,e.position)
+  local buffer=old and old.buffer
+  if old and old.belt and old.belt.valid then
+    local belt=old.belt
+    if belt.surface==e.surface and belt.force==e.force and same(belt.position,tile(e,3)) then
+      r.belt=belt
+    else disconnect(old) end
   end
+  if buffer and buffer.valid and (buffer.surface~=e.surface or not same(buffer.position,e.position)) then
+    -- Containers can move locally only, and passing a surface asks the
+    -- engine for a cross-surface teleport even when the surface is unchanged.
+    if buffer.surface~=e.surface or not buffer.teleport(e.position) then
+      local replacement=create(e,hopper,e.position)
+      local inventory=replacement.get_inventory(defines.inventory.chest)
+      for _,stack in ipairs(old.inventory.get_contents()) do put(replacement,stack,inventory) end
+      buffer.destroy()
+      buffer=replacement
+    end
+  end
+  r.buffer=buffer and buffer.valid and buffer or create(e,hopper,e.position)
+  r.buffer.force=e.force
   r.inventory=r.buffer.get_inventory(defines.inventory.chest)
   e.drop_target=r.buffer
 end
 local function equivalent(target)
   local speed=target.prototype.belt_speed
-  for _,prefix in ipairs{"","fast-","express-","turbo-"} do
-    local name=cv..prefix.."transport-belt"
+  local fastest
+  for _,name in ipairs(belts) do
     local prototype=prototypes.entity[name]
-    if prototype and prototype.belt_speed>=speed then return name end
+    if prototype then
+      fastest=name
+      if prototype.belt_speed>=speed then return name end
+    end
   end
-  return cv.."turbo-transport-belt"
+  return fastest
 end
 local function connect(r)
   local e=r.machine
   local target=e.surface.find_entities_filtered{position=tile(e,4),type=destinations,force=e.force,limit=1}[1]
+  -- A script can replace a chest with a belt without raising a build event.
+  if r.target and r.target~=target then disconnect(r) end
   if target and target.type:find("container") and target.get_inventory(defines.inventory.chest) then
     if r.belt then disconnect(r) end
     r.dest=target.get_inventory(defines.inventory.chest)
   elseif target and target.direction~=(e.direction+8)%16 then
     local name=equivalent(target)
-    if r.belt and (not r.belt.valid or r.belt.direction~=e.direction or r.belt.name~=name) then disconnect(r) end
+    if not name then disconnect(r) return end
+    if r.belt and (not r.belt.valid or r.belt.direction~=e.direction or r.belt.name~=name
+        or r.belt.force~=e.force) then disconnect(r) end
     local b=r.belt or create(e,name,tile(e,3))
+    if not b then disconnect(r) return end
     r.belt=b
     if b.belt_neighbours.outputs[1]~=target then disconnect(r) return end
     r.lanes={b.get_transport_line(1),b.get_transport_line(2)}
@@ -97,9 +181,10 @@ local function connect(r)
     disconnect(r)
     return
   end
-  r.target,r.bearing=target,target.direction
+  r.target,r.bearing,r.target_position=target,target.direction,target.position
 end
 function M.orient(r)
+  if not r.buffer.valid then M.init(r,r) end
   if r.out_direction and r.out_direction~=r.machine.direction then disconnect(r) end
   r.out_direction=r.machine.direction
   r.machine.drop_target=r.buffer
@@ -121,7 +206,6 @@ function M.changed(e,removing)
         if removing then
           if r.target==e then disconnect(r) end
         else
-          if r.target and r.target~=e then disconnect(r) end
           M.orient(r)
         end
       end
@@ -158,9 +242,17 @@ local function feed(r,tick)
   end
 end
 function M.tick(r,tick,id)
-  if not r.buffer.valid then M.init(r) end
+  local e=r.machine
+  if not r.buffer.valid or r.buffer.force~=e.force or not same(r.buffer.position,r.position) then
+    M.init(r,r)
+    M.orient(r)
+  end
+  -- Scripted movement and force changes need not raise a removal event.
+  -- Confirm the cached destination before handing over any more material.
   local t=r.target
-  if t and (not t.valid or t.direction~=r.bearing or (r.belt and not r.belt.valid)) then
+  if t and (not t.valid or t.direction~=r.bearing or t.force~=e.force or t.surface~=e.surface
+      or not same(t.position,r.target_position) or (r.dest and not r.dest.valid)
+      or (r.belt and (not r.belt.valid or r.belt.force~=e.force))) then
     disconnect(r)
     connect(r)
   elseif not t and (tick+id)%12==0 then connect(r) end

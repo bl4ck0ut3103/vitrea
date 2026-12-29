@@ -108,9 +108,12 @@ local function close(p)
   local w=p.gui.screen[gui_name]
   if w then w.destroy() end
 end
+local function accessible(p,r)
+  return r and r.entity.valid and r.entity.force==p.force and r.entity.surface==p.surface
+end
 local function update(p,r)
   local g=p.gui.screen[gui_name]
-  if not (g and r and r.entity.valid and p.force==r.entity.force) then close(p) return end
+  if not (g and g==p.opened and accessible(p,r)) then close(p) return end
   local main=g.main
   main.pick.vt_switch_a.toggled=r.manual=="a"
   main.pick.vt_switch_b.toggled=r.manual=="b"
@@ -132,7 +135,7 @@ function S.draw(r)
 end
 function M.open(p,e)
   local r=devices()[e.unit_number]
-  if not r or e.force~=p.force then p.opened=nil return end
+  if not accessible(p,r) then p.opened=nil return end
   close(p)
   local g=p.gui.screen.add{type="frame",name=gui_name,direction="vertical"}
   g.style.width=398
@@ -231,8 +234,15 @@ M.events[V.on_gui_click]=function(ev)
   if not manual then return end
   local r=devices()[storage.vitrea_switch_windows[ev.player_index]]
   local p=game.get_player(ev.player_index)
-  if r and r.entity.valid and r.entity.force==p.force then M.select(r.entity,manual) end
+  if not accessible(p,r) then close(p) return end
+  local g=p.gui.screen[gui_name]
+  if not g or g~=p.opened or ev.element~=g.main.pick[name] then return end
+  M.select(r.entity,manual)
   update(p,r)
+end
+M.events[V.on_player_changed_surface]=function(ev)
+  local id=storage.vitrea_switch_windows[ev.player_index]
+  if id then update(game.get_player(ev.player_index),devices()[id]) end
 end
 M.events[V.on_player_removed]=function(ev) storage.vitrea_switch_windows[ev.player_index]=nil end
 return M

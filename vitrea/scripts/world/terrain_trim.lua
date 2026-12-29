@@ -1,6 +1,7 @@
 -- Factorio corrects generated shorelines and thin ridges using the tiles in
 -- surrounding chunks. Reopening a hole can change both sides of the seam.
 -- Only remember natural ground around an explicit delete_chunk operation.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local V=defines.events
 local natural={"water","vt-shale-basin","vt-mica-shale","vt-quartz-dust","vt-dune",
@@ -23,7 +24,7 @@ end
 
 M.events[V.on_pre_chunk_deleted]=function(ev)
   local s=game.surfaces[ev.surface_index]
-  if not s or s.name~="vitrea" then return end
+  if not planet.is_vitrea(s) then return end
   local seed=s.map_gen_settings.seed
   local t=storage.vitrea_trim
   if not t or t.surface~=s.index or t.seed~=seed then
@@ -85,7 +86,7 @@ end
 M.events[V.on_chunk_generated]=function(ev)
   local t=storage.vitrea_trim
   local s,c=ev.surface,ev.position
-  if not t or t.surface~=s.index or not t.pending[key(c.x,c.y)] then return end
+  if not t or t.surface~=s.index or not planet.is_vitrea(s) or not t.pending[key(c.x,c.y)] then return end
   if s.map_gen_settings.seed~=t.seed then storage.vitrea_trim=nil return end
   t.pending[key(c.x,c.y)]=nil
   t.count=t.count-1

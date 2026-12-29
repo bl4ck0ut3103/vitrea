@@ -1,5 +1,6 @@
 -- Decorate only after the finite reef sites have been resolved. The local
 -- random stream, every test rectangle and every anchor stay inside one chunk.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local E=defines.events
 local ores={"vitrea-prismatic-crystal","vitrea-carbonic-crystal","vitrea-sulfur-crystal"}
@@ -32,7 +33,7 @@ local function room(out,x,y,name)
 end
 M.events[E.on_chunk_generated]=function(event)
   local s,p=event.surface,event.area.left_top
-  if s.name~="vitrea" then return end
+  if not planet.is_vitrea(s) then return end
   local seed=(s.map_gen_settings.seed+104723+p.x*1914433+p.y*2718739)%4294967296
   local rng=game.create_random_generator(seed)
   local out={}
@@ -83,7 +84,7 @@ local function flash(s,e,players,offset,k,fan)
 end
 function M.sunrise(s,center,player,tick)
   -- Factorio counts morning (.55) before dawn (.75).
-  if s.name~="vitrea" or s.daytime<s.morning+.038 or s.daytime>s.dawn+.013 then return 0 end
+  if not planet.is_vitrea(s) or s.daytime<s.morning+.038 or s.daytime>s.dawn+.013 then return 0 end
   local views=storage.vitrea_deposits.views
   if player and views and views[player.index] then return 0 end
   local count=0
@@ -117,7 +118,7 @@ local hues={{.92,.94,1},{.85,.69,1},{.64,.86,1}}
 -- The viewport is in world tiles. Sampling only the visible area and using a
 -- private random stream keeps both the number of probes and the UPS cost flat.
 function M.night(s,center,player,tick,width,height)
-  if s.name~="vitrea" or s.always_day or s.darkness<=.15 then return end
+  if not planet.is_vitrea(s) or s.always_day or s.darkness<=.15 then return end
   if player then
     if player.render_mode~=defines.render_mode.game then return end
     local dim=player.display_resolution
@@ -170,7 +171,7 @@ function M.tick(ev)
     if #glints==0 then storage.vitrea_glints=nil end
   end
   for _,player in pairs(game.connected_players) do
-    if player.surface.name=="vitrea" and player.render_mode==defines.render_mode.game then
+    if planet.is_vitrea(player.surface) and player.render_mode==defines.render_mode.game then
       if daybreak then M.sunrise(player.surface,player.position,player,ev.tick) end
       if night then M.night(player.surface,player.position,player,ev.tick) end
     end

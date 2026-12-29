@@ -40,7 +40,7 @@ local expand=table.unpack or unpack
 for _,sheet in ipairs{"factory","large","medium","small"} do
   for _,frame in ipairs(require("graphics.crown-mill."..sheet)) do
     local name,page,x,y,w,h,dx,dy=expand(frame)
-    local p=art(sheet.."-"..page,w,h,dx/128,dy/128)
+    local p=art(page==0 and "cores" or sheet.."-"..page,w,h,dx/128,dy/128)
     p.x,p.y=x,y
     local base=name:gsub("%-flip$","")
     if views[base] then
@@ -81,7 +81,7 @@ data:extend{
     no_fuel_status={"vitrea-tools.missing"},accepted_fuel_key="vitrea-tools.accepted",
     burned_in_key="vitrea-installed-in"}
 }
--- Small fragments catch the light above the fine powder in the Blender pass.
+-- Small fragments catch the light above the separate powder pass.
 for i,colour in ipairs{{.66,.46,1},{.45,.75,1},{.85,.78,1}} do
   local chip={type="optimized-particle",name="vitrea-cutting-chip-"..i,
     life_time=22,fade_away_duration=9,vertical_acceleration=.007,

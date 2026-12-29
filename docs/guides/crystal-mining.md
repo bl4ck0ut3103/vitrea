@@ -35,9 +35,9 @@ After **Optical processing**, research **Photothermal compression**. To get star
 
 ### Turn carbon into diamonds
 
-1. **Make steam.** Craft two Thermal Matrices in the Glassworks and an extra Light collector for the Light Boiler recipe. On Vitrea, pipe water into the rear of the boiler. Connect a guide to either side with at least 30% signal. At 550 nm the boiler turns 100 water per second into 100 steam at 500 °C.
+1. **Make steam.** Craft two Thermal Matrices in a Glassworks with one beam at 30% signal or higher. Assemble an extra Light collector for the Light Boiler recipe. On Vitrea, pipe water into the rear of the boiler. Connect a guide to either side with at least 30% signal. At 550 nm the boiler turns 100 water per second into 100 steam at 500 °C.
 2. **Press the diamonds.** Pipe steam to a Diamond Press and feed in carbon. A base press uses 50 carbon and 1,000 steam every 10 seconds, so one 550 nm boiler keeps one press busy. Allow 1 MW for the boiler and 3 MW for the press.
-3. **Grind them.** Select Cut Diamond in a Glassworks. Connect water to either offset pipe fitting. Each industrial diamond takes 200 water to grind. You can disconnect the light guides while you do this.
+3. **Grind them.** Once you have the industrial diamonds, reroute the 550 nm line from the boiler to the Glassworks. Select Cut Diamond and supply 200 water per industrial diamond through either offset pipe fitting. To run both machines at once, install an optional second collector on the 600 nm fissure. Either machine needs at least 30% signal.
 4. **Assemble the bit.** Combine five Cut Diamonds with five tungsten plates in an assembler. Making the first Diamond drill bit unlocks the Crystal excavator and Crystal crushing.
 
 The full five-diamond budget uses **6,000 water**. That's 5,000 for steam and 1,000 for grinding, plus any water for acid. If you're short on carbon, grind four diamonds in a row. With the Glassworks’ 50% productivity bonus, 200 carbon and 4,800 water yield six Cut Diamonds. You'll have one Cut Diamond left after making the bit.
@@ -46,7 +46,7 @@ The full five-diamond budget uses **6,000 water**. That's 5,000 for steam and 1,
 
 <p align="center"><img src="../images/crystal-excavator.png" width="300" alt="The excavator surrounds a prismatic formation, with its belt outlet pointing down"></p>
 
-Build it on Vitrea with a Big mining drill, 30 steel plates, 12 electric engine units, 20 advanced circuits and 12 glass. An assembler makes one per craft. If you have two spare drills, run the recipe twice in a Glassworks to get three excavators.
+Build it on Vitrea with a Big mining drill, 30 steel plates, 12 electric engine units, 20 advanced circuits and 12 glass. An assembler makes one per craft. If you have two spare drills, run the recipe twice in a lit Glassworks to get three excavators.
 
 1. Clear a 7 × 7 square and centre the machine on the root of the crystal. Rotate the output arrow towards your belt.
 2. Supply 1 MW at base load. Feed Diamond drill bits into the tool slot with an inserter. The machine fits a spare automatically when the current bit wears out.
@@ -54,7 +54,9 @@ Build it on Vitrea with a Big mining drill, 30 steel plates, 12 electric engine 
 
 To have robots deliver spares, **Shift + right-click** the excavator and **Shift + left-click** a Requester chest. The chest requests two Diamond drill bits of the quality in the tool slot. If the slot is empty, it uses the bit currently cutting, or normal quality if there’s no bit at all. Pasting again keeps your existing request amount.
 
-For prism cores, crush one prismatic crystal in an assembler on Vitrea. The 16 quartz sand and two seed crystals supply two cycles of Crystal growth without washing more sand.
+For prism cores, crush one prismatic crystal in an assembler on Vitrea. The 16 quartz sand and two seed crystals supply two cycles of Crystal growth. With the Glassworks’ built-in productivity, that gives you three prism cores.
+
+For ten [Crystal lance magazines](brood-and-defence.md#supply-the-firing-line) or ten [packs of Crystal lance shells](brood-and-defence.md#shoot-through-a-swarm), **crush 20 crystals and keep one whole**. The 20 give you 320 quartz sand and 40 seed crystals before productivity. That's enough for both upgrades from piercing ammunition.
 
 ## Plan belt capacity
 

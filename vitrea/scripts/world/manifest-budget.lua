@@ -2,6 +2,8 @@
 -- reserves its share once, including items consumed inside other recipes.
 local B={}
 local grades=require("shared.fibre-grades")
+local start=require("shared.compact-start")
+local planet=require("scripts.world.planet")
 local red,green,blue,white="automation-science-pack","logistic-science-pack","chemical-science-pack","space-science-pack"
 B.packs={red,green,blue,white}
 local sources={auto=true,carbon=true,sulfur=true,acid=true,["local"]=true}
@@ -63,11 +65,19 @@ function B.audit(platform,stage,source,military)
     r.need[name]=(r.need[name] or 0)+n
     if can_place then upgrades[name]=(upgrades[name] or 0)+n end
   end
+  local function available(name)
+    -- Reserve higher qualities for placement first, never for a normal recipe.
+    return (stock[name] or 0)+math.min(upgrades[name] or 0,extra[name] or 0)
+  end
   local function provision(id,n)
     for _,it in pairs(f.recipes[id].ingredients) do
       if it.name==v.."glass" then r.local_glass=r.local_glass+n*it.amount
       elseif it.name==v.."thermal-matrix" or it.name==v.."light-collector" then
-        provision(it.name,n*it.amount)
+        local count=n*it.amount
+        local spare=math.max(0,available(it.name)-(r.need[it.name] or 0))
+        local supplied=math.min(spare,count)
+        put(it.name,supplied)
+        if supplied<count then provision(it.name,count-supplied) end
       elseif it.name~=v.."prism-core" and it.type=="item" then
         put(it.name,it.amount*n)
       end
@@ -103,17 +113,23 @@ function B.audit(platform,stage,source,military)
     put("offshore-pump",1,true)
     put("pipe",r.stage>=3 and 360 or 325,true)
     machine(v.."glassworks",1)
-    machine(v.."light-collector",2)
+    -- One placed collector supplies every Glassworks recipe. The boiler's
+    -- own recipe still reserves a separate collector in provision() below.
+    machine(v.."light-collector",1)
     -- Finished guides of any purity and quality can cover a starter tile.
     -- Fibre remains a recipe input. Count only normal rolls of an unlocked
     -- tier (basic assembly becomes available during optical processing).
-    local missing=56
+    local surface=planet.surface()
+    local layout=start.layout(surface and surface.map_gen_settings or game.default_map_gen_settings)
+    r.guides=start.guide_count(layout.a,layout.b)
+    local missing=r.guides
     for _,grade in ipairs(grades.list) do
       local n=math.min(missing,(stock[grade.guide] or 0)+(extra[grade.guide] or 0))
       put(grade.guide,n,true)
       missing=missing-n
     end
     r.rolls=math.ceil(missing/5)
+    r.spare_guides=r.rolls*5-missing
     put("iron-plate",2*r.rolls)
     local blank=r.rolls
     for _,grade in ipairs(grades.list) do
@@ -124,12 +140,14 @@ function B.audit(platform,stage,source,military)
         blank=blank-n
       end
     end
+    -- The first guides supply the Glassworks itself. A plain assembler
+    -- uses one glass per missing spool, even with a finished shop on board.
     r.draw=blank
-    r.draw_glass=math.ceil(blank*2/3)
-    r.optics_glass=r.local_glass+blank
-    r.optics_actual=r.local_glass+r.draw_glass
-    r.local_glass=r.optics_glass
+    r.local_glass=r.local_glass+blank
+    r.optics_glass=r.local_glass
     r.trigger=not f.technologies[v.."glassworks"].researched
+    -- Glass smelted for the research trigger can be spent on the layout.
+    r.optics_actual=r.trigger and math.max(50,r.optics_glass) or r.optics_glass
   end
   if r.stage>=3 then
     machine(v.."light-boiler",1)
@@ -161,9 +179,8 @@ function B.audit(platform,stage,source,military)
   for n,a in pairs(bill) do put(n,a) end
   for _,name in ipairs(r.rows) do
     local n=r.need[name]
-    local available=(stock[name] or 0)+math.min(upgrades[name] or 0,extra[name] or 0)
-    stock[name]=available
-    r.short[name]=math.max(0,n-available)
+    stock[name]=available(name)
+    r.short[name]=math.max(0,n-stock[name])
     r.requirements=r.requirements+1
     if r.short[name]>0 then r.shortages=r.shortages+1 end
   end

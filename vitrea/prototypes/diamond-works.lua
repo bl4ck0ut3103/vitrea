@@ -13,37 +13,62 @@ local function sound(key, volume)
   return {filename = "__vitrea__/sound/" .. key .. ".ogg", volume = volume, audible_distance_modifier = 0.6}
 end
 
-local function building(key, category, hp, rate, power, boiler)
+-- Four pitches of the nine-blade rotor fit in 229 frames. Offsets pick
+-- the closest equivalent phase for each quarter turn of the housing.
+local rotor_phase = {0, 186, 143, 43}
+local function cycle(boiler, direction)
+  local sequence = {}
+  if boiler then
+    for frame = 0, 228 do sequence[frame + 1] = (frame + rotor_phase[direction + 1]) % 229 + 1 end
+  else
+    -- One four-second stroke. Keep the original one-second dwell
+    -- under pressure without storing another 60 identical images.
+    for tick = 0, 239 do
+      local pose = tick <= 100 and tick or tick <= 160 and 100 or tick - 60
+      sequence[tick + 1] = pose + 1
+    end
+  end
+  return sequence
+end
+
+local function building(key, category, hp, power, boiler)
   local name = "vitrea-" .. key
+  -- At crafting speed one the machine advances half an animation
+  -- frame per tick. Keep the impeller at 0.7 degrees per tick.
+  local rate = boiler and (2 * .7 * 229 / 160) or 2
   local animation, work, heat = {}, {}, {}
   local body_sheet = boiler and "roadmap/ports-boiler/body" or "industry/" .. key
   local shadow_sheet = boiler and "roadmap/ports-boiler/shadow" or key .. "-shadow"
   for i, face in ipairs({"north","east","south","west"}) do
     local d = i - 1
+    local sequence = cycle(boiler, d)
+    local suffix = boiler and ".png" or "-" .. d .. ".png"
     -- All shifts are measured from the machine centre in the Blender
     -- orthographic studio at 64px/tile. Only the moving window is tiled.
     local body = {
       filename = assets .. body_sheet .. ".png", x = d*448, size = 448,
-      scale = .5, shift = {0, -.9375}, repeat_count = 24, animation_speed = rate
+      scale = .5, shift = {0, -.9375}, repeat_count = #sequence, animation_speed = rate
     }
     local shade = {
       filename = assets .. shadow_sheet .. ".png", x = d*704, width = 704, height = 384,
-      scale = .5, shift = {2.5, 0}, draw_as_shadow = true, repeat_count = 24, animation_speed = rate
+      scale = .5, shift = {2.5, 0}, draw_as_shadow = true, repeat_count = #sequence, animation_speed = rate
     }
     animation[face] = {layers = {body, shade}}
     work[face .. "_animation"] = {
-      filename = assets .. "industry/" .. key .. "-run-" .. d .. ".png",
-      width = boiler and 152 or 176, height = boiler and 144 or 272, scale = .5,
+      filename = assets .. "industry/" .. key .. "-run" .. suffix,
+      width = boiler and 112 or 176, height = boiler and 96 or 272, scale = .5,
       shift = {0, (boiler and -106 or -109)/64},
-      line_length = 6, frame_count = 24, animation_speed = rate,
+      line_length = boiler and 23 or 15, frame_count = boiler and 229 or 180,
+      frame_sequence = sequence, animation_speed = rate
     }
     -- Keep only the heat source luminous at dusk. The blade and ram
-    -- holdouts share exactly the same 24 poses as the moving metal.
+    -- holdouts follow the same frame sequence as the moving metal.
     heat[face .. "_animation"] = {
-      filename = assets .. "industry/" .. key .. "-heat-" .. d .. ".png",
-      width = boiler and 128 or 96, height = boiler and 96 or 64, scale = .5,
+      filename = assets .. "industry/" .. key .. "-heat" .. suffix,
+      width = boiler and 112 or 96, height = boiler and 96 or 64, scale = .5,
       shift = {0, (boiler and -104 or -58)/64}, draw_as_glow = true,
-      line_length = 6, frame_count = 24, animation_speed = rate
+      line_length = boiler and 23 or 15, frame_count = boiler and 229 or 180,
+      frame_sequence = sequence, animation_speed = rate
     }
   end
   local fluid = {pipe("input", boiler and "water" or "steam", defines.direction.south, boiler)}
@@ -54,7 +79,7 @@ local function building(key, category, hp, rate, power, boiler)
   }
   if not boiler then
     working.sound_accents = {
-      {frame = 10, sound = sound("PressSeat", .45)}, {frame = 16, sound = sound("PressVent", .24)}
+      {frame = 100, sound = sound("PressSeat", .45)}, {frame = 160, sound = sound("PressVent", .24)}
     }
   end
   local lamps = {light = {
@@ -86,5 +111,5 @@ local function building(key, category, hp, rate, power, boiler)
   }}
 end
 
-building("light-boiler", "vitrea-photothermal", 750, .28, "1MW", true)
-building("diamond-press", "vitrea-compression", 1150, .20, "3MW", false)
+building("light-boiler", "vitrea-photothermal", 750, "1MW", true)
+building("diamond-press", "vitrea-compression", 1150, "3MW", false)

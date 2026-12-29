@@ -55,20 +55,32 @@ data:extend{{type="explosion",name="vitrea-shard-burst",flags={"not-on-map"},hid
   animations={{filename=art.."shard-burst.png",size=192,scale=.5,frame_count=24,line_length=6,animation_speed=.8}},
   sound=call("shard-hit",.43,true,2)}}
 
+data:extend{{type="explosion",name="vitrea-shard-fracture",flags={"not-on-map"},hidden=true,height=.48,
+  animations={{filename="__vitrea__/graphics/ballistics/shard-fracture.png",
+    size=112,scale=.5,frame_count=20,line_length=5,animation_speed=1}},
+  sound=call("shard-click",.28,false,2)}}
+
 local function shoot(i,damage,s,worm)
-  local id="vitrea-"..prefixes[i]..(worm and "worm-shard" or "crystal-shard")
+  -- Existing projectiles store the old range in the save. Retire those
+  -- ephemeral prototypes so old shots cannot outlive the new limit.
+  local id="vitrea-"..prefixes[i]..(worm and "crystal-worm-shot" or "shard-thrower-shot")
+  local range=worm and 16+6*i or 10+2*i
+  local splash=worm and i>=3 and (i==3 and 10 or 18)
   local direct={type="direct",action_delivery={type="instant",target_effects={
-    {type="create-entity",entity_name="vitrea-shard-burst"},
-    {type="damage",damage={amount=damage,type="physical"}}
+    {type="script",effect_id=splash and "vitrea-shard-heavy" or "vitrea-shard-contact"},
+    {type="damage",damage={amount=damage-(splash or 0),type="physical"}}
   }}}
   local action={direct}
-  -- Big and behemoth worms shed secondary fragments. No streams, stickers
-  -- or damage over time. Subtract the secondary hit from the primary one.
-  if worm and i>=3 then
-    local splash=i==3 and 10 or 18
-    direct.action_delivery.target_effects[2].damage.amount=damage-splash
+  -- The engine runs area actions at max_range even without a hit. Retain
+  -- its exact collision and force filters but gate the damage on contact.
+  if splash then
+    -- Both hits on the primary target remain native so its resistances
+    -- and the other worms' overkill estimates still see both amounts.
+    direct.action_delivery.target_effects[3]={type="damage",damage={type="physical",amount=splash}}
     action[2]={type="area",radius=1.35,force="enemy",
-      action_delivery={type="instant",target_effects={type="damage",damage={type="physical",amount=splash}}}}
+      action_delivery={type="instant",target_effects={type="script",effect_id="vitrea-shard-splash-"..splash}}}
+    action[3]={type="direct",action_delivery={type="instant",
+      target_effects={type="script",effect_id="vitrea-shard-end"}}}
   end
   local pscale=(worm and .65 or .5)*s
   data:extend{{type="projectile",name=id,flags={"not-on-map"},hidden=true,
@@ -87,11 +99,11 @@ local function shoot(i,damage,s,worm)
     muzzle[k+1]={k/16,{reach*math.sin(a),-lift-.743145*reach*math.cos(a)}}
   end
   return {type="projectile",ammo_category="biological",cooldown=worm and 144 or 150,
-    cooldown_deviation=.15,warmup=worm and 0 or 30,range=worm and 16+6*i or 10+2*i,
+    cooldown_deviation=.15,warmup=worm and 0 or 30,range=range,
     min_attack_distance=not worm and 6+2*i or nil,range_mode="bounding-box-to-bounding-box",
     projectile_creation_parameters=muzzle,apply_projection_to_projectile_creation_position=false,
     use_shooter_direction=true,ammo_type={target_type="entity",action={type="direct",action_delivery={
-      type="projectile",projectile=id,starting_speed=worm and .42 or .338,
+      type="projectile",projectile=id,starting_speed=worm and .42 or .338,max_range=5*range,
       source_effects={{type="play-sound",sound=call(worm and "worm-attack" or "thrower-attack",worm and .58 or .50,true,2,i)}}
     }}}}
 end
@@ -115,7 +127,11 @@ local function walker(base,slug,hp,speed,stride,motion)
 end
 local function bite(u,damage,interval)
   u.attack_parameters.cooldown=interval
-  u.attack_parameters.ammo_type.action.action_delivery.target_effects.damage.amount=damage
+  -- The donor's melee attack may have been replaced or split into several effects.
+  u.attack_parameters.ammo_type={target_type="entity",action={type="direct",
+    action_delivery={type="instant",target_effects={
+      type="damage",damage={type="physical",amount=damage}
+    }}}}
 end
 local families={
   {slug="shard-runner",base="small-biter",voice="runner",px=112,width=64,

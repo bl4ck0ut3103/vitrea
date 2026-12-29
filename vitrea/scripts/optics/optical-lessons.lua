@@ -90,8 +90,13 @@ function L.draw(p,state,box,w,ui)
       if fixed then b.ignored_by_interaction=true
       elseif placed and not required[i] then errors=errors+1 end
     end
-    local valid=z.channels[9] and z.channels[12] and z.channels[13]
-    line(errors>0 and "stray" or valid and "connected" or "gap",valid and errors==0 and teal or amber)
+    local north,west=z.channels[9],z.channels[12] and z.channels[13]
+    if north and west then line("connected",teal)
+    elseif north or west then
+      local nm=north and 550 or 600
+      line("one-connected",teal,nm,spectral.signed(spectral.bands[nm].bonus))
+    else line("gap",amber) end
+    if errors>0 then line("stray",amber) end
     line("guide-note",muted)
   elseif n==2 then
     choices("nm",{400,450,500,550,600,650,700})

@@ -1,37 +1,39 @@
--- Upgraded planets retain their own map generator. Remove obsolete entries
--- there without clearing a surface, an explored chunk or a single deposit.
+-- A planet keeps its own generator in the save. Only migrate the defaults
+-- that Vitrea installed, without touching generated chunks or existing ore.
+local planet=require("scripts.world.planet")
 local M={}
-local allowed={coal=true,stone=true,["vitrea-prismatic-sand"]=true,["vitrea-prismatic-crystal"]=true,
-  ["vitrea-sulfur-crystal"]=true,["vitrea-carbonic-crystal"]=true}
-function M.init()
-  local s=game.surfaces.vitrea
-  if not s or not s.planet or s.planet.name~="vitrea" then return end
-  local map=s.map_gen_settings
+local retired={["iron-ore"]="iron",["copper-ore"]="copper",["crude-oil"]="oil"}
+local function migrate_ores(map)
   local entities=map.autoplace_settings and map.autoplace_settings.entity
-  if not entities then return end
-  local changed=entities.treat_missing_as_default~=false
-  entities.treat_missing_as_default=false
-  for name in pairs(entities.settings or {}) do
-    local proto=prototypes.entity[name]
-    if proto and proto.type=="resource" and not allowed[name] then
+  local exp=map.property_expression_names
+  if not (entities and entities.settings and exp) then return false end
+  local changed=false
+  for name,code in pairs(retired) do
+    local entry=entities.settings[name]
+    local key="entity:"..name..":"
+    -- Even a vanilla ore can now belong to another mod. Require both
+    -- original Vitrea expressions and the unmodified entity settings.
+    if entry and entry.frequency==1 and entry.size==1 and entry.richness==1
+      and exp[key.."probability"]=="vt_"..code.."_mask"
+      and exp[key.."richness"]=="vt_"..code.."_yield" then
       entities.settings[name]=nil
+      exp[key.."probability"],exp[key.."richness"]=nil,nil
+      local control="vitrea_"..code
+      if map.autoplace_controls and not prototypes.autoplace_control[control] then
+        map.autoplace_controls[control]=nil
+      end
       changed=true
     end
   end
-  for key in pairs(map.property_expression_names or {}) do
-    local name=key:match("^entity:([^:]+):")
-    local proto=name and prototypes.entity[name]
-    if proto and proto.type=="resource" and not allowed[name] then
-      map.property_expression_names[key]=nil
-      changed=true
-    end
-  end
-  for _,key in ipairs{"vitrea_iron","vitrea_copper","vitrea_oil"} do
-    if map.autoplace_controls and map.autoplace_controls[key] then
-      map.autoplace_controls[key]=nil
-      changed=true
-    end
-  end
+  if changed then entities.treat_missing_as_default=false end
+  return changed
+end
+function M.init(previous)
+  if not previous or helpers.compare_versions(previous,"0.5.0")>=0 then return end
+  local s=planet.surface()
+  if not s then return end
+  local map=s.map_gen_settings
+  local changed=helpers.compare_versions(previous,"0.3.1")<0 and migrate_ores(map)
   -- 0.4.0 emitted the neutral cliff block shown below. Only upgrade this
   -- exact default. A disabled slider or a foreign cliff setup is intentional.
   -- Existing chunks stay untouched and retain all their buildings.
@@ -42,11 +44,13 @@ function M.init()
     and c.cliff_elevation_interval==40 and c.cliff_smoothing==1 and c.richness==1)
   if neutral and not exp.cliff_elevation and not exp.cliffiness then
     local defaults=s.planet.prototype.map_gen_settings
-    local replacement=defaults.cliff_settings
-    if replacement and replacement.name=="vitrea-crystal-cliff" then
+    local replacement=defaults and defaults.cliff_settings
+    local expressions=defaults and defaults.property_expression_names
+    if replacement and replacement.name=="vitrea-crystal-cliff" and expressions
+      and expressions.cliff_elevation and expressions.cliffiness then
       map.cliff_settings=replacement
-      exp.cliff_elevation=defaults.property_expression_names.cliff_elevation
-      exp.cliffiness=defaults.property_expression_names.cliffiness
+      exp.cliff_elevation=expressions.cliff_elevation
+      exp.cliffiness=expressions.cliffiness
       map.property_expression_names=exp
       changed=true
     end

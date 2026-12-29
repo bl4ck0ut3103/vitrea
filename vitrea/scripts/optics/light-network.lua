@@ -81,7 +81,7 @@ end
 
 local function neighbor(net,p,d,f)
   local node=net.nodes[key(shift(p,d,1))]
-  if not node or node.e.force~=f then return end
+  if not node or not node.e.valid or node.e.force~=f then return end
   if node.port and node.dir~=opposite(d) then return end
   if node.kind==B and node.dir~=d then return end
   return node
@@ -193,8 +193,12 @@ function N.pair(n,nodes,overlay,watch)
     end
     if k>budget.max_span then break end
     if watch then watch[i]=true end
-    local blocked,pending=grid.span_blocked(e.surface,p,other,overlay~=nil)
-    if blocked then n.reason,n.stop="obstruction",p return end
+    local blocked,pending,blocker=grid.span_blocked(e.surface,p,other,overlay~=nil)
+    if blocked then
+      n.reason,n.stop="obstruction",p
+      if watch then n.blocker=blocker end
+      return
+    end
     if watch and pending then planner.remember(pending) end
   end
   n.reason="pair"
@@ -301,6 +305,7 @@ end
 local function bridge_status(net,owners)
   local diode=defines.entity_status_diode
   for _,n in ipairs(net.bridges or {}) do
+    if not n.e.valid or (n.mate and not n.mate.valid) then return end
     local leg=owners[n.e.unit_number] or (n.mate and owners[n.mate.unit_number])
     local nm=leg and leg.band.nm
     local reason=n.reason
@@ -430,7 +435,9 @@ local function trace(net,c,owners,preview)
               walk(shift(e.position,left,1),left,1,0,parts,split and "spent",visited,next_band,converted,true),
               walk(shift(e.position,right,1),right,1,0,other,split and "spent",seen,next_band,converted,true)}
           else
-            leg.children={walk(shift(e.position,d,2),d,2,0,parts,split and "spent",visited,next_band,true,amplified)}
+            -- The converter shell is two tiles deep. It still needs a
+            -- guide at the output, including before a passive splitter.
+            leg.children={walk(shift(e.position,d,2),d,2,0,parts,split and "spent",visited,next_band,true,amplified,true)}
           end
           return stop()
         end
@@ -445,6 +452,7 @@ local function trace(net,c,owners,preview)
       if n.kind==G then
         step=grades.step(grades.name(e))
       elseif n.kind==B then
+        if n.mate and not n.mate.valid then return stop("pair") end
         step=grades.step(grades.name(e))
         if n.mate then step=math.max(step,grades.step(grades.name(n.mate))) end
       end
@@ -560,6 +568,11 @@ local function present(c,root)
         local m=storage.vitrea_converters[s.machine.unit_number]
         local left,right=carries(s.children[1]),carries(s.children[2])
         m.outlets=left and (right and "active" or "left") or (right and "right" or "input")
+      elseif s.machine and s.machine.name==XFORM then
+        local child=s.children[1]
+        if child.reason=="socket" and child.pending then
+          storage.vitrea_converters[s.machine.unit_number].socket=true
+        end
       end
       for _,child in ipairs(s.children) do visit(child) end
       return
@@ -591,7 +604,7 @@ function N.solve(net,sources)
     end
     if e.valid and (e.name==XFORM or e.name==AMP) then
       local m=storage.vitrea_converters[id]
-      if m then m.seen,m.outlets=false,nil end
+      if m then m.seen,m.outlets,m.socket=false,nil,nil end
     end
   end
   for i,c in ipairs(sources) do paths[i]=trace(net,c,owners) end

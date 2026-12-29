@@ -195,7 +195,8 @@ tile("brood-heart","dirt-7",{188,112,137},"17*(vt_nest<0.5)")
 -- Prismatic grains are bound in a dense silica crust. Only the Vulcanus
 -- machine breaks it. Keep the category separate from all ordinary ores.
 data:extend{{type="resource-category",name="vitrea-crystalline"}}
-table.insert(data.raw["mining-drill"]["big-mining-drill"].resource_categories,"vitrea-crystalline")
+require("prototypes.integration").append_once(data.raw["mining-drill"]["big-mining-drill"],
+  "resource_categories","vitrea-crystalline")
 -- The single permanent reference at the middle of a halo does not consume ore.
 data:extend({
   {

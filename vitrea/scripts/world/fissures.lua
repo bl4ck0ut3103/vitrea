@@ -1,5 +1,6 @@
 -- A site's thermal emission is intrinsic. Rebuilding or rotating the
 -- collector never changes its wavelength. Distances are centre to centre.
+local planet=require("scripts.world.planet")
 local F={events={}}
 local compact=require("shared.compact-start")
 local vent="vitrea-light-fissure"
@@ -38,12 +39,12 @@ function F.natural(seed,x,y,p,is_compact,is_wide)
   if roll<=76 then return 600 end
   return roll<=92 and 650 or 700
 end
-local fields={"vt_p","vt_compact","vt_wide"}
+local fields={"vt_p","vt_compact","vt_wide","vt_cx","vt_cy"}
 local function site(e)
   local p=e.position
   local x,y=math.floor(p.x),math.floor(p.y)
   local index=(x*37+y*71+math.floor(x/7)+math.floor(y/5))%3+1
-  if e.surface.name~="vitrea" then return F.bands[550],index end
+  if not planet.is_vitrea(e.surface) then return F.bands[550],index end
   local starter=compact.wavelength(e.surface,x,y)
   if starter then return F.bands[starter],index end
   -- Fold the eight possible starter orientations back onto the same pair.
@@ -53,6 +54,13 @@ local function site(e)
   if dx==64 and dy==78 then return F.bands[700],3 end
   local seed=e.surface.map_gen_settings.seed
   local f=e.surface.calculate_tile_properties(fields,{p})
+  -- Reserve the first outpost along the starter's positive u axis.
+  -- Its regular layout keeps the long arm within 94 tiles and the short
+  -- one within 20, exactly blue's range with 75% fibre. The map generator
+  -- still decides whether both sources fit inside the map.
+  if f.vt_cx[1]==1 and f.vt_cy[1]==0 then
+    return F.bands[f.vt_p[1]<0 and 650 or 450],index
+  end
   local nm=F.natural(seed,x,y,f.vt_p[1],f.vt_compact[1]==1,f.vt_wide[1]==1)
   return F.bands[nm],index
 end
@@ -97,12 +105,12 @@ function F.init()
     if r.glow.valid then r.glow.destroy() end
   end
   storage.vitrea_fissures={}
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   if s then for _,e in ipairs(s.find_entities_filtered{name=vent}) do show(e,previous) end end
 end
 F.events[defines.events.on_chunk_generated]=function(ev)
   local s=ev.surface
-  if s.name~="vitrea" then return end
+  if not planet.is_vitrea(s) then return end
   local sites=s.find_entities_filtered{area=ev.area,name=vent}
   if #sites==0 then return end
   -- Factorio can cache terrain before entity placement in neighbouring

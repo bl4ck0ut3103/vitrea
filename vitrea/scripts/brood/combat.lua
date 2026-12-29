@@ -1,5 +1,6 @@
 -- Vitrea combat. No idle laser scan. Each stock pulse pairs one pre-debit
 -- trigger with its native damage event, including after a save/load boundary.
+local planet=require("scripts.world.planet")
 local M = {events={}}
 local ports=require("shared.optical-ports")
 local V = defines.events
@@ -22,16 +23,6 @@ end
 local function pulse(t,to,duration,tick)
   local p = t.position
   local surface=t.surface
-  if not duration then
-    local function line(width,color)
-      rendering.draw_line{surface=surface,from={p.x,p.y-.8},to=to,time_to_live=14,
-                          width=width,color=color}
-    end
-    line(4,{.79,.05,.13,.8})
-    line(1.5,{1,.8,.81,1})
-    return
-  end
-
   -- Match RotatedAnimation.apply_projection before rounding to a head pose.
   -- The slide returns to the idle stop on the very tick the beam appears.
   -- These are the projected radii and height of the Blender flash aperture.
@@ -91,6 +82,77 @@ local function hold_beams(s,tick)
   end
 end
 
+-- Read the final prototype once per load. Other mods may change the price
+-- or add deliveries even after our data-final-fixes stage.
+local laser
+local function laser_settings(t)
+  if laser then return laser end
+  local proto=t.prototype
+  local attack=proto.attack_parameters
+  local ammo=attack.ammo_type or {}
+  local barrel=prototypes.mod_data["vitrea-laser-barrel"]
+  laser={cost=ammo.energy_consumption or 0,attack=proto.attack_target_mask,
+    ignore=proto.ignore_target_mask or {},allowed={},min_range2=(attack.min_range or 0)^2,
+    barrel=barrel and barrel.data}
+  for _,action in ipairs(ammo.action or {}) do
+    for _,delivery in ipairs(action.action_delivery or {}) do
+      if delivery.type=="beam" then
+        for _,fx in ipairs(delivery.source_effects or {}) do
+          if fx.effect_id=="vitrea-laser-volley" then
+            laser.beam=delivery.beam
+            laser.offset=delivery.source_offset or {0,0}
+            laser.duration=math.max(1,math.min(14,delivery.duration or 14))
+            laser.trim=attack.type=="beam" and delivery.beam=="laser-beam" and not delivery.add_to_shooter
+            return laser
+          end
+        end
+      end
+    end
+  end
+  return laser
+end
+
+-- The beam delivery has a fixed offset. The barrel offset rotates with the
+-- projected and quantised pose of the turret head.
+local function laser_origin(t)
+  local p=t.position
+  local b=laser.barrel
+  if not b then return {p.x,p.y-.8} end
+  local yaw=t.orientation*2*math.pi
+  local angle=math.atan2(math.sin(yaw),math.sqrt(2)*math.cos(yaw))
+  local count=b.directions
+  if count and count>0 then
+    local step=2*math.pi/count
+    angle=math.floor(angle/step+.5)*step
+  end
+  local x,y=b.x,b.y
+  local c,s=math.cos(angle),math.sin(angle)
+  local d=laser.offset
+  return {p.x+(d.x or d[1])+x*c-y*s,
+          p.y+(d.y or d[2])+(x*s+y*c)/math.sqrt(2)}
+end
+
+local function laser_pulse(surface,from,to,lines)
+  local function line(width,color)
+    lines[#lines+1]=rendering.draw_line{surface=surface,from=from,to=to,time_to_live=laser.duration,
+      width=width,color=color}
+  end
+  line(4,{.79,.05,.13,.8})
+  line(1.5,{1,.8,.81,1})
+end
+
+local function can_target(e)
+  local name=e.name
+  if laser.allowed[name]~=nil then return laser.allowed[name] end
+  local allowed=not laser.attack
+  for mask in pairs(e.prototype.trigger_target_mask) do
+    if laser.ignore[mask] then allowed=false break end
+    if laser.attack and laser.attack[mask] then allowed=true end
+  end
+  laser.allowed[name]=allowed
+  return allowed
+end
+
 -- Keep only the best two candidates, respecting both priority lists and
 -- diplomacy. Stable ordering for ties comes from the deterministic search.
 local target_types={"unit","spider-unit","unit-spawner","turret","ammo-turret","electric-turret",
@@ -105,9 +167,10 @@ local function nearby(t,main)
   for _,e in ipairs(t.surface.find_entities_filtered{type=target_types,position=pos,radius=range}) do
     if e~=main and e.destructible and e.health and e.health>0 and
       not BROOD[e.name] and
-      (not strict or priority[e.name]) and e.is_military_target and force.is_enemy(e.force) then
-      local score=(priority[e.name] or 1000)*1000000+dist2(pos,e.position)
-      if score<(scores[2] or math.huge) then
+      (not strict or priority[e.name]) and e.is_military_target and force.is_enemy(e.force) and can_target(e) then
+      local distance=dist2(pos,e.position)
+      local score=(priority[e.name] or 1000)*1000000+distance
+      if distance>=laser.min_range2 and score<(scores[2] or math.huge) then
         if score<(scores[1] or math.huge) then
           scores[2],found[2]=scores[1],found[1]
           scores[1],found[1]=score,e
@@ -121,32 +184,53 @@ local function nearby(t,main)
 end
 
 local function prepare_volley(t,tick)
+  -- At high firing speeds the previous pulse can still be visible. Retire
+  -- only the spent stock beam and the lines belonging to that same shot.
+  local shots=state().shots
+  local last=shots[t.unit_number]
+  local settings=laser_settings(t)
+  if last and last.beam then
+    if settings.trim and last.beam.valid then last.beam.destroy() end
+    if last.lines then
+      for _,line in ipairs(last.lines) do if line.valid then line.destroy() end end
+    end
+  end
   local tech=t.force.technologies
   local extra=tech[TECH.."2"].researched and 2 or (tech[TECH.."1"].researched and 1 or 0)
   local research=tech["vitrea-laser-turret-efficiency"]
   local level=math.max(0,research.level-(research.researched and 0 or 1))
-  if extra==0 and level==0 then return end
-  local price=600000 + 800000/(level+4)
-  state().shots[t.unit_number]={tick=tick,price=price,
-    extra=math.max(0,math.min(extra,math.floor(t.energy/price)-1))}
+  local cost=settings.cost
+  local price=cost*.75+cost/(level+4)
+  if price>0 then extra=math.max(0,math.min(extra,math.floor(t.energy/price)-1)) end
+  shots[t.unit_number]={tick=tick,price=price,credit=cost-price,
+    extra=extra,target=t.shooting_target}
 end
 
 local function fire_extras(t,ev)
   local s=state()
   local pending=s.shots[t.unit_number]
-  if not pending or ev.tick-pending.tick>1 then return end
-  -- Clear before calling damage(), which synchronously emits its own event.
-  s.shots[t.unit_number]=nil
-  local credit=800000-pending.price
-  local n=math.min(pending.extra,math.floor((t.energy+credit)/pending.price))
+  if not pending or pending.beam or ev.tick-pending.tick>1 then return end
+  -- An instant hit or a secondary beam can arrive before the primary one.
+  local source=ev.source
+  if not source or not source.valid or source.type~="beam" or
+    source.name~=laser_settings(t).beam or (pending.target and pending.target~=ev.entity) then return end
+  -- Mark the shot before damage(), which synchronously emits its own event.
+  pending.beam=source
+  -- A save from 1.0.3 can still have a shot in flight at the old price.
+  local credit=pending.credit or math.max(0,math.min(800000,laser.cost)-pending.price)
+  local n=pending.extra
+  if pending.price>0 then n=math.min(n,math.floor((t.energy+credit)/pending.price)) end
   local selected=n>0 and nearby(t,ev.entity) or {}
   n=math.min(n,#selected)
-  -- The primary pulse has already spent 800 kJ. Refund its savings once.
-  t.energy=math.max(0,t.energy+credit-n*pending.price)
+  -- The engine has already charged for the primary pulse.
+  if credit>0 or n*pending.price>0 then t.energy=math.max(0,t.energy+credit-n*pending.price) end
+  if n==0 then return end
+  local from=laser_origin(t)
+  pending.lines={}
   for i=1,n do
     local e=selected[i]
     if e.valid and t.valid then
-      pulse(t,e.position)
+      laser_pulse(t.surface,from,e.position,pending.lines)
       e.damage(ev.original_damage_amount,t.force,"laser",t,t)
     elseif t.valid then
       t.energy=t.energy+pending.price
@@ -223,7 +307,38 @@ local function wake(s,tick)
   end
 end
 
+-- Projectiles dispatch their terminal actions both on impact and on expiry.
+-- Sample the original target before native damage can kill it. Only heavy
+-- hits have a synchronous area action, bracketed to allow nested triggers.
+local contacts={}
+local splinters={["vitrea-shard-splash-10"]=10,["vitrea-shard-splash-18"]=18}
+local function shard_contact(ev)
+  local target=ev.target_entity
+  local hit=target and target.valid and target.health and target.health>0
+  if ev.effect_id=="vitrea-shard-heavy" then contacts[#contacts+1]=hit and target or false end
+  game.surfaces[ev.surface_index].create_entity{
+    name=hit and "vitrea-shard-burst" or "vitrea-shard-fracture",position=ev.target_position,
+    snap_to_grid=false}
+end
+
 M.events[V.on_script_trigger_effect]=function(ev)
+  local id=ev.effect_id
+  if id=="vitrea-shard-contact" or id=="vitrea-shard-heavy" then
+    return shard_contact(ev)
+  elseif id=="vitrea-shard-end" then
+    contacts[#contacts]=nil
+    return
+  elseif splinters[id] then
+    local primary,victim=contacts[#contacts],ev.target_entity
+    if primary and victim and victim.valid and victim~=primary and victim.health then
+      local cause=ev.cause_entity or ev.source_entity
+      if cause and not cause.valid then cause=nil end
+      local force=cause and cause.force or game.forces.enemy
+      local damage=splinters[id]*(1+force.get_ammo_damage_modifier("biological"))
+      victim.damage(damage,force,"physical",cause)
+    end
+    return
+  end
   local t=ev.cause_entity or ev.source_entity
   if not t or not t.valid then return end
   if ev.effect_id=="vitrea-laser-volley" and t.name=="laser-turret" then
@@ -234,12 +349,95 @@ M.events[V.on_script_trigger_effect]=function(ev)
   end
 end
 
+-- A line hit comes straight from its shooter. The selected stack is still
+-- present during every hit of the shot, including the last round.
+local function equipped(source,inventory,index,name)
+  local slots=source.get_inventory(inventory)
+  local stack=slots and index and index>0 and index<=#slots and slots[index]
+  return stack and stack.valid_for_read and stack.name==name and stack
+end
+
+-- Scripts can attribute unrelated physical damage to a loaded railgun.
+-- Read its native line hits once per weapon, after all mods load.
+local rail_specs={}
+local function rail_spec(mode)
+  if rail_specs[mode] then return rail_specs[mode] end
+  local ammo=prototypes.item["railgun-ammo"]
+  local gun=mode=="turret" and prototypes.entity["railgun-turret"] or prototypes.item["railgun"]
+  local attack=gun and gun.attack_parameters
+  if not attack or not ammo or ammo.type~="ammo" or not ammo.ammo_category then return end
+  local round=ammo.get_ammo_type(mode)
+  local spec={hits={},category=ammo.ammo_category.name}
+  for _,trigger in ipairs(round and round.action or {}) do
+    if trigger.type=="line" then
+      for _,delivery in ipairs(trigger.action_delivery or {}) do
+        if delivery.type=="instant" then
+          for _,hit in ipairs(delivery.target_effects or {}) do
+            if hit.type=="damage" and hit.damage.type=="physical" and hit.damage.amount>0 then
+              spec.hits[#spec.hits+1]=hit.damage.amount*(attack.damage_modifier or 1)
+            end
+          end
+        end
+      end
+    end
+  end
+  rail_specs[mode]=spec
+  return spec
+end
+
+local function railgun(source,amount)
+  local turret=source.name=="railgun-turret"
+  local ammo
+  if turret then
+    if source.type~="ammo-turret" then return false end
+    ammo=equipped(source,defines.inventory.turret_ammo,1,"railgun-ammo")
+  else
+    if source.type~="character" or source.shooting_state.state==defines.shooting.not_shooting then return false end
+    local index=source.selected_gun_index
+    if not equipped(source,defines.inventory.character_guns,index,"railgun") then return false end
+    ammo=equipped(source,defines.inventory.character_ammo,index,"railgun-ammo")
+  end
+  if not ammo then return false end
+  local spec=rail_spec(turret and "turret" or "player")
+  if not spec then return false end
+  -- Match the loaded round, allowing for the engine's float rounding.
+  -- This check never replaces the damage amount reported by the engine.
+  local force=source.force
+  local multiplier=ammo.quality.default_multiplier*(1+force.get_ammo_damage_modifier(spec.category))
+  if turret then multiplier=multiplier*(1+force.get_turret_attack_modifier(source.name)) end
+  for _,base in ipairs(spec.hits) do
+    if math.abs(amount-base*multiplier)<=amount*.00001 then return true end
+  end
+  return false
+end
+
+local projectiles={
+  rocket="explosion",["explosive-rocket"]="explosion",
+  ["shotgun-pellet"]="physical",["piercing-shotgun-pellet"]="physical",
+  ["vitrea-turret-shotgun-pellet"]="physical",["vitrea-turret-piercing-shotgun-pellet"]="physical"
+}
+local function penetrate(ev)
+  local kind=BROOD[ev.entity.name]
+  if not kind or kind=="swarmhost" then return end
+  local source=ev.source
+  if not source or not source.valid then return end
+  local damage=ev.damage_type.name
+  if projectiles[source.name]~=damage and
+    not (damage=="physical" and source==ev.cause and railgun(source,ev.original_damage_amount)) then return end
+  -- The native hit already includes weapon, quality and research bonuses.
+  -- Preserve the projectile even when its shooter died during flight.
+  local cause=ev.cause
+  ev.entity.damage(ev.original_damage_amount,ev.force or source.force,"vitrea-bullet",
+    source,cause and cause.valid and cause or nil)
+end
+
 M.events[V.on_entity_damaged]=function(ev)
   local e,src=ev.entity,ev.cause
   if not e.valid or not state() then return end
   brood.defend(ev)
   local cause=src and src.valid and src.name
-  if cause=="laser-turret" and ev.damage_type.name=="laser" then fire_extras(src,ev) end
+  if cause=="laser-turret" and ev.damage_type.name=="laser" then fire_extras(src,ev)
+  elseif ev.final_damage_amount==0 and ev.original_damage_amount>0 then penetrate(ev) end
 end
 
 local function add(e)
@@ -279,16 +477,16 @@ M.events[V.on_entity_cloned]=function(ev) add(ev.destination) end
 -- Build at most one snapshot per sampling tick. Only reefs with a nonzero
 -- reading can change a collector's A signal. Never search the full set of
 -- buildings in a 160-tile circle for every collector.
-local ALERT_RADIUS=112+48
+local ALERT_RADIUS=brood.growth_radius+48
 local sampled,snapshot,origin
 local function sector(x,y) return math.floor(x/ALERT_RADIUS)*32768+math.floor(y/ALERT_RADIUS) end
 local function read_alarm(e,warning)
   local s=state()
-  if not s or e.surface.name~="vitrea" or e.surface.peaceful_mode or e.surface.no_enemies_mode then return 0 end
+  if not s or not planet.is_vitrea(e.surface) or e.surface.peaceful_mode or e.surface.no_enemies_mode then return 0 end
   if sampled~=game.tick or origin~=s then
     sampled,snapshot,origin=game.tick,{},s
     for _,r in pairs(s.reefs) do
-      if (r.alert>=1 or r.release) and r.entity.valid and r.entity.surface.name=="vitrea" then
+      if (r.alert>=1 or r.release) and r.entity.valid and planet.is_vitrea(r.entity.surface) then
         local p=r.entity.position
         local k=sector(p.x,p.y)
         local b=snapshot[k] or {}
@@ -320,20 +518,6 @@ end
 function M.alert(e) return read_alarm(e,false) end
 function M.warning(e) return read_alarm(e,true) end
 
--- The neighbouring colony supplies a third, scattered reference signal.
--- Cache the live source. Recheck range and allegiance if it changes.
-function M.reference(machine,known)
-  local p=machine.position
-  if math.abs(p.x)<=130 and math.abs(p.y)<=130 then return end
-  local function matches(e)
-    return e and e.valid and e.surface.index==machine.surface.index
-       and dist2(p,e.position)<=112^2 and e.force.is_enemy(machine.force)
-  end
-  if matches(known) then return known end
-  for _,reef in pairs(state().reefs) do
-    if matches(reef.entity) then return reef.entity end
-  end
-end
 function M.tick(ev)
   local s,tick=state(),ev.tick
   -- Earlier playtest builds used the same mod version and had no raid queue.
@@ -342,7 +526,7 @@ function M.tick(ev)
   wake(s,tick)
   brood.tick(s,tick,optics)
   if tick%15~=0 then return end
-  for id,shot in pairs(s.shots) do if shot.tick<tick-1 then s.shots[id]=nil end end
+  for id,shot in pairs(s.shots) do if shot.tick<tick-15 then s.shots[id]=nil end end
 end
 
 return M

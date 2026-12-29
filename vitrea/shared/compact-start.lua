@@ -15,6 +15,20 @@ function M.layout(map)
   local n=math.min(map.width,map.height)
   return M.layouts[n<M.tiny and 3 or n<M.small and 2 or 1]
 end
+-- Keep the existing Glassworks site so the 600 nm vent stays available
+-- for a spare line. Only the 550 nm run from a is needed to start.
+function M.glassworks_site(a,b)
+  local x,y=a.x or a[1],a.y or a[2]
+  local u,v=b.x or b[1],b.y or b[2]
+  local dx=math.abs(u-x)
+  if dx==24 or dx==16 then return {x=u,y=y} end
+  return {x=x,y=v}
+end
+function M.guide_count(a,b)
+  local g=M.glassworks_site(a,b)
+  -- The collector and Glassworks together occupy four steps along the run.
+  return math.abs((a.x or a[1])-g.x)+math.abs((a.y or a[2])-g.y)-4
+end
 function M.wavelength(surface,x,y)
   if math.max(math.abs(x),math.abs(y))>40 then return end
   local layout=M.layout(surface.map_gen_settings)

@@ -12,8 +12,9 @@ function M.update(m)
   local e=m.entity
   local live=m.powered and m.input or nil
   if m.amplifier and not m.outlets then live=nil end
-  if m.shown_outlets==m.outlets and m.shown_strength==m.strength and m.shown==live and m.shown_nm==m.nm and m.shown_dir==e.direction
+  if m.shown_socket==m.socket and m.shown_outlets==m.outlets and m.shown_strength==m.strength and m.shown==live and m.shown_nm==m.nm and m.shown_dir==e.direction
       and m.shown_power==m.powered and m.shown_load==m.mw then return end
+  m.shown_socket=m.socket
   m.shown_outlets,m.shown_strength,m.shown_load=m.outlets,m.strength,m.mw
   m.shown,m.shown_nm,m.shown_dir,m.shown_power=live,m.nm,e.direction,m.powered
   M.clear(m)
@@ -32,6 +33,8 @@ function M.update(m)
   end
   if m.disabled then
     e.custom_status={diode=diode.yellow,label={"vitrea-switch.converter-off"}}
+  elseif live and m.socket then
+    e.custom_status={diode=diode.yellow,label={"vitrea-converter.socket"}}
   elseif m.strength and m.strength<.30 then
     e.custom_status={diode=m.powered and diode.yellow or diode.red,
       label={"vitrea-tuning.weak-status",P.weak_percent(m.strength),math.ceil(m.mw)}}

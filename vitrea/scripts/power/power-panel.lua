@@ -9,7 +9,10 @@ local sides={"north","east","south","west"}
 local green,amber,red,gray,blue={.44,.94,.53},{1,.73,.32},{1,.48,.32},{.82,.82,.82},{.48,.8,1}
 local function loc(key,...) return {"vitrea-dashboard."..key,...} end
 local function fraction(n) return math.min(1,math.max(0,n or 0)) end
-local function mw(n) return string.format("%.1f MW",n or 0) end
+local function mw(n)
+  if n and n>0 and n<.05 then return "<0.1 MW" end
+  return string.format("%.1f MW",n or 0)
+end
 local function percent(n) return string.format("%.1f%%",100*fraction(n)) end
 local function close(p)
   if not p then return end
@@ -62,7 +65,8 @@ local function refresh(gui,r)
   local main,e=gui.main,r.e
   local limit=math.max(.001,r.limit or 0)
   main.condition.caption={"vitrea-power."..r.state}
-  main.condition.style.font_color=r.state=="standby" and amber or (r.mw>0 and green or red)
+  local waiting=r.state=="standby" or r.state=="paused" or r.state=="paused-heat" or r.state=="paused-drain"
+  main.condition.style.font_color=waiting and amber or (r.mw>0 and green or red)
   value(main.vt_machine,e.quality.localised_name,e.quality.name=="normal" and gray or e.quality.color)
   value(main.vt_rating,mw(r.limit))
   metric(main,"vt_available",mw(r.mw),r.mw/limit,green)
@@ -96,11 +100,14 @@ local function position(p,gui,kiln,reactor)
   local gap=math.max(0,(size.height/scale-(reactor and 535 or 395))/2)
   gui.location={x=math.floor(8*scale),y=math.floor(gap*scale)}
 end
+local function accessible(p,r)
+  return r and r.e.valid and r.e.force==p.force and r.e.surface==p.surface
+end
 function M.open(p,e,native_event)
   if not (p and e and e.valid) then return end
   local kiln,reactor=e.name==K,e.name==R
   local r=storage.vitrea_plants[e.unit_number]
-  if not r or e.force~=p.force then
+  if not accessible(p,r) then
     if kiln then p.opened=nil end
     return
   end
@@ -187,6 +194,12 @@ M.events[V.on_player_display_resolution_changed]=resized
 M.events[V.on_player_display_scale_changed]=resized
 M.events[V.on_player_removed]=function(ev) storage.vitrea_dashboards[ev.player_index]=nil end
 M.events[V.on_player_left_game]=function(ev) close(game.get_player(ev.player_index)) end
+M.events[V.on_player_changed_surface]=function(ev)
+  local id=storage.vitrea_dashboards[ev.player_index]
+  if not id then return end
+  local p=game.get_player(ev.player_index)
+  if not accessible(p,storage.vitrea_plants[id]) then close(p) end
+end
 function M.tick(ev)
   if ev.tick%10~=0 then return end
   for index,id in pairs(storage.vitrea_dashboards) do
@@ -194,7 +207,7 @@ function M.tick(ev)
     local r=storage.vitrea_plants[id]
     local gui=p and p.gui.screen[NAME]
     if not p then storage.vitrea_dashboards[index]=nil
-    elseif not (gui and r and r.e.valid and r.e.force==p.force
+    elseif not (gui and accessible(p,r)
         and p.opened==(r.e.name==K and gui or r.e)) then close(p)
     else refresh(gui,r) end
   end

@@ -7,11 +7,13 @@ local fissures=require("scripts.world.fissures")
 local paint=require("scripts.paint")
 local converter=require("scripts.optics.converter")
 local grades=require("shared.fibre-grades")
-local pair=require("scripts.optics.fibre-pair")
+local receiver=require("scripts.optics.fibre-pair")
+local S=require("shared.spectral")
 local planner=require("scripts.optics.light-planner")
 local iris=require("scripts.optics.glassworks-iris")
 local split_share=require("scripts.optics.light-budget").split_share
-local bridge_version=3
+local bridge_version=4
+local spectral_version=2
 local M={events={}}
 local V=defines.events
 local diode=defines.entity_status_diode
@@ -19,7 +21,12 @@ local COL,LOAD="vitrea-light-collector","vitrea-collector-load"
 local POWER="vitrea-spectrum-reactor"
 local SHOP="vitrea-glassworks"
 local BOILER="vitrea-light-boiler"
-local RESONANT="vitrea-resonant-growth"
+-- These recipes display the vessel instead of the mechanical press.
+-- This distinction controls sound independently of the light input.
+local vessel={
+  ["vitrea-crystal-growth"]=true,["vitrea-resonance-crystal"]=true,
+  ["vitrea-optical-preform"]=true
+}
 local function state() return storage.vitrea_optics end
 local cardinal=require("scripts.optics.light-grid").direction
 local function remove_graphics(c)
@@ -95,6 +102,7 @@ local function add(e)
     -- Turning with R requires operable even for a read-only collector.
     e.operable=true
     if not c.load or not c.load.valid then attach(c) end
+    return c.load
   elseif grades.kind(name)=="vitrea-light-guide" then
     -- Neighbours choose the channel shape. Only lock the placed tile.
     -- A prototype rotation ban would also lock every blueprint containing it.
@@ -104,8 +112,9 @@ local function add(e)
   elseif name==SHOP or name==BOILER then
     if s.shops[id] then set_bonus(s.shops[id],0) iris.remove(s,id) end
     s.shops[id]={entity=e,reason="unverified",hits={},incoming=0,changed=true,bonus=0}
-    local r=e.get_recipe()
-    e.disabled_by_script=name==BOILER or pair.needs(r and r.name)
+    -- A freshly placed or cloned machine can receive a recipe and its
+    -- ingredients before its first poll. Wait for verified local inputs.
+    e.disabled_by_script=true
   elseif e.type=="constant-combinator" then
     -- Keep native rotation available. tuning.lua handles GUI access.
     e.operable=true
@@ -204,7 +213,7 @@ local function resolve(s)
   -- Script-only updates can leave live routes and ghost previews cached.
   if s.split_share~=split_share or s.bridge_version~=bridge_version then
     if s.bridge_version~=bridge_version then
-      for _,map in pairs(s.maps) do net.recheck_bridges(map) end
+      for index,map in pairs(s.maps) do s.maps[index]=net.reload(map) end
     end
     if s.split_share~=split_share then
       for id,c in pairs(s.sources) do net.power(s.maps[c.surface],id) end
@@ -228,18 +237,42 @@ local function receive(c,shops,reactors)
       net.queue(state().maps[c.surface],c.entity,false)
     end
   end
+  -- The solver reports sub-30% terminals as blocked paths. Retain their
+  -- measurements for diagnostics without counting them as live inputs.
+  if c.reasons and c.reasons.weak then
+    for _,ray in ipairs(c.plans or {}) do
+      if ray.reason=="weak" and ray.kind==SHOP and ray.machine.valid then
+        local r=shops[ray.machine.unit_number]
+        if r then
+          r.weak_hits=r.weak_hits or {}
+          local i=(r.weak_incoming or 0)+1
+          r.weak_incoming=i
+          if r.weak_hits[i]~=ray then r.weak_hits[i]=ray r.changed=true end
+        end
+      end
+    end
+  end
 end
 
-local function poll_machine(record)
+local function sample_work(s,record)
+  local recipe=record.entity.get_recipe()
+  local is_vessel=recipe~=nil and vessel[recipe.name]==true
+  iris.sample(s,record,is_vessel)
+  return is_vessel
+end
+
+local function poll_machine(record,refresh,sample)
   local e=record.entity
   -- A solved path is immutable until its component or supply changes.
   -- Reuse the identities and the list of exposed parts across samples.
   local hits=record.hits
-  if record.incoming<#hits then
-    for i=#hits,record.incoming+1,-1 do hits[i]=nil end
-    record.changed=true
+  if refresh then
+    if record.incoming<#hits then
+      for i=#hits,record.incoming+1,-1 do hits[i]=nil end
+      record.changed=true
+    end
+    record.incoming=0
   end
-  record.incoming=0
   if e.name==BOILER then
     -- One usable signal drives the heat exchanger. A second connection
     -- offers redundancy, never stacked speed or extra steam per batch.
@@ -258,52 +291,45 @@ local function poll_machine(record)
     end
     return
   end
-  local recipe=e.get_recipe()
-  local name=recipe and recipe.name
-  -- The same physical rays can be valid for a preform and invalid for
-  -- drawing its final fibre. A recipe change needs no topology rebuild.
-  if record.recipe_name~=name then
-    record.recipe_name=name
-    record.changed=true
-    planner.recipe_changed(e)
+  if refresh and record.weak_hits then
+    local count=record.weak_incoming or 0
+    if count<#record.weak_hits then
+      for i=#record.weak_hits,count+1,-1 do record.weak_hits[i]=nil end
+      record.changed=true
+    end
+    if count==0 then record.weak_hits=nil end
+    record.weak_incoming=nil
   end
+  -- The selected port drives speed, the work beam and the exposed parts.
+  -- Recipe changes and settings pastes cannot invalidate a usable input.
   if record.changed then
-    record.inputs,record.fault,record.score=pair.select(hits,name)
-    record.changed=false
-  end
-  local resonant=name==RESONANT
-  local need=pair.needs(name)
-  local parts,reason
-  if need then parts,reason=record.inputs,record.fault end
-  if resonant and not reason then
-    record.reef=combat.reference(e,record.reef)
-    if not record.reef then parts,reason=nil,"reef" end
-  end
-  record.parts=parts
-  set_bonus(record,parts and record.score or 0)
-  local stop=reason~=nil
-  -- In 2.1 disabled_by_script is independent of freezes and circuit control.
-  -- Never touch recipe, productivity, progress, inventory, or the user's wires.
-  if stop or record.reason then
+    local parts,reason,score,chosen=receiver.select(hits)
+    if not chosen and record.weak_hits then reason="weak" end
+    record.active_hit,record.parts,record.changed=chosen,parts,false
+    set_bonus(record,score or 0)
+    -- Factorio pauses the current batch, including fractional productivity.
+    -- Keep native power, freeze and circuit checks independent of light.
+    local stop=reason~=nil
     if e.disabled_by_script~=stop then e.disabled_by_script=stop end
     if record.reason~=reason then
-      e.custom_status=stop and {diode=diode.red,label={"vitrea-optics."..reason}} or nil
+      e.custom_status=stop and {diode=diode.red,label=S.status(reason)} or nil
+      record.reason=reason
     end
   end
-  record.reason=reason
-  iris.sample(state(),record)
+  local is_vessel=sample_work(state(),record)
+  if not sample then return end
   -- The mechanical press and the growth autoclave share a blower and
   -- valve train. Only the vessel circulates liquid. The pickup follows
   -- a completed batch, so losing power cannot cause phantom deliveries.
   local count=e.products_finished
-  if need and not stop and e.status==defines.entity_status.working then
+  if is_vessel and not record.reason and e.status==defines.entity_status.working then
     if not record.pump or game.tick>=record.pump+60 then
       e.surface.play_sound{path="vitrea-works-Pump",position=e.position}
       record.pump=game.tick
     end
   else
     record.pump=nil
-    if not need and record.count and count>record.count and
+    if not is_vessel and record.count and count>record.count and
        (not record.pick or game.tick>=record.pick+40) then
       e.surface.play_sound{path="vitrea-works-Pick",position=e.position}
       record.pick=game.tick
@@ -311,41 +337,87 @@ local function poll_machine(record)
   end
   record.count=count
 end
+net.bind_receiver(poll_machine)
+
+-- A settings paste can change or stop the work stroke after our tick.
+-- Refresh the artwork immediately using the already selected light path.
+local function pasted(event)
+  local e=event.destination or event.entity
+  if not (e and e.valid and e.name==SHOP) then return end
+  local s=state()
+  local record=s and s.shops[e.unit_number]
+  if record and record.entity==e then sample_work(s,record) end
+end
+M.events[V.on_entity_settings_pasted]=pasted
+M.events[V.on_blueprint_settings_pasted]=pasted
+
 function M.active_optics(machine)
   local r=state() and state().shops[machine.unit_number]
   return r and r.parts or {}
 end
 
 function M.tick(event)
-  if event.tick%2==0 and state().irises then iris.advance(state()) end
+  local s=state()
+  -- Same-version saves can bypass on_configuration_changed. Re-select
+  -- from the saved routes once, retaining the old bonus until set_bonus
+  -- replaces just its contribution, including any previous pair average.
+  if s.spectral_version~=spectral_version then
+    for _,r in pairs(s.shops) do
+      if r.entity.valid and r.entity.name==SHOP then
+        r.spectral_key,r.precision,r.recipe_name=nil,nil,nil
+        r.reef,r.inputs,r.fault,r.score=nil,nil,nil,nil
+        r.changed,r.reason=true,"unverified"
+      end
+    end
+    s.spectral_upgrade,s.spectral_pending=nil,nil
+    s.spectral_version=spectral_version
+    s.refresh=true
+    planner.invalidate()
+  end
+  if not s.iris_frames then iris.upgrade(s) end
+  if s.irises then iris.advance(s) end
   -- Refresh each alarm once per second, between production checks. Changes
   -- to the optical path itself still update the signals immediately.
   if event.tick%10==5 then
-    for _,c in pairs(state().alerts[event.tick%60]) do
+    for _,c in pairs(s.alerts[event.tick%60]) do
       if c.entity.valid then notify(c,combat.alert(c.entity)) end
     end
-    return
   end
-  if event.tick%10~=0 then return end
-  local s=state()
-  for id,c in pairs(s.sources) do
-    if c.entity.valid then poll_source(c)
-    else disconnect(c);s.sources[id]=nil end
-  end
-  for id,r in pairs(s.reactors) do
-    if not r.entity.valid then s.reactors[id]=nil
-    else
-      local dir=cardinal(r.entity)
-      if r.direction~=dir then M.reindex(r.entity) r.direction=dir end
-      r.hits,r.incoming={},0
+  -- A fast Glassworks can finish a batch between scanner samples. Reuse
+  -- cached rays only while the network stays intact.
+  -- A rotation can already have rebuilt the map in its event handler.
+  local sample=event.tick%10==0
+  local refresh=sample or s.refresh or s.bridge_version~=bridge_version
+  if not refresh then
+    for _,map in pairs(s.maps) do
+      if next(map.dirty) or next(map.changed) or map.serial~=map.delivered then
+        refresh=true
+        break
+      end
     end
   end
-  resolve(s)
-  for _,c in pairs(s.sources) do
-    if c.linked then receive(c,s.shops,s.reactors) end
+  if refresh then
+    s.refresh=nil
+    for id,c in pairs(s.sources) do
+      if c.entity.valid then poll_source(c)
+      else disconnect(c);s.sources[id]=nil end
+    end
+    for id,r in pairs(s.reactors) do
+      if not r.entity.valid then s.reactors[id]=nil
+      else
+        local dir=cardinal(r.entity)
+        if r.direction~=dir then M.reindex(r.entity) r.direction=dir end
+        r.hits,r.incoming={},0
+      end
+    end
+    resolve(s)
+    for _,map in pairs(s.maps) do map.delivered=map.serial end
+    for _,c in pairs(s.sources) do
+      if c.linked then receive(c,s.shops,s.reactors) end
+    end
   end
   for id,r in pairs(s.shops) do
-    if r.entity.valid then poll_machine(r)
+    if r.entity.valid then poll_machine(r,refresh,sample)
     else s.shops[id]=nil end
   end
 end
@@ -360,43 +432,21 @@ function M.init()
   local alerts={}
   for i=5,55,10 do alerts[i]={} end
   storage.vitrea_optics={sources={},shops={},reactors={},maps={},alerts=alerts,next_alert=5,
+    spectral_version=spectral_version,refresh=true,
     split_share=split_share,bridge_version=bridge_version}
-  if old then
-    for _,force in pairs(game.forces) do
-      local tech=force.technologies["vitrea-optical-science-pack"]
-      if tech and tech.researched then force.recipes[RESONANT].enabled=true end
-      -- Existing saves retain their old unlock flags. Only grant the new
-      -- effects for researched technologies, never reset force-wide unlocks.
-      for _,group in ipairs{
-        {"vitrea-photothermal-compression", BOILER, "vitrea-diamond-press", "vitrea-photothermal-steam",
-          "vitrea-cut-diamond", "vitrea-thermal-matrix"},
-        {"vitrea-solar-kiln", "vitrea-solar-receiver"},
-        {"vitrea-fissure-dynamo", "vitrea-capacitor-bank"},
-        {"vitrea-spectrum-reactor", "vitrea-resonance-chamber"}
-      } do
-        local known=force.technologies[group[1]]
-        if known and known.researched then
-          for i=2,#group do force.recipes[group[i]].enabled=true end
-        end
-      end
-    end
-  end
   for _,surface in pairs(game.surfaces) do
-    for _,e in ipairs(surface.find_entities_filtered{name=net.names}) do add(e) end
+    -- A normal-quality scanner can belong to a collector of any quality.
+    -- Only dispose of helpers that no collector actually claimed.
+    local used={}
+    for _,e in ipairs(surface.find_entities_filtered{name=net.names}) do
+      local load=add(e)
+      if load then used[load.unit_number]=true end
+    end
     for _,e in ipairs(surface.find_entities_filtered{name=LOAD}) do
-      if not surface.find_entity(COL,e.position) then e.destroy() end
+      if not used[e.unit_number] then e.destroy() end
     end
   end
   if old then iris.restore(old,state()) end
-  if old and not old.maps then
-    for _,force in pairs(game.forces) do
-      local tech=force.technologies["vitrea-optical-processing"]
-      if tech and tech.researched then
-        force.recipes["vitrea-light-guide"].enabled=true
-        force.recipes["vitrea-light-bridge"].enabled=true
-      end
-    end
-  end
 end
 
 for _,id in ipairs{V.on_built_entity,V.on_robot_built_entity,V.on_space_platform_built_entity,
@@ -415,6 +465,14 @@ function M.reindex(e)
   local map=state().maps[e.surface.index]
   if map and net.member[e.name] then net.queue(map,e,false) end
 end
+-- Deconstruction suspends a collector even while the entity still exists.
+-- Process the change before the next crafting or reactor update.
+local function collector_order(event)
+  local e=event.entity
+  if e and e.valid and e.name==COL and state() then M.reindex(e) end
+end
+M.events[V.on_marked_for_deconstruction]=collector_order
+M.events[V.on_cancelled_deconstruction]=collector_order
 local function rotate(event)
   local e=event.entity
   if not e or not e.valid then return end
@@ -448,10 +506,32 @@ M.events[V.script_raised_teleported]=function(event)
   if e and e.valid then
     local prior=state().maps[event.old_surface_index]
     if prior then
+      local old,p=event.old_position,e.position
+      net.area(prior,e.bounding_box,old.x-p.x,old.y-p.y)
       if e.unit_number then net.forget(prior,e.unit_number) end
     end
+    planner.obstacle_changed(event.old_surface_index)
     remove(e)
     add(e)
+  end
+end
+M.events[V.on_object_destroyed]=function(event)
+  local s=state()
+  local index=s and net.destroyed(s,event)
+  if index then planner.obstacle_changed(index) end
+end
+M.events[V.on_pre_chunk_deleted]=function(event)
+  local map=state() and state().maps[event.surface_index]
+  if map then net.trim(map,event.positions) end
+  planner.obstacle_changed(event.surface_index)
+end
+M.events[V.on_forces_merging]=function(event)
+  -- The spatial index includes neighbours of either force. Their cached
+  -- connections must be rebuilt once ownership has changed.
+  for _,map in pairs(state().maps) do
+    for _,row in pairs(map.units or {}) do
+      if row.part and row.e.valid and row.e.force==event.source then map.dirty[row.part]=true end
+    end
   end
 end
 local function changed_tiles(event)

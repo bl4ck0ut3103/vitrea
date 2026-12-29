@@ -1,13 +1,16 @@
 -- Shared taxonomy. Life stages are chosen at birth and do not change in combat.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local V=defines.events
 local env=require("scripts.world.resonance")
 local NEST,THROW="vitrea-brood-nest","vitrea-thrower-nest"
+local HOST="vitrea-crystal-swarmhost"
 local tiers={"","medium-","big-","behemoth-"}
 local slugs={runner="shard-runner",thrower="shard-thrower",heavy="mirrorback",worm="crystal-worm"}
 local threshold={runner={0,.15,.50,.90},thrower={0,.25,.60,.95},
                  heavy={.35,.60,.80,.98},worm={0,.25,.70,.98}}
-local kinds={[NEST]="nest",[THROW]="nest",["vitrea-brood-carrier"]="carrier",["vitrea-burrowing-carrier"]="carrier"}
+local kinds={[NEST]="nest",[THROW]="nest",[HOST]="swarmhost",
+             ["vitrea-brood-carrier"]="carrier",["vitrea-burrowing-carrier"]="carrier"}
 local scan={NEST,THROW}
 local function ident(kind,stage) return "vitrea-"..tiers[stage]..slugs[kind] end
 for kind in pairs(slugs) do
@@ -51,7 +54,12 @@ local function composition(evo)
   local a,b=mix[i],mix[i+1]
   return (a[1]+(b[1]-a[1])*f)/100,evo<.35 and 0 or (a[2]+(b[2]-a[2])*f)/100
 end
+local function releasing(unit)
+  local hosts=storage.vitrea_swarmhosts
+  return hosts and hosts.active[unit.unit_number]
+end
 local function adjust_speed(unit,dark)
+  if releasing(unit) then return end
   local speed=unit.prototype.speed*(1+.1*dark)
   if math.abs(unit.speed-speed)>.0001 then unit.speed=speed end
 end
@@ -71,24 +79,35 @@ local function display_nest(r,active,tick)
     base.surface.play_sound{path=path.."opening",position=base.position}
   end
 end
--- The rendered bar is a fraction of the mature shell. Keep actual damage
--- in HP across growth and configuration changes, with a matching readout.
-local function shell_status(r)
+-- Factorio stores the health bar as a float. Reuse the unrounded shell
+-- points while that bar still matches, so pellet hits and growth do not
+-- feed the last write's rounding error back into the next calculation.
+local function shell_points(r,damage)
   local e=r.entity
-  local points=math.ceil(e.health*r.shell/e.max_health-.00001)
-  e.custom_status={diode=defines.entity_status_diode.green,
-    label={"vitrea-brood.shell",points,r.shell}}
+  local before=(e.health+damage)*r.shell/e.max_health
+  if r.points and math.abs(before-r.points)<=.0005 then return r.points end
+  -- Old saves and external health changes have no matching snapshot.
+  local whole=floor(before+.5)
+  if whole>0 and math.abs(before-whole)<=.0005 then return whole end
+  return before
+end
+local function shell_status(r,points)
+  r.points=points
+  r.entity.custom_status={diode=defines.entity_status_diode.green,
+    label={"vitrea-brood.shell",max(1,math.ceil(points-.00001)),r.shell}}
 end
 local function grow(r,evo)
   local hp=floor(350+3150*evo*evo+.5)
   if hp~=r.shell then
     local e=r.entity
+    local points
     if r.shell then
-      local missing=r.shell*(1-e.health/e.max_health)
-      e.health=e.max_health*max(1,hp-missing)/hp
+      local missing=r.shell-shell_points(r,0)
+      points=max(1,hp-missing)
+      e.health=e.max_health*points/hp
     end
     r.shell=hp
-    shell_status(r)
+    shell_status(r,points or shell_points(r,0))
   end
 end
 local function bucket(t,i)
@@ -129,7 +148,7 @@ function M.register_nest(e,key,limit)
   r.slot=r.slot or id%60
   bucket(s.slots,r.slot)[id]=r
   s.fixed[script.register_on_object_destroyed(e)]={id=id,group=c.key}
-  if e.surface.name=="vitrea" then grow(r,env.evolution(e.surface)) end
+  if planet.is_vitrea(e.surface) then grow(r,env.evolution(e.surface)) end
   display_nest(r,r.open or false,game.tick)
   return r
 end
@@ -212,6 +231,13 @@ local function track(s,unit,c,tick)
   if c then c.live=c.live+1 end
   table.insert(bucket(s.retreats,tick+10800),key)
 end
+-- A host's brood counts towards surface pressure even after its nest falls.
+-- Do not cut a release short if it crosses the regular raid population cap.
+function M.track_runner(unit,tick)
+  if not eligible(unit) or unit.name~="vitrea-shard-runner" then return end
+  adjust_speed(unit,env.darkness(unit.surface))
+  track(state(),unit,nil,tick)
+end
 local function forget(s,c)
   if c.live==0 and not next(c.nests) and not next(c.worms) then s.groups[c.key]=nil end
 end
@@ -270,7 +296,7 @@ M.events[V.on_object_destroyed]=function(ev)
 end
 M.events[V.on_entity_died]=function(ev)
   local e=ev.entity
-  if e.valid and kinds[e.name]=="nest" and eligible(e) and e.surface.name=="vitrea"
+  if e.valid and kinds[e.name]=="nest" and eligible(e) and planet.is_vitrea(e.surface)
     and ev.force and e.force.is_enemy(ev.force) then env.kill(e.surface) end
 end
 function M.defend(ev)
@@ -279,13 +305,14 @@ function M.defend(ev)
   local s,id=state(),e.unit_number
   local nest=s.reefs[id]
   if nest and nest.shell and e.health>0 then
-    local hp=e.health-ev.final_damage_amount*(e.max_health/nest.shell-1)
+    local points=shell_points(nest,ev.final_damage_amount)-ev.final_damage_amount
+    local hp=e.max_health*points/nest.shell
     if hp<=.00001 then
       e.die(ev.force,src and src.valid and src or nil)
       return
     end
     e.health=hp
-    shell_status(nest)
+    shell_status(nest,points)
   end
   if not src or not src.valid or not src.health or not e.force.is_enemy(src.force) then return end
   local r=s.reefs[id] or s.worms[id] or (s.watch[id] and s.reefs[s.watch[id].nest])
@@ -323,7 +350,7 @@ function M.init(s)
   end
   for _,surface in pairs(game.surfaces) do
     for _,e in ipairs(surface.find_entities_filtered{name=scan,force="enemy"}) do M.add(e) end
-    if migrate and surface.name=="vitrea" then
+    if migrate and planet.is_vitrea(surface) then
       for _,u in ipairs(surface.find_entities_filtered{type="unit",force="enemy"}) do
         if kinds[u.name] then track(s,u,nil,game.tick) end
       end
@@ -354,7 +381,7 @@ local function retire(s,tick)
     local rec=s.members[key]
     local u=rec and rec.unit
     if eligible(u) then
-      if u.surface.find_nearest_enemy{position=u.position,max_distance=64,force=u.force} then
+      if releasing(u) or u.surface.find_nearest_enemy{position=u.position,max_distance=64,force=u.force} then
         table.insert(bucket(s.retreats,tick+3600),key)
       else u.destroy() end
     end
@@ -401,9 +428,9 @@ local function outlet(r,name,i)
   end
   return base.surface.find_non_colliding_position(name,p,5,.5)
 end
-local function emerge(r,name,i)
+local function emerge(r,name,i,pos)
   local base=r.entity
-  local pos=outlet(r,name,i)
+  pos=pos or outlet(r,name,i)
   if not pos then return end
   local p=base.position
   local angle=(.5-math.atan2(pos.x-p.x,pos.y-p.y)/(2*math.pi))%1
@@ -417,7 +444,7 @@ end
 local function guards(s,c,r,tick,evo,dark)
   local base=r.entity
   local surface,p=base.surface,base.position
-  if surface.name~="vitrea" then return end
+  if not planet.is_vitrea(surface) then return end
   local awake=active(c,r,surface,tick) or r.alert>0
   local n=0
   for key,g in pairs(r.guards) do
@@ -458,12 +485,42 @@ local function guards(s,c,r,tick,evo,dark)
 end
 
 local PACK,INTERVAL,LOCAL_CAP,SURFACE_CAP=8,12,256,1024
+local HOST_RADIUS,HOST_COOLDOWN=192,5*3600
+function M.swarmhost_chance(evo)
+  if evo<.70 then return 0 end
+  return .03+.05*min(1,(evo-.70)/.30)
+end
+local function hatch_host(s,nest,i,tick)
+  local surface=nest.entity.surface
+  if not planet.is_vitrea(surface) or env.evolution(surface)<.70 then return end
+  local pos=outlet(nest,HOST,i)
+  if not pos then return end
+  -- Keep the birthplace protected even if the host moves away or dies.
+  -- Reap expired entries only on a winning roll, never on a global timer.
+  local sites=s.host_sites or {}
+  s.host_sites=sites
+  for j=#sites,1,-1 do
+    local site=sites[j]
+    if tick>=site.expires then table.remove(sites,j)
+    elseif site.surface==surface.index and dist2(site.pos,pos)<=HOST_RADIUS^2 then return end
+  end
+  if surface.count_entities_filtered{name=HOST,position=pos,radius=HOST_RADIUS,limit=1}>0 then return end
+  local unit=emerge(nest,HOST,i,pos)
+  if unit then
+    sites[#sites+1]={surface=surface.index,pos=unit.position,expires=tick+HOST_COOLDOWN}
+    return unit
+  end
+end
 local function launch(s,c,r,tick,evo,dark)
   local wave=r.wave+1
   local total=M.wave_size(evo,dark,s.rng())
   local ranged,heavy=composition(evo)
-  s.raids[#s.raids+1]={key=c.key,aim=r.aim,target=r.target,optic=r.optic,due=tick,
+  local raid={key=c.key,aim=r.aim,target=r.target,optic=r.optic,due=tick,
     left=total,step=0,ranged=ranged,heavy=heavy,evo=evo,offset=s.rng()}
+  -- One roll for the entire raid, independent of darkness and pack count.
+  local chance=M.swarmhost_chance(evo)
+  if chance>0 and s.rng()<chance then raid.host=true end
+  s.raids[#s.raids+1]=raid
   for _,n in pairs(c.nests) do
     if eligible(n.entity) then
       display_nest(n,true,tick)
@@ -513,7 +570,8 @@ local function hatch(s,raid,tick)
     local kind=nest.ranged and "thrower" or
       (s.rng()<(raid.heavy or 0)/(1-phase) and "heavy" or "runner")
     local name=M.unit_name(kind,raid.evo or 0,s.rng())
-    local unit=emerge(nest,name,raid.step+i)
+    local unit=raid.host and raid.step==1 and i==1 and hatch_host(s,nest,raid.step+i,tick)
+      or emerge(nest,name,raid.step+i)
     if unit then
       local pos=unit.position
       if i==1 or i==3 then
@@ -538,18 +596,41 @@ local function hatch(s,raid,tick)
     s.raids[#s.raids+1]=raid
   end
 end
-local function growth(r,base,surface,optics)
+local GROWTH_RADIUS=112
+M.growth_radius=GROWTH_RADIUS
+local function in_reach(p,positions)
+  if math.abs(p.x)<=130 and math.abs(p.y)<=130 then return false end
+  for _,q in ipairs(positions) do
+    if dist2(p,q)<=GROWTH_RADIUS^2 then return true end
+  end
+  return false
+end
+local function sense(c,r,base,surface,optics)
+  local exposure,origin=0,base.position
+  local x1,y1,x2,y2=origin.x,origin.y,origin.x,origin.y
+  local positions={}
+  for _,n in pairs(c.nests) do
+    local nest=n.entity
+    if eligible(nest) and nest.surface==surface then
+      local p=nest.position
+      positions[#positions+1]=p
+      x1,y1,x2,y2=min(x1,p.x),min(y1,p.y),max(x2,p.x),max(y2,p.y)
+      local v=env.agitation(surface,p)
+      if v>exposure then exposure,origin=v,p end
+    end
+  end
+  -- One query per colony returns each Glassworks once even where many
+  -- nests overlap. Check the actual circles before sampling production.
+  local machines=surface.find_entities_filtered{name="vitrea-glassworks",
+    area={{x1-GROWTH_RADIUS,y1-GROWTH_RADIUS},{x2+GROWTH_RADIUS,y2+GROWTH_RADIUS}}}
+  if #machines==0 then r.samples=nil return exposure,origin,0 end
   local target,optic
   local seen,samples={},{}
   local delta=0
-  for _,machine in ipairs(surface.find_entities_filtered{name="vitrea-glassworks",
-          position=base.position,radius=112}) do
-    local p=machine.position
-    if (math.abs(p.x)>130 or math.abs(p.y)>130) and dist2(p,base.position)<=112^2
-       and not machine.disabled_by_script and base.force.is_enemy(machine.force) then
+  for _,machine in ipairs(machines) do
+    if in_reach(machine.position,positions) and not machine.disabled_by_script and base.force.is_enemy(machine.force) then
       local recipe=machine.get_recipe()
-      local resonant=recipe and recipe.name=="vitrea-resonant-growth"
-      if resonant or (recipe and recipe.name=="vitrea-crystal-growth") then
+      if recipe and recipe.name=="vitrea-crystal-growth" then
         -- A brownout or isolated energy buffer can report a power status while
         -- production is still advancing. Count progress, including wraps.
         local id=machine.unit_number
@@ -559,10 +640,10 @@ local function growth(r,base,surface,optics)
         if machine.status==defines.entity_status.working or
           (previous and value>previous) or (not previous and machine.crafting_progress>0 and machine.energy>0) then
           target=target or machine
-          delta=delta+(resonant and 3 or 2)
+          delta=delta+2
           for _,part in pairs(optics and optics.active_optics(machine) or {}) do
             if part.valid and not seen[part.unit_number] then
-              optic=optic or part
+              if machine==target then optic=optic or part end
               delta=delta+0.5
               seen[part.unit_number]=true
             end
@@ -572,7 +653,7 @@ local function growth(r,base,surface,optics)
     end
   end
   r.samples=samples
-  return delta,target,optic
+  return exposure,origin,delta,target,optic
 end
 local function incoming(c,r,tick,surface)
   if tick>=r.release-60 then
@@ -591,14 +672,7 @@ local function update_attack(c,r,tick,base,surface,dark,optics)
     return
   end
   if r.release then return incoming(c,r,tick,surface) end
-  local exposure,origin=0,base.position
-  for _,n in pairs(c.nests) do
-    if eligible(n.entity) then
-      local v=env.agitation(surface,n.entity.position)
-      if v>exposure then exposure,origin=v,n.entity.position end
-    end
-  end
-  local delta,target,optic=growth(r,base,surface,optics)
+  local exposure,origin,delta,target,optic=sense(c,r,base,surface,optics)
   -- Light enters exposure only after dusk. Increased sensitivity also
   -- affects the continuously active seismic and crystal-growth senses.
   local gain=(delta+exposure*(1+.25*dark)-1)*(1+.60*dark)
@@ -626,7 +700,7 @@ local function update(s,r,tick,optics)
   local surface=base.surface
   -- Never scan for growing crystals or schedule new raids outside Vitrea.
   -- A release already in flight still owns its original launch deadline.
-  if surface.name~="vitrea" and not r.release then env.unmark(r) return end
+  if not planet.is_vitrea(surface) and not r.release then env.unmark(r) return end
   if surface.no_enemies_mode then base.destroy() return end
   local c=s.groups[r.group]
   if not c then return end
@@ -635,7 +709,7 @@ local function update(s,r,tick,optics)
     display_nest(r,false,tick)
     r.close,r.opened=nil,nil
   end
-  if surface.name=="vitrea" then grow(r,evo) env.mark(surface,r) end
+  if planet.is_vitrea(surface) then grow(r,evo) env.mark(surface,r) end
   guards(s,c,r,tick,evo,dark)
   if c.leader~=r.id then return end
   if dark>.6 and (c.awake or 0)>tick and tick>=(s.call or 0) and s.rng()<.02 then

@@ -2,9 +2,9 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-Set aside **112 prismatic sand** for your first prism core. Smelt the first 100 and save the last 12 for washing. The big crystals can wait until you have a working light network and a supply of drill bits.
+Set aside **112 prismatic sand** for your first optical science packs. Smelt 100 to unlock the Glassworks and save 12 for washing. One collector on the **550 nm** starter fissure can run the whole line.
 
-![A Vitrea outpost with two Light collectors feeding a Glassworks. A Light Boiler and Diamond Press stand to the right.](../images/outpost.jpg)
+![A Light collector over a green fissure supplies a Glassworks through a short row of guides.](../images/outpost.jpg)
 
 ## Before you leave
 
@@ -16,7 +16,7 @@ Vitrea has coal and stone, but no iron or copper ore. Run `/vitrea-manifest` bef
 | --- | --- |
 | Mining and smelting | Two Big mining drills and seven electric furnaces. Keep one drill for your first excavator and two furnaces for the Glassworks recipe. |
 | Workshop | A cargo landing pad, a steel chest, six assembling machines 2 or 3, a chemical plant, an offshore pump and 325 pipes. Take 360 pipes if you plan to make drill bits. Bring belts, inserters and poles to suit your layout. |
-| First Glassworks, two collectors and 60 guides | 30 steel plates, 20 stone bricks, 10 advanced circuits, 10 electronic circuits and 24 iron plates, plus the two furnaces above. Use normal quality for ingredients. |
+| First Glassworks, one collector and standard guides | 25 steel plates, 20 stone bricks, 10 advanced circuits, 5 electronic circuits and up to 8 iron plates, plus the two furnaces above. Use normal quality for ingredients. Pack two extra advanced circuits for your first optical science packs. |
 | Starter grid | The manifest budgets 224 solar panels, 208 accumulators and 60 substations. Adjust these if you bring another power source. |
 | Defence | The ground kit includes 24 gun turrets and 576 piercing rounds magazines. Keep separate ammunition on the platform for asteroids. |
 | First excavator | Select **First drill bit** in the manifest for the additional machine parts. Pack copper plates, engines and electric engines as well as five tungsten plates per bit. Importing 250 carbon saves you a trip to the sulfur fields. |
@@ -36,32 +36,44 @@ Choose **Export and return** in the manifest to include both launches. Send your
 
 ## Make the first 50 glass
 
-1. Run `/vitrea-guide` on Vitrea. The GPS links show the two starter fissures, which way to face each collector and where to put the Glassworks. Leave room for straight runs between all three buildings. The layout can rotate or mirror with the map.
-2. Set up power and gun turrets. Place a Big mining drill on the violet dunes. Each pair of prismatic sand smelts into one glass in a regular furnace. Making 50 glass unlocks the Glassworks.
-3. Build the Glassworks in an assembler on Vitrea for 20 glass and the workshop parts above. Start researching **Optical processing**. Once it finishes, spend another 10 glass on each collector. You have 10 glass left.
+1. Run `/vitrea-guide` on Vitrea. Follow the GPS links to the **550 nm** fissure and the suggested Glassworks site. The layout can rotate or mirror with the map. Leave room for a straight line between the two.
+2. Set up power and gun turrets. Place a Big mining drill on the violet dunes. Feed 100 prismatic sand to a regular furnace, such as an electric furnace. Making **50 glass** unlocks the Glassworks.
+3. Assemble the Glassworks on Vitrea with 20 glass and the workshop parts above. Research **Optical processing**, then assemble a Light collector with another 10 glass. You have 20 glass left.
 
 <p align="center"><img src="../images/glassworks.png" width="270" alt="Glassworks with the front light socket between two offset water fittings"></p>
 
-## Connect the collectors
+## Connect the collector
 
-The Glassworks can draw **Glass fibre on electricity alone**. Select the recipe and put in eight glass. The built-in 50% productivity bonus gives you 12 rolls. Each roll and two iron plates make five Light guides in an assembler. That's 60 guides for 24 plates.
+1. In a regular assembler on Vitrea, draw **Glass fibre (50%)**. One glass makes one roll. Switch to **Light guide** and combine one roll with two iron plates for every five guides.
+2. Centre the collector on the 550 nm fissure and point its arrow towards the Glassworks. Lay a continuous line of guides to the middle socket on the facing side. The last guide rises automatically.
+3. Power the Glassworks. In Alt mode, check that the beam arrives at **30% signal or higher**. Every recipe accepts any wavelength. At 550 nm the Glassworks runs at normal speed.
 
-Centre each collector on its fissure and point it at the Glassworks. Connect the guides to the middle sockets on two adjacent sides, for example north and west. The standard runs take 20 and 36 guides, leaving four spares. Follow the count from `/vitrea-guide` if yours differs.
+Use the guide count from `/vitrea-guide`. The table assumes no imported optics or productivity bonuses. The last column shows what's left of your first 50 glass after both buildings and all the guides.
 
-Each beam must come from a different collector and arrive at **30% strength or more**. The starter pair at 550 and 600 nm runs Crystal growth at 90% speed. No amplifier is needed.
+| Shorter map dimension | Guides needed | Rolls | Iron plates | Guides made | Glass left |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 96 tiles or more | 20 | 4 | 8 | 20 | 16 |
+| Under 96 tiles | 12 | 3 | 6 | 15 | 17 |
+
+Keep the **600 nm** fissure free for a [Light Boiler](crystal-mining.md) or an optional backup line. With both lines connected to the Glassworks, the faster 550 nm beam wins. If that line breaks, the 600 nm beam keeps the machine running at 80% speed.
 
 ## Grow the core
 
-Wash the remaining 12 prismatic sand with 20 water in a chemical plant. Move **both** products, eight quartz sand and one seed crystal, to the Glassworks. Select **Crystal growth**. One cycle gives you a prism core.
+Wash 12 prismatic sand with 20 water in a chemical plant. Move **both** products, eight quartz sand and one seed crystal, to the Glassworks. Select **Crystal growth**, the only recipe for prism cores. With 550 nm available it runs at 100% speed. The first cycle gives you one core. If you wash a second batch and run another cycle, the built-in bonus brings the total to three.
 
-For your first optical science, research **Optical science pack** and smelt four more prismatic sand. Add the two new glass to the two left over from drawing fibre. Your prism core, four glass and two advanced circuits make four packs before productivity in the Glassworks. This recipe runs without light.
+## Make the first optical science packs
+
+Research **Optical science pack**. Switch recipes and keep the same beam connected. Supply one prism core, four of your remaining glass and two advanced circuits. The first craft gives four packs. On the standard map you'll have **12 glass left**.
+
+You can repeat the craft with a second core, four more glass and two more advanced circuits. The built-in productivity bonus brings the total to 12 packs from two crafts.
 
 ## If the line stalls
 
 | Symptom | Check |
 | --- | --- |
-| No Glass fibre recipe | Finish Optical processing and select the recipe in a powered Glassworks on Vitrea. |
-| A collector looks connected but growth won't start | Check both output arrows and the two middle sockets. Opposite sides and two branches from one collector both fail. Turn on Alt mode and hover over the Glassworks to check the signals. |
+| No Glass fibre recipe | Finish Optical processing and select the 50% grade in an assembler on Vitrea. |
+| Crystal growth won't start | Check electricity, the collector arrow and the middle socket. One beam of any wavelength at 30% or higher is enough. |
+| Growth works but science won't start | Research Optical science pack, switch recipes and supply a prism core, four glass and two advanced circuits. The same light line works for both. |
 | The Glassworks is waiting for ingredients | Sand washing produces two items. Check the seed crystal reached the machine along with the quartz sand. |
 
 [Light network](light-network.md) · [Crystal mining](crystal-mining.md) · [Brood and defence](brood-and-defence.md) · [Science and exports](science-and-exports.md)

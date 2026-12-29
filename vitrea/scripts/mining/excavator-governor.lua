@@ -66,7 +66,11 @@ function M.attach(r,old)
   -- Allow one tick of rounding tolerance beyond the native maxima.
   m.base_safe,m.bonus_safe=1-7/m.ticks,1-13/m.ticks
   if not previous then
-    m.primary,m.bonus=e.mining_progress/m.period,e.bonus_mining_progress/m.period
+    -- Teleports preserve native gauges in seconds. A partially cut prismatic
+    -- crystal must not turn into several faster sulfur or carbon batches.
+    local period=math.max(m.period,old and old.governor and old.governor.period or 0)
+    m.primary=math.min(1,e.mining_progress/period)
+    m.bonus=math.min(1,e.bonus_mining_progress/period)
     display(e,m)
   end
   r.governor=m

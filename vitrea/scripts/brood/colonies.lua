@@ -1,6 +1,7 @@
 -- Vitrea's separate, free-standing colonies. Only the nest/worm registry
 -- in combat.lua owns permanent entities. A single travelling colony holds
 -- transient references until it settles, is intercepted, or turns back.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local V=defines.events
 local resonance=require("scripts.world.resonance")
@@ -108,7 +109,7 @@ local populations={{1,2,   0,1,   0,2,    8,16},
                    {12,20, 5,8,  10,18, 96,160}}
 local function generate(ev)
   local s,c=ev.surface,ev.position
-  if s.name~="vitrea" or s.no_enemies_mode then return end
+  if not planet.is_vitrea(s) or s.no_enemies_mode then return end
   local start,freq,size,seed=options(s)
   if freq<=0 or size<=0 then return end
   for _,tile in ipairs(s.find_tiles_filtered{name="vt-brood-heart",area=ev.area}) do
@@ -362,14 +363,19 @@ local function returning(a,tick,remove)
   local waiting=false
   local function restore(u,guard)
     if not live(u) then return end
+    -- Older saves can still list a guard that the nest already took back.
+    if guard and storage.vitrea_combat.watch[u.unit_number] then return true end
     if remove then u.destroy()
     elseif sq(u.position,a.home)<13^2 then
-      if not (guard and live(a.origin) and room(a.origin) and combat.adopt_guard(a.origin,u)) then u.destroy() end
+      if guard and live(a.origin) and room(a.origin) and combat.adopt_guard(a.origin,u) then return true end
+      u.destroy()
     elseif tick>=a.expires then u.destroy()
     else waiting=true end
   end
   for _,c in ipairs(a.carriers) do restore(c.unit) end
-  for _,u in ipairs(a.escorts) do restore(u,true) end
+  for i=#a.escorts,1,-1 do
+    if restore(a.escorts[i],true) then table.remove(a.escorts,i) end
+  end
   return waiting
 end
 local function settle(s,a,state,tick)
@@ -505,7 +511,7 @@ M.events[V.on_surface_cleared]=reset
 M.events[V.on_surface_deleted]=reset
 function M.tick(ev)
   if ev.tick%60~=0 then return end
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   if not s then return end
   local state=storage.vitrea_colonies
   local ex=game.map_settings.enemy_expansion

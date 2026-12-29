@@ -1,3 +1,4 @@
+local badged_icons=require("prototypes.integration").badged_icons
 local meter="vitrea-mill-meter"
 local icon="__vitrea__/icons/crystal-excavator.png"
 local port={wire={red={0,0},green={0,0}},shadow={red={0,0},green={0,0}}}
@@ -18,7 +19,6 @@ for i,entry in ipairs(require("__vitrea__.shared.mill-signals")) do
   local key,letter=entry[1],entry[2]
   local signal=data.raw["virtual-signal"]["signal-"..letter]
   data:extend{{type="virtual-signal",name="vitrea-mill-"..key,
-    icons={{icon=signal.icon,icon_size=signal.icon_size or 64,tint={.64,.89,1}},
-           {icon=icon,icon_size=64,scale=.223,shift={-9,9}}},
+    icons=badged_icons(signal,{.64,.89,1},{icon=icon,icon_size=64,scale=.223,shift={-9,9}}),
     subgroup="vitrea-mill-readings",order=string.format("%02d",i)}}
 end

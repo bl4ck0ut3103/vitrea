@@ -58,16 +58,18 @@ local function power(r)
   end
   r.motor=motor
 end
-local function release(r,keep,recipient)
+local function release(r,keep,event)
   forecast.remove(r)
-  if not keep then outlet.remove(r,recipient) end
+  if not keep then outlet.remove(r,event) end
   for _,obj in ipairs(r.parts) do remove(obj) end
   remove(r.motor)
   deposits.show(r.ore)
 end
 -- Six 60-degree stops. Each powered station takes 300 simulation ticks.
 -- Time here is independent of item production, module bonuses and quality.
--- Mid-stroke frames were sampled twice as densely on the Blender rig.
+-- The first pose in each old slot retains its original sprite name so a
+-- save made mid-stroke still resolves both arms and both powder plumes.
+-- Extra samples follow in tick order, excluding pressure and latch holds.
 local poses={}
 local advance={0,1,1.5,2,2.5,3,3.5,4,4.5,5,6,7}
 local withdraw={56,57,58,59,60,60.5,61,61.5,62,62.5,63,63.5,64}
@@ -78,10 +80,11 @@ for i=81,85 do travel[#travel+1]=i end
 local function sample(keys,progress)
   local i=1
   while i<#keys and progress>=keys[i+1] do i=i+1 end
-  return i-1,keys[i]
+  return i-1
 end
 local events={[0]="feed",[44]="cut0",[84]="cut1",[124]="cut2",
               [164]="back",[204]="index",[292]="lock"}
+local next_pose=6*104
 for tick=0,1799 do
   local station,phase=math.floor(tick/300),tick%300
   local slot,u=0,0
@@ -94,15 +97,24 @@ for tick=0,1799 do
     slot=60+sample(withdraw,56+(phase-164)*9/40)
   else
     -- Allow for backlash before travel, then let the latch take the load.
-    local j,frame=sample(travel,65+math.max(0,phase-208)*20/84)
-    slot=73+j
-    u=(frame-65)/20
+    u=math.max(0,math.min(1,(phase-208)/84))
+    slot=73+sample(travel,65+u*20)
+  end
+  local prev=poses[tick-1]
+  local id=station*104+slot
+  if prev and prev.slot==slot then
+    if phase<=6 or (phase>=204 and phase<=208) or phase>292 then
+      id=prev.id
+    else
+      id=next_pose
+      next_pose=next_pose+1
+    end
   end
   local yaw=(station+u*u*(3-2*u))*math.pi/3
   local function depth(degrees)
     return math.sin(yaw+math.rad(degrees))>.2 and "object" or "higher-object-above"
   end
-  poses[tick]={id=station*104+slot,station=station,slot=slot,cue=events[phase],
+  poses[tick]={id=id,station=station,slot=slot,cue=events[phase],
     left=depth(-17),right=depth(202)}
 end
 local function pose(r,p)
@@ -134,14 +146,21 @@ local function attach(e,owner,previous)
   local old=rows()[id] or previous
   if old and not previous then release(old,true) end
   local o=deposits.find(e.surface,e.position)
-  local r={machine=e,owner=owner or e.last_user,ore=o,parts={},
+  -- Teleporting can leave the native drill targeting its previous deposit.
+  -- Reapplying its filter mode triggers a resource search, even on a drill
+  -- without filter slots. update_connections() alone keeps the old target.
+  local target=e.mining_target
+  if target~=o and (target or old) then
+    e.mining_drill_filter_mode=e.mining_drill_filter_mode or "whitelist"
+  end
+  local r={machine=e,owner=owner or e.last_user,ore=o,parts={},position=e.position,surface=e.surface,
            initial=old and old.initial,clock=0,phase=o and deposits.stage(o) or 5}
   -- Rebuilding the runtime after an upgrade must not refill a used bit.
   if e.burner.currently_burning then r.last=e.burner.remaining_burning_fuel end
   rows()[id]=r
   -- The last mined batch can still be in the native drop queue, even
   -- after the resource entity is gone. Let it drain on reconfiguration.
-  stop(r,not (r.initial and not o))
+  stop(r,not (r.initial and not o and not e.mining_target))
   power(r)
   outlet.init(r,old)
   governor.attach(r,old)
@@ -166,6 +185,7 @@ local function attach(e,owner,previous)
   r.arm=layer(r,r.front.."0","higher-object-above")
   r.other=layer(r,r.back.."0","higher-object-above")
   pose(r,poses[0])
+  return r
 end
 -- A pressure accumulator draws both heads clear during a stall. Travel
 -- pauses in place. If the rail was already moving, resume that position.
@@ -176,7 +196,7 @@ local function cutting(r,active)
   if not active and not r.rest then
     local last=(r.clock+1799)%1800
     local p=poses[last]
-    if p.slot>0 and p.slot<72 then
+    if last%300>6 and p.slot<72 then
       local withdrawing=p.slot>=12
       local age=withdrawing and math.max(164,last%300) or last%300
       r.rest={station=p.station,age=age,withdrawing=withdrawing}
@@ -245,8 +265,7 @@ local function fracture(r,tick)
     sound(r,"break")
   end
   local age=tick-r.hit
-  if age%2~=0 then return end
-  rock(r,r.phase,math.min(15,age/2))
+  if age%2==0 then rock(r,r.phase,math.min(15,age/2)) end
   if r.phase==4 and r.core then
     local h=r.hue or {1,1,1}
     r.core.color={h[1],h[2],h[3],math.max(0,1-age/16)}
@@ -293,6 +312,9 @@ local function step(r,tick)
   local e=r.machine
   if not (r.motor and r.motor.valid) then power(r) end
   if not r.motor then stop(r,true) status(r,"power") cutting(r,false) return end
+  if e.mining_target and e.mining_target~=r.ore then
+    stop(r,true) status(r,"align") cutting(r,false) return
+  end
   wear(r)
   if tick%60<3 then r.paint.color=tint(r) end
   if not (r.ore and r.ore.valid) then
@@ -327,6 +349,15 @@ function M.tick(ev)
       release(r)
       rows()[id]=nil
     else
+      local e=r.machine
+      local p=e.position
+      -- Scripts may also move a drill without raising a teleport event.
+      if not r.position or p.x~=r.position.x or p.y~=r.position.y or e.surface~=r.surface then
+        r=attach(e,r.owner)
+      end
+      if r.motor and r.motor.valid then
+        if r.motor.force~=e.force then r.motor.force=e.force end
+      elseif r.parked then power(r) end
       if r.dir~=r.machine.direction or r.mirrored~=r.machine.mirroring then orient(r) end
       outlet.tick(r,tick,id)
       local due=(tick+id)%3==0
@@ -394,7 +425,14 @@ for _,event in ipairs{V.on_built_entity,V.on_robot_built_entity,V.script_raised_
                        V.script_raised_revive,V.script_raised_teleported} do M.events[event]=built end
 M.events[V.on_entity_cloned]=function(ev)
   if not ev.destination.valid then return end
-  if ev.destination.name==drive or ev.destination.name=="vitrea-mill-meter" or outlet.helper(ev.destination) then
+  if ev.destination.name==drive then
+    -- Area clones can deliver the drive after its drill has already found it.
+    local host=ev.destination.surface.find_entity(rig,ev.destination.position)
+    local r=host and rows()[script.register_on_object_destroyed(host)]
+    if not r or r.motor~=ev.destination then ev.destination.destroy() end
+    return
+  end
+  if ev.destination.name=="vitrea-mill-meter" or outlet.helper(ev.destination) then
     ev.destination.destroy()
     return
   end
@@ -469,7 +507,7 @@ local function mined(ev)
   local e=ev.entity
   if e and e.valid and e.name==rig then
     local id=script.register_on_object_destroyed(e)
-    if rows()[id] then release(rows()[id],false,ev.buffer) rows()[id]=nil end
+    if rows()[id] then release(rows()[id],false,ev) rows()[id]=nil end
   elseif e and e.valid then outlet.changed(e,true)
   end
 end

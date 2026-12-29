@@ -41,6 +41,7 @@ floor.transitions=nil
 floor.transitions_between_transitions=nil
 local icon="__vitrea__/icons/shear-plate.png"
 local tech_tint={.75,.61,.95}
+local badged_icons=require("prototypes.integration").badged_icons
 local item=table.deepcopy(data.raw.item["refined-concrete"])
 item.name=id
 item.order="b[concrete]-f[vitrea]"
@@ -63,8 +64,8 @@ local optical="vitrea-optical-science-pack"
 local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
   {"production-science-pack",1},{"utility-science-pack",1},{"space-science-pack",1},{optical,1}}
 local insulation={type="technology",name=first,
-  icons={{icon=data.raw.technology.concrete.icon,icon_size=data.raw.technology.concrete.icon_size,tint=tech_tint},
-         {icon="__vitrea__/icons/industrial-diamond.png",icon_size=64,scale=1,shift={-32,-32}}},
+  icons=badged_icons(data.raw.technology.concrete,tech_tint,
+    {icon="__vitrea__/icons/industrial-diamond.png",icon_size=64,scale=1,shift={-32,-32}}),
   prerequisites={optical,"vitrea-crystal-excavator","concrete","production-science-pack","utility-science-pack"},
   effects={{type="unlock-recipe",recipe=id}},unit={count=750,time=60,ingredients=packs}}
 local drill=data.raw.technology["vitrea-crystal-excavator"]

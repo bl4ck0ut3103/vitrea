@@ -16,7 +16,7 @@ device.factoriopedia_simulation=nil
 require("prototypes.optical-faces")(device,"amplifier")
 local pulse={
   type="animation",name="vitrea-amplifier-pulse",filename=art.."pulse.png",
-  width=32,height=32,frame_count=24,line_length=6,animation_speed=.2,
+  width=32,height=32,frame_count=120,line_length=12,animation_speed=1,
   scale=.5,shift={0,-1/64},draw_as_glow=true,blend_mode="additive"
 }
 

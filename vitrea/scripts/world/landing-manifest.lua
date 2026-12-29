@@ -109,7 +109,8 @@ local function list(body,state,r,w)
   if state.missing and r.shortages==0 then label(body,loc("stocked"),w,teal) end
 end
 local function signature(names,r)
-  return helpers.table_to_json({names,r.port or false,r.need,r.short,r.stock,r.pending,r.locks,r.source,r.draw,r.optics_actual})
+  return helpers.table_to_json({names,r.port or false,r.need,r.short,r.stock,r.pending,r.locks,r.source,
+    r.draw,r.optics_glass,r.trigger,r.guides,r.spare_guides})
 end
 local function manifest(p,state,box,w)
   local options=platforms(p)
@@ -155,8 +156,11 @@ local function manifest(p,state,box,w)
     r.ready and teal or amber,true)
   technology(body,r,width)
   if state.stage>=2 then
-    label(body,loc(r.trigger and "glass" or "unlocked",r.optics_glass,r.optics_actual),width)
-    label(body,loc("fibre",r.rolls,r.draw,r.draw_glass,2*r.rolls,r.rolls*5),width)
+    label(body,r.trigger and loc("glass",r.optics_glass,r.optics_actual) or loc("unlocked",r.optics_glass),width)
+    label(body,loc("guide-count",r.guides),width)
+    if r.draw>0 then label(body,loc("draw-fibre",r.draw),width) end
+    if r.rolls>0 then label(body,loc("fibre",r.rolls,2*r.rolls,r.rolls*5),width) end
+    if r.spare_guides>0 then label(body,loc("guide-reserve",r.spare_guides),width,muted) end
   end
   if state.stage>=3 then label(body,loc("via-"..r.source),width) end
   if state.stage>=5 then label(body,loc("home"),width) end

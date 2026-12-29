@@ -15,7 +15,7 @@ end
 local function shade(key)
   local t=source(key,"-shadow")
   t.draw_as_shadow=true
-  if key==radar then t.width,t.height,t.shift=448,256,{1.5,0}
+  if key==radar then t.width,t.height,t.shift=320,192,{1+4/64,0}
   elseif key==sw then t.width,t.height,t.shift=192,160,{.25,0}
   else t.width,t.height,t.shift=t.width+64,t.height,{1,0} end
   return t
@@ -28,20 +28,15 @@ function A.tech(key)
 end
 function A.art(key)
   -- The beacon's resting pose is the top-left cell of its running sheet.
-  return {layers={source(key,key==beacon and "-run" or ""),shade(key)}}
+  local body=source(key,key==beacon and "-run" or "")
+  if key==beacon then body.width,body.height,body.shift=192,272,{0,-42/64} end
+  return {layers={body,shade(key)}}
 end
 function A.light(key)
   local t=source(key,"-light")
   t.draw_as_glow=true
   t.blend_mode="additive"
   return t
-end
-function A.run(key)
-  local t=source(key,"-run")
-  t.line_length,t.frame_count,t.animation_speed=6,30,.5
-  local s=shade(key)
-  s.line_length,s.frame_count,s.animation_speed=6,30,.5
-  return {layers={t,s}}
 end
 function A.switch(d,mirrored)
   local i=d+(mirrored and 4 or 0)
@@ -68,7 +63,9 @@ function A.install_energy()
   local r=data.raw.radar["vitrea-"..radar]
   if r then
     local b,s=source(radar,""),shade(radar)
-    for _,q in ipairs{b,s} do q.direction_count,q.line_length,q.apply_projection=64,8,false end
+    -- One revolution takes 100 ticks at the inherited speed of .01.
+    b.width,b.height=192,288
+    for _,q in ipairs{b,s} do q.direction_count,q.line_length,q.apply_projection=100,10,false end
     r.pictures={layers={b,s}}
     r.integration_patch,r.water_reflection=nil,nil
   end

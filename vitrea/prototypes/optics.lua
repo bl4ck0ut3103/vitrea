@@ -76,7 +76,7 @@ shop.fluid_boxes_off_when_no_fluid_recipe=false
 shop.crafting_speed=3
 shop.module_slots=4
 shop.allowed_effects={"speed","consumption","productivity","pollution","quality"}
--- Two 700 nm inputs run at 10% speed. The default 20% floor would mask the last ten points.
+-- A 700 nm input runs at 10% speed. The default 20% floor would mask the last ten points.
 shop.effect_receiver={base_effect={productivity=0.5},speed_limits={low=-.9,high=1000}}
 shop.circuit_wire_max_distance=9
 shop.circuit_connector=table.deepcopy(data.raw["assembling-machine"]["assembling-machine-3"].circuit_connector)
@@ -89,8 +89,8 @@ shop.working_sound={
   sound=sound("WorksDraft",.39), max_sounds_per_prototype=3,
   fade_in_ticks=10,fade_out_ticks=22,sound_accents={}
 }
-for _,offset in ipairs{0,24} do
-  for _,cue in ipairs{{0,"Index",.32},{10,"Stamp",.41},{15,"Relief",.30}} do
+for _,offset in ipairs{0,120} do
+  for _,cue in ipairs{{0,"Index",.32},{50,"Stamp",.41},{75,"Relief",.30}} do
     local accent=sound("Works"..cue[2],cue[3])
     accent.min_speed,accent.max_speed=.98,1.02
     table.insert(shop.working_sound.sound_accents,{frame=offset+cue[1],sound=accent})
@@ -101,8 +101,8 @@ end
 -- swaps artwork without replacing the machine, inventories or circuit wires.
 local masks={primary={r=1,g=1,b=1,a=1},secondary={r=0,g=0,b=0,a=0}}
 -- Crafting speed 3 gives the standard machine 1.5x visual activity.
--- 48 frames at 12 fps keeps the press cycle in sync with the rig.
-local shop_rate=2/15
+-- One four-second clock for two press strokes and three blower turns.
+local shop_frames,shop_rate=240,2/3
 -- The four common mounts sit over painted piping. Sort them one pixel
 -- above the enamel layer, with the same position compensation as paint.lua.
 local fittings={}
@@ -118,23 +118,53 @@ data:extend{{type="sprite",name="vitrea-glassworks-fittings",layers=fittings}}
 local function iris_layer(heat)
   return {filename="__vitrea__/graphics/glassworks-iris.png",
     width=112,height=112,scale=.5,shift={-68/64,-paint[shop.name].up-110/64},
-    frame_count=24,line_length=6,y=heat and 448 or 0,draw_as_glow=heat}
+    frame_count=48,line_length=8,y=heat and 672 or 0,draw_as_glow=heat}
 end
 data:extend{{type="animation",name="vitrea-glassworks-iris",
   layers={iris_layer(false),iris_layer(true)}}}
+-- The two workheads focus at different heights on the same 448px rig.
+-- These eight strips are indexed by the incoming ray's travel direction.
+-- Keep the ray just above the fittings while preserving its pixel anchor.
+for head,origin in ipairs{{244,248},{245,204}} do
+  for dir=0,3 do
+    data:extend{{type="animation",name="vitrea-glassworks-beam-"..head.."-"..dir,
+      filename="__vitrea__/graphics/glassworks-beam.png",width=144,height=120,
+      x=0,y=((head-1)*4+dir)*480,frame_count=48,line_length=12,animation_speed=1,
+      scale=.5,shift={(origin[1]-224)/64,(origin[2]-227)/64-paint[shop.name].up},
+      draw_as_glow=true,blend_mode="additive"}}
+  end
+end
+-- Each insert shares the housing's camera. The last two coordinates are
+-- the centre of its crop on the 448px rig. Only moving parts use an atlas.
+local function insert(name,w,h,count,columns,x,y)
+  local part=sprite(name,w,0)
+  part.height=h
+  part.shift={(x-224)/64,(y-224)/64-paint[shop.name].up}
+  part.frame_count,part.line_length=count,columns
+  part.repeat_count,part.animation_speed=shop_frames/count,shop_rate
+  return part
+end
 local function cycle(name)
-  local art=sprite(name.."-animation",paint[shop.name].size,paint[shop.name].up)
-  art.frame_count=48
-  art.line_length=8
-  art.animation_speed=shop_rate
+  local layers={
+    insert(name.."-body",448,448,1,1,224,224),
+    insert("glassworks-blower",76,68,80,10,298,110),
+    insert("glassworks-dial",36,36,120,12,150,360)
+  }
+  if name=="glassworks" then
+    layers[#layers+1]=insert("glassworks-animation",248,228,120,12,232,260)
+  else
+    layers[#layers+1]=insert("crystal-growth-animation",156,132,240,16,258,212)
+    layers[#layers+1]=insert("crystal-growth-lamp",44,36,120,12,246,346)
+  end
   local shade=shadow(name,5)
   shade.frame_count=1
-  shade.repeat_count=48
+  shade.repeat_count=shop_frames
   shade.animation_speed=shop_rate
-  return {layers={art,shade}}
+  layers[#layers+1]=shade
+  return {layers=layers}
 end
 local clock={filename="__core__/graphics/empty.png",width=1,height=1,
-             frame_count=1,repeat_count=48,animation_speed=shop_rate}
+             frame_count=1,repeat_count=shop_frames,animation_speed=shop_rate}
 shop.graphics_set={
   animation=clock,default_recipe_tint=masks,recipe_not_set_tint=masks,
   working_visualisations={
@@ -146,8 +176,8 @@ local panel=building("solar-panel","concentrator-solar-panel",3,300)
 panel.energy_source={type="electric",usage_priority="solar"}
 panel.production="120kW"
 panel.picture=sprite("concentrator-solar-panel",paint[panel.name].size,paint[panel.name].up)
--- A native solar panel still produces the power. The mirrors and their
--- shadows share seven projected angles and change only at a solar stop.
+-- The original seven stops remain addressable in existing saves. Between
+-- adjacent stops the reflector and its cast shadow pass three more angles.
 for i=0,6 do
   local p=sprite("concentrator-solar-panel-tracking",paint[panel.name].size,paint[panel.name].up)
   p.type,p.name,p.x="sprite",panel.name.."-angle-"..i,i*p.width
@@ -155,11 +185,29 @@ for i=0,6 do
   shade.type,shade.name,shade.x="sprite",panel.name.."-shade-"..i,i*shade.width
   data:extend{p,shade}
 end
+for stop=0,5 do
+  for step=1,3 do
+    local index=stop*4+step
+    local p=sprite("roadmap/solar-midpoints",paint[panel.name].size,paint[panel.name].up)
+    local shade=shadow("concentrator-solar-panel",3)
+    shade.filename="__vitrea__/graphics/roadmap/solar-midpoints-shadow.png"
+    local x,y=(stop%2)*3+step-1,math.floor(stop/2)
+    p.type,p.name,p.x,p.y="sprite",panel.name.."-tilt-"..index,x*p.width,y*p.height
+    shade.type,shade.name="sprite",panel.name.."-cast-"..index
+    shade.x,shade.y=x*shade.width,y*shade.height
+    data:extend{p,shade}
+  end
+end
+-- The southern cutout also includes the pulsing pupil below the rotor.
+local discs={[0]={144,84,64},{131,74,64},{144,116,172},{157,74,64}}
 for i=0,3 do
+  local disc=discs[i]
   local sheet=i%2==1 and collector_sheet.."tracking-" or "light-collector-run-"
-  local wheel=sprite(sheet..i,288,.5625)
+  local wheel=sprite(sheet..i,72,0)
+  wheel.height=disc[3]
+  wheel.shift={(disc[1]-144)/64,(disc[2]-144)/64-.5625}
   wheel.type,wheel.name="animation","vitrea-light-collector-disc-"..i
-  wheel.frame_count,wheel.line_length,wheel.animation_speed=24,6,.2
+  wheel.frame_count,wheel.line_length,wheel.animation_speed=60,10,1
   data:extend{wheel}
 end
 panel.fast_replaceable_group="solar-panel"

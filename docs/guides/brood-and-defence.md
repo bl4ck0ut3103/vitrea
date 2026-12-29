@@ -2,15 +2,28 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-Bring gun turrets and magazines on your first trip. The Glass Brood takes double damage from bullets. Laser turrets and flamethrowers can't hurt it. Later, a Prism turret can hold a pack still while your guns fire into it.
+Bring gun turrets on your first trip. They can hold the wall while you clear a path to the nests. The entire Glass Brood is immune to lasers and fire.
 
 ![A Prism turret fires at the tall Thrower nest. Below it, a gun turret fires at the swarm against the wall. The low Runner nest is on the left.](../images/brood.jpg)
+
+## Choose your weapons
+
+These weapons work against the entire Glass Brood, including both nests, burrowing carriers and the [Crystal Swarmhost](#stop-a-crystal-swarmhost). Shotgun pellets, rockets and railgun rounds deal their usual damage even when the target's armour panel shows 100% physical or explosion resistance.
+
+| Weapon | What to use it for |
+| --- | --- |
+| Gun turret or machine gun | Firearm, piercing and uranium rounds deal normal damage to the Swarmhost and double damage to the rest of the Brood. [Quartz sabot and Crystal lance magazines](#supply-the-firing-line) deal double damage to all of them. |
+| Shotgun or combat shotgun | Regular and piercing shells work well up close. Load [Quartz sabot or Crystal lance shells](#shoot-through-a-swarm) to hit the runners behind the front row. |
+| [Shotgun Turret](#cover-a-gap-with-a-shotgun-turret) | Fire through your walls with any of the four shell types. Keep a gun turret nearby for enemies that stay farther back. |
+| Rocket launcher, rocket turret or Spidertron | Fire regular rockets at single targets. Switch to explosive rockets when a pack bunches up. The blast can catch several enemies. |
+| Railgun or railgun turret | Aim down a crowded approach. One round can pass through several enemies. |
+| [Prism turret](#add-a-prism-turret) | The beam damages its target. The flash briefly stops nearby attackers, giving your guns time to thin the pack. |
 
 ## Defend the first Glassworks
 
 1. Open the map's pollution layer. On Vitrea it shows **Seismic Resonance**, the vibration that spreads from working machines. With live radar coverage, a gold pulse marks a nest the vibration has reached.
 2. Run a wall across the approach from the nests. Overlap the guns' firing arcs and check that they reach well past the wall. Shard throwers can hit a turret from the other side.
-3. Cover the collectors and the guides leading to the Glassworks. A pack can head straight for the optics. Keep spare guides on hand and feed the guns from a local stock of magazines.
+3. Protect the collector and the guides leading to the Glassworks. A pack can head straight for the optics. A second line can keep every recipe running while you repair the first, provided it still delivers at least 30% signal.
 4. Watch the first night before you expand. Lamps and active optics can attract the Brood after dusk, even where the vibration overlay looks clear. In full darkness the attackers also move 10% faster.
 
 ## Set up an optional perimeter alarm
@@ -47,7 +60,22 @@ They emerge in groups of up to eight. A colony can have at most 256 raiders out 
 - **Crystal worms** stay put and guard the colony. Their range rises from 22 to 40 tiles. Big and behemoth worms can hit several nearby targets with splinters. Spread out when you approach.
 - **Brood carriers** travel with escorts to start a new colony. Watch for the carrier alert in areas you can see live. Once they reach the site, the escorts spend 30–90 seconds guarding it before digging begins. Kill the carriers before they burrow. They can't fight back.
 
-Clearing a nest contributes to evolution on Vitrea. Removing the last Thrower nest stops that colony from hatching more throwers, but any surviving Runner nests can still launch a wave.
+If a shard is chasing you, keep moving. Each shard can fly five times its shooter's attack range. Even a turn counts towards that distance. A small thrower's shard breaks up after 60 tiles, while a behemoth worm's can travel 200. A soft click and a scatter of crystals mark the end of the chase. These fragments are harmless.
+
+Clearing a nest contributes to evolution on Vitrea. Removing the last Thrower nest stops that colony from hatching more throwers, but any surviving Runner nests can still launch a wave. A nearby nest has no effect on the speed or yield of [Crystal growth](first-landing.md#grow-the-core).
+
+## Stop a Crystal Swarmhost
+
+<p align="center">
+  <img src="../images/crystal-swarmhost.png" width="49%" alt="A Crystal Swarmhost opens its back plates and releases shard runners.">
+  <img src="../images/shotgun-turret.jpg" width="49%" alt="A Shotgun Turret fires at an armoured attacker next to the ammunition belt.">
+</p>
+
+Watch the plates on its back. The first hit that draws blood starts a four-second hatch. Each time the plates lift and the seams light up, up to 25 small shard runners spill out. Kill the Swarmhost early to stop the remaining waves. Once all four waves have hatched, the Swarmhost can still bite, but it has no more young.
+
+Keep the guns trained on the runners and aim rockets or a railgun at the Swarmhost. If you're fighting on foot, a combat shotgun can catch several newly hatched runners in one shot.
+
+At 70% Vitrea evolution, each raid has a 3% chance to include one Swarmhost. The chance rises to 8% at full evolution. Larger night raids get the same single roll. After one emerges, no other Swarmhost can hatch within 192 tiles of that spot for five minutes.
 
 ## Supply the firing line
 
@@ -59,6 +87,33 @@ Both Vitrean magazines fit ordinary gun turrets and hold ten shots. Place the gu
 | Crystal lance ammunition | 10 Quartz sabot magazines, 1 prismatic crystal, 80 quartz sand, 10 seed crystals and 2 steel plates for 10 magazines | 28, 16, 8, then 4 |
 
 Research Quartz sabot ammunition after Military 2 and Optical processing. Three runs of Sand washing supply the quartz and seeds for one magazine. Once you've unlocked the Crystal excavator and military science, research Crystal lance ammunition. Set aside some whole prismatic crystals before crushing the rest.
+
+### Shoot through a swarm
+
+Fire down a line of runners as they come through a gap in the wall. Both shotguns scatter **18 pellets per shot**. Several pellets can hit the same runner, and each can carry on through the pack. A Quartz sabot pellet stops at its second hit. A Crystal lance pellet stops at its fourth.
+
+| Research | Ingredients | Base damage per pellet, in hit order |
+| --- | --- | --- |
+| Quartz sabot shells | 1 pack of piercing shotgun shells, 24 quartz sand and 3 seed crystals for 1 pack | 12, then 6 |
+| Crystal lance shells | 10 packs of Quartz sabot shells, 1 prismatic crystal, 80 quartz sand, 10 seed crystals and 2 steel plates for 10 packs | 14, 8, 4, then 2 |
+
+Each pack gives you **10 shots**. Craft either type by hand or in an assembling machine. The shells have [their own research](science-and-exports.md#from-the-first-glass-to-the-first-shipment). You can skip the magazine research if you're fighting on foot.
+
+The Brood takes normal pellet damage. With the combat shotgun's 50% bonus, a Quartz sabot pellet hits the first runner for 18 and the next for 9. Higher-quality shells and Physical projectile damage research raise both numbers.
+
+Both handheld shotguns reach 15 tiles at normal quality and 22.5 at legendary. Pellets fade over the last two tiles and can still hit at the edge of that range. Against a large enemy, a single pellet can hit several body parts, such as a pentapod's leg and then its body.
+
+On foot, keep a clear line of fire with regular or piercing shotgun shells. They can damage your walls and hit allies. Quartz sabot and Crystal lance pellets hit only enemies.
+
+### Cover a gap with a Shotgun Turret
+
+Put a Shotgun Turret just behind the wall where runners crowd together. Its base range is **12 tiles** and it fires one volley every **1.5 seconds** before upgrades. Keep gun turrets on either side to reach the shard throwers behind the pack. A Prism turret can hold the front row in place for the next volley.
+
+The Shotgun Turret fits a **2 × 2** space and takes all four shell types. It can fire through your walls and past allies without hurting them, even with regular or piercing shotgun shells.
+
+With the two Vitrean loads, the turret fires 18 pellets at the [same base damage](#shoot-through-a-swarm) as a regular shotgun. Each pellet can still hit two or four targets.
+
+Research **Shotgun Turret** after Gun turret, Quartz sabot shells and Optical science pack. Feed an assembling machine 1 gun turret, 2 shotguns, 2 prism cores, 8 steel plates and 4 advanced circuits.
 
 ### Add a Prism turret
 
@@ -81,22 +136,5 @@ If attacks still spike at night, put a Seismic sensor beside the outpost. It rea
 The sensor also forecasts a 90-second storm every 20 minutes. Nests become 50% more sensitive to vibration during the storm. The storm itself deals no damage.
 
 After Seismic sensor and Seismic Insulation, research **Resonance beacon**. Place one inside the perimeter near the guns and give it a switchable 25 MW supply. Only the strongest beacon competes with the normal target, and even then the pack may head for your machines. Watch the map for other nests waking up. Cut the power if more colonies start responding and allow time for vibration to fade.
-
-## Keep a nest for Resonant growth
-
-Once you've researched **Optical science pack**, you can grow twice as many prism cores per minute near a live nest. Keep a nest outside turret range and protect the lines that feed the Glassworks. Resonant growth alerts the colony faster.
-
-1. Place the Glassworks more than 130 tiles east, west, north **or** south of the map origin. At coordinates `(100, 100)` you're still inside the landing zone. At `(140, 0)` you're outside it.
-2. Check that the machine's centre is within 112 tiles of a hostile living nest. A worm or an empty nest site won't work.
-3. Feed two adjacent sides from separate fissures at 30% signal or higher. Choose **Resonant growth** and supply twice the ingredients per craft.
-
-At crafting speed 3 with no wavelength modifier or modules, a Glassworks gets the following results with its built-in 50% productivity.
-
-| Recipe | Quartz sand + seeds per craft | Time per craft | Cores per minute |
-| --- | ---: | ---: | ---: |
-| Crystal growth | 8 + 1 | 10 s | 9 |
-| Resonant growth | 16 + 2 | 15 s | 18 |
-
-Resonant growth uses eight seeds per minute instead of six. You get 50% more cores per seed. If the last nest in range dies, switch the recipe back to **Crystal growth** to restart production.
 
 [Crystal mining](crystal-mining.md) · [Light network](light-network.md) · [Power and circuits](power-and-circuits.md) · [Science and exports](science-and-exports.md)

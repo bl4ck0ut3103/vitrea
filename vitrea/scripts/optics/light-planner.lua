@@ -35,12 +35,6 @@ end
 function M.obstacle_changed(index)
   if M.has_plans(index) then dirty(state().maps[index]) end
 end
--- Recipe selection can change the receiver's required reference pair
--- without changing a single node. Reuse the paths, re-evaluate the pairs.
-function M.recipe_changed(e)
-  local t=state() and state().maps[e.surface.index]
-  if t then dirty(t) end
-end
 
 function M.update(c,root)
   c.plans=R.collect(c,root,false)
@@ -63,7 +57,7 @@ end
 local function collect(surface,force,ghosts,cells,memo,devices)
   local all,covered={},{}
   local function push(r)
-    -- Receiver pairs can change under a hypothetical route.
+    -- A planned route may change which input the receiver chooses.
     local copy={}
     for k,v in pairs(r) do copy[k]=v end
     R.efficiency(copy,force)
@@ -77,7 +71,8 @@ local function collect(surface,force,ghosts,cells,memo,devices)
       if same then
         for i,r in ipairs(planned) do
           local old=c.plans[i]
-          if old.machine~=r.machine or old.reason~=r.reason or old.power~=r.power or old.step~=r.step
+          if old.machine~=r.machine or old.direction~=r.direction or old.reason~=r.reason
+            or old.power~=r.power or old.step~=r.step
             or old.blocked_span~=r.blocked_span
             or (r.reason=="obstruction" and P.key(old.mark)~=P.key(r.mark))
             or old.cost~=r.cost or old.span_cost~=r.span_cost or not same_stage(old.converter,r.converter)
@@ -98,12 +93,12 @@ local function collect(surface,force,ghosts,cells,memo,devices)
       for _,r in ipairs(c.plans or {}) do push(r) end
     end
   end
-  R.pairs(all)
+  R.receivers(all)
   return all,covered
 end
 local function controls(t,tick)
-  -- Switches or converters beyond a physical gap receive no solver callback
-  -- when a wire changes. Watch only those touched by visible ghost routes.
+  -- Wired devices beyond a physical gap receive no solver callback.
+  -- Watch those touched by visible ghost routes.
   if t and next(t.devices) and t.checked~=tick then
     t.checked=tick
     if P.changed(t.devices) then t.memo,t.devices={},{} dirty(t) end
@@ -185,6 +180,10 @@ local function refresh(p,immediate)
   local v=state().views[index]
   if v and (v.surface~=p.surface or v.force~=p.force) then clear(index) v=nil end
   local t=state().maps[p.surface.index]
+  -- After a configuration change a surface without any collectors or
+  -- ghosts has no planner scene yet. An isolated shop still needs a hint.
+  if not t and p.selected and p.selected.valid and p.selected.name=="vitrea-glassworks"
+    and p.selected.force==p.force then t=scene(p.surface) end
   if not t then
     if v then clear(index) end
     return

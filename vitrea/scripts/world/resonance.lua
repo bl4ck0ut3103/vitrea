@@ -1,5 +1,6 @@
 -- Physical vibration diffuses between chunks. Light has no memory and reaches
 -- a colony only after dusk. Both fields belong exclusively to Vitrea.
+local planet=require("scripts.world.planet")
 local M={events={}}
 local storms=require("scripts.world.storm-cycle")
 local BEACON="vitrea-resonance-beacon"
@@ -67,16 +68,8 @@ local function active(r)
   elseif e.status==S.working then
     if name==GLASS or name==BOILER then
       local shop=storage.vitrea_optics.shops[id]
-      if name==BOILER then
-        local chosen=shop and shop.active_hit
-        return 1,chosen and color(chosen.nm) or 0
-      end
-      local hits=shop and shop.hits
-      if hits and #hits>0 then
-        local n=0
-        for _,h in ipairs(hits) do n=n+color(h.nm) end
-        return 1,n/#hits
-      end
+      local chosen=shop and shop.active_hit
+      return 1,chosen and color(chosen.nm) or 0
     end
     return 1,1
   end
@@ -104,7 +97,7 @@ local function state(s)
   if f and s.index==f.index then return f end
 end
 function M.darkness(s)
-  if s.always_day or s.name~="vitrea" then return 0 end
+  if s.always_day or not planet.is_vitrea(s) then return 0 end
   local t=s.daytime
   if t<=s.dusk or t>=s.dawn then return 0 end
   if t<s.evening then return (t-s.dusk)/(s.evening-s.dusk) end
@@ -232,7 +225,7 @@ local function detach(f,r)
 end
 local function register(e)
   if not e or not e.valid or not e.unit_number then return end
-  if not storage.vitrea_resonance and e.surface.name=="vitrea" then M.init() end
+  if not storage.vitrea_resonance and planet.is_vitrea(e.surface) then M.init() end
   local f=storage.vitrea_resonance
   if not f then return end
   local id=e.unit_number
@@ -307,7 +300,7 @@ local function placed(ev)
   local e=ev.destination or ev.entity
   -- A teleport can move a registered machine off Vitrea. For ordinary
   -- construction elsewhere, skip even the emitter registry lookup.
-  if e and e.valid and (ev.name==V.script_raised_teleported or e.surface.name=="vitrea") then
+  if e and e.valid and (ev.name==V.script_raised_teleported or planet.is_vitrea(e.surface)) then
     register(e)
   end
 end
@@ -445,7 +438,7 @@ function M.kill(s)
 end
 
 local function reset(s,old)
-  if not s or s.name~="vitrea" then return end
+  if not planet.is_vitrea(s) then return end
   local f={index=s.index,slots={},groups={},light={},terrain={},field={},drawn={},pressure=0,evolution=0}
   storage.vitrea_resonance=f
   f.storm_epoch=game.tick
@@ -461,7 +454,7 @@ local function reset(s,old)
   evolve(s,f,0)
 end
 function M.init()
-  local s=game.surfaces.vitrea
+  local s=planet.surface()
   if not s then storage.vitrea_resonance=nil return end
   reset(s,storage.vitrea_resonance)
   -- One migration scan. Game ticks never scan players' factories globally.
@@ -487,7 +480,7 @@ function M.tick(ev)
   local f=storage.vitrea_resonance
   -- A scenario can create a planet during its own on_init before the
   -- on_surface_created handler is active.
-  if not f and ev.tick%60==0 and game.surfaces.vitrea then
+  if not f and ev.tick%60==0 and planet.surface() then
     M.init()
     f=storage.vitrea_resonance
   end

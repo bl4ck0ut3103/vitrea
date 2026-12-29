@@ -1,4 +1,51 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-29
+  Breaking changes:
+    - Before updating, stop feeding Glassworks set to Resonant growth and let them finish. Save a copy. A batch still in progress at the update uses the old ingredients but yields one base prism core instead of three.
+    - Every Glassworks needs electricity and one beam at 30% strength or higher. Run /vitrea-light-check for GPS links to machines waiting for light. Existing extra lines can stay connected.
+    - Only Vitrea has natural light fissures. Move off-world Glassworks production to Vitrea. You can still smelt glass in a furnace and draw standard glass fibre in an assembling machine on Vitrea.
+    - Resonant growth switches to Crystal growth on load. Nests no longer boost production. At the same speed and productivity, a former Resonant growth line makes half as many prism cores per minute and uses 50% more sand and seed crystals per core.
+    - Place at least one Light guide between a Wavelength converter and a passive Beam splitter. A direct connection stops working.
+  The Brood Awakens:
+    - At 70% Vitrea evolution, a Crystal Swarmhost can join a raid. Wounding it opens the plates on its back. It releases up to 25 small shard runners once a second for four seconds. Killing it stops the hatch.
+    - Research Quartz sabot shells and Crystal lance shells. Each shot scatters 18 pellets. Each pellet can hit up to two targets with Quartz sabot shells or four with Crystal lance shells.
+    - The new Shotgun Turret covers gaps in your walls at close range. It fits in the same 2 × 2 space as a gun turret and fires all four shell types safely past allies and through your walls. Other weapons keep their usual friendly fire rules.
+  Major Features:
+    - Any wavelength works for every Glassworks recipe, including optical science and the final draw of 100% fibre. The fastest usable beam sets crafting speed. A backup takes over if it fails. Speed bonuses do not stack.
+    - The Glassworks keeps its built-in 50% productivity bonus. If the light goes out, crafting and productivity progress pause until the beam returns.
+    - You can build a Spectrum Reactor with a single beam. Running it still requires two different natural wavelengths on opposite sides and a Resonance Crystal.
+  Graphics:
+    - Smoother machine animations at 60 FPS. Watch the Glassworks iris turn, the Crystal Excavator reposition its drills and the Fissure Dynamo swap cells. Crafting times, mining rates and power output stay the same.
+    - The Prism turret focuses before firing. Solar reflectors and their shadows now move between tracking positions, and the optical radar turns more smoothly.
+    - A single beam inside the Glassworks shows the colour and direction of the active input.
+  Changes:
+    - Regular and explosive rockets, all four types of shotgun shells and railgun rounds deal their usual damage to the entire Glass Brood. Rocket turrets, Spidertron and railgun turrets can help defend your outposts.
+    - Firearm, piercing and uranium rounds still deal normal damage to the Crystal Swarmhost and double damage to the rest of the Brood. Quartz sabot and Crystal lance magazines deal double damage to all of them. Prism turrets remain effective. The Brood stays immune to lasers and fire.
+    - The crafting tooltip shows one Glassworks light requirement. The Light planner identifies the active beam and any backup lines.
+    - The starter guide and landing manifest now budget one collector and a single 550 nm line. On a standard map, 50 glass covers the Glassworks, the collector, 20 guides and the glass for the first science packs.
+    - A nearby expansion site on new full-size maps supplies 450 and 650 nm. Previously explored fissures keep their wavelengths. Wavelength converters can provide missing colours on limited maps.
+  Compatibility:
+    - Laser turrets keep their native beam geometry. Extra beams respect target masks and use the turret's actual energy cost.
+    - The three standard magazines keep their usual damage outside the Glass Brood. Magazines from other mods no longer get Vitrea's extra hit against the Brood.
+    - Handle alternate biter attacks, science recipes, icons and building graphics. Keep shared prototype lists and existing upgrade choices intact.
+    - Vitrea respects other mods' resource settings and no longer unlocks recipes again when an unrelated mod changes. Factorio can still reset recipe permissions during a version upgrade.
+    - Vitrea skips precision dispensing recipes if a mod changes the original science recipe to require incompatible fluids or an unpredictable batch size.
+  Bugfixes:
+    - Nests now break when a hit takes their shell to exactly zero. Rounding errors could leave a nest standing with one hit point on the display.
+    - Shards from Crystal worms and Shard throwers now break apart harmlessly after flying five times the attacker's range. A lost target no longer causes splinter damage at its last position. Shards already in flight from an older version disappear on upgrade.
+    - Quartz Sabot and Crystal Lance rounds now reach targets at the edge of pistol, submachine gun and vehicle machine gun range.
+    - Quartz Sabot and Crystal Lance rounds can hit the edge of a nest within turret range.
+    - Fixed errors when scripts clone or move a Crystal excavator. A moved chest or a chest that changes force stops receiving output.
+    - Removing a Light bridge tower during map cleanup no longer causes a crash. Light paths also update when guides disappear, obstacles move or forces merge.
+    - Glassworks check light as soon as the recipe changes, including circuit commands. Rotating a Spectrum Reactor rechecks both inputs before it uses fuel.
+    - Light collectors of all qualities keep their scanners when mods change.
+    - Returning escorts no longer disappear while waiting for slower units. Crystal growth near any nest alerts the colony, counting each Glassworks and optical component once.
+    - Mining a Crystal excavator returns buffered items in stacks and preserves their quality.
+    - Power displays account for grid demand, stored energy and deconstruction orders. Mining a Spectrum Reactor returns a completely unused cell at its original quality.
+    - The landing manifest counts spare Light collectors and Thermal Matrices toward the Light Boiler and adjusts the guide estimate for narrow maps.
+    - Machine windows close when a script moves you to another surface.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-29
   Bugfixes:

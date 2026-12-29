@@ -1,5 +1,6 @@
 -- Shared by the prototype list and the player's optional on-demand command.
 -- Track numbers also match the exported album. Keep them stable across releases.
+local planet=require("scripts.world.planet")
 local album={
   tracks={
     {id="first-refraction",title="First Refraction"},
@@ -31,7 +32,7 @@ function album.play(player,text)
     player.print({"vitrea-music.list",table.concat(items,"\n"),album.bonus.title,album.landing.title})
     return
   end
-  if player.surface.name~="vitrea" then
+  if not planet.is_vitrea(player.surface) then
     player.print({"vitrea-music.away"})
     return
   end

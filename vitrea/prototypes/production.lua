@@ -2,6 +2,7 @@
 local sounds = require("__base__.prototypes.item_sounds")
 local function icon(key) return "__vitrea__/icons/" .. key .. ".png" end
 local badge = require("prototypes.recipe-icons")
+local append_once = require("prototypes.integration").append_once
 local with_portrait = require("prototypes.technology-art")
 local glassworking = "vitrea-glassworking"
 local optical = "vitrea-optical-science-pack"
@@ -46,7 +47,7 @@ item("concentrator-solar-panel", "energy", "d[solar-panel]-b[vitrea]", 50, 40, "
 item("prism-turret", "turret", "b[turret]-ba[vitrea]", 10, 100, "turret", true)
 
 for _, name in ipairs({"lab", "biolab"}) do
-  table.insert(data.raw.lab[name].inputs, optical)
+  append_once(data.raw.lab[name], "inputs", optical)
 end
 
 local function part(name, amount)
@@ -104,13 +105,6 @@ recipe("crystal-growth", 30, {v("quartz-sand", 8), v("seed-crystal", 1)}, {
   categories = {glassworking}, surface_conditions = home, results = {v("prism-core", 1)},
   allow_productivity = true, auto_recycle = false, crafting_machine_tint = growth
 })
--- Twice the feed, 1.5 times the cycle time, triple the base yield.
--- Optics verifies that a live reef can supply the extra reference signal.
-recipe("resonant-growth", 45, {v("quartz-sand", 16), v("seed-crystal", 2)}, {
-  categories = {glassworking}, surface_conditions = home, results = {v("prism-core", 3)},
-  allow_productivity = true, auto_recycle = false, crafting_machine_tint = growth,
-  icons = badge("vitrea-prism-core", {icon=icon("brood-nest"),icon_size=64})
-})
 recipe("optical-science-pack", 30, {v("prism-core", 1), v("glass", 4), part("advanced-circuit", 2)}, {
   categories = {glassworking}, surface_conditions = home, results = {part(optical, 4)},
   allow_productivity = true, crafting_machine_tint = furnace
@@ -139,24 +133,51 @@ recipe("prism-turret", 30, {
 
 -- Read the native pack batch size and ingredients. The recycler keeps using
 -- the original pack recipe, so a player cannot obtain vials from regular packs.
-local early = {"stone-crushing", "calibrated-vial"}
-local late = {}
-for index, color in ipairs({"automation", "logistic", "military", "chemical", "production", "utility"}) do
-  local name = color .. "-science-pack"
-  local native = data.raw.recipe[name]
-  local batch = native.results[1].amount
+local function pack_batch(native, name)
+  if not native or not native.ingredients or not native.ingredients[1] then return end
+  -- The Glassworks has a single water inlet and no fluid outlet.
+  local water
+  for _, ingredient in ipairs(native.ingredients) do
+    if ingredient.type == "fluid" then
+      if water or ingredient.name ~= "water" then return end
+      water = true
+    elseif ingredient.name == "vitrea-calibrated-vial" then return end
+  end
+  local batch
+  for _, product in ipairs(native.results or {}) do
+    if product.type == "fluid" then return end
+    if product.name == name then
+      -- Only a unique, guaranteed batch can be paired one-to-one with vials.
+      if batch or not product.amount or product.amount < 1 then return end
+      if (product.extra_count_fraction or 0) > 0 then return end
+      if product.shared_probability or (product.independent_probability or 1) ~= 1 then return end
+      batch = product.amount
+    end
+  end
+  return batch
+end
+local function dispense(name, unlocks)
+  local native, pack = data.raw.recipe[name], data.raw.item[name]
+  local batch = pack_batch(native, name)
+  if not batch or not pack then return end
   local inputs = table.deepcopy(native.ingredients)
   inputs[#inputs+1] = v("calibrated-vial", batch)
   local key = "dispense-" .. name
   recipe(key, native.energy_required, inputs, {
     categories = {glassworking}, results = {part(name, batch)}, subgroup = "science-pack",
-    order = data.raw.item[name].order .. "-vitrea", crafting_machine_tint = furnace,
-    allow_productivity = true, auto_recycle = false,
+    order = (pack.order or name) .. "-vitrea", crafting_machine_tint = furnace,
+    allow_productivity = native.allow_productivity, auto_recycle = false,
+    surface_conditions = table.deepcopy(native.surface_conditions),
     localised_name = {"recipe-name.vitrea-dispense", {"item-name." .. name}},
     icons = badge(name, "vitrea-calibrated-vial")
   })
-  table.insert(index <= 4 and early or late, key)
+  unlocks[#unlocks + 1] = key
 end
+local early, late = {"stone-crushing"}, {}
+for index, color in ipairs({"automation", "logistic", "military", "chemical", "production", "utility"}) do
+  dispense(color .. "-science-pack", index <= 4 and early or late)
+end
+if #early > 1 or #late > 0 then table.insert(early, 2, "calibrated-vial") end
 
 -- Only glass and the first diamond drill bit (diamond.lua) use native
 -- production counters. The optical packs must be researchable without
@@ -212,7 +233,7 @@ end
 tech(processing, {"vitrea-glassworks"},
   unlock({"light-collector", "light-guide", "light-bridge", "mirror",
           "sand-washing", "glass-from-quartz", "crystal-growth"}), starter(100))
-tech(optical, {processing}, unlock({"optical-science-pack","resonant-growth"}),
+tech(optical, {processing}, unlock({"optical-science-pack"}),
   starter(200))
 tech(precision, {optical, "military-science-pack"}, unlock(early),
   {unit = unit(250, true)})

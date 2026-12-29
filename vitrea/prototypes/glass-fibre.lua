@@ -98,7 +98,9 @@ for grade,stage in ipairs(tiers) do
   local key,stock,time,effects=table.unpack(stage)
   local spool,rail,bridge=key.."glass-fibre",key.."light-guide",key.."light-bridge"
   intermediate(spool,"4-fibre-"..grade,({2,4,10,40})[grade],({100,100,100,25})[grade],"vitrea")
-  produce(spool,time,{part(stock,1)},1,home)
+  local draw=produce(spool,time,{part(stock,1)},1,home)
+  -- The first light path must be buildable before the Glassworks has light.
+  if grade==1 then draw.categories={glass,"advanced-crafting"} end
   track(rail,"light-guide",grade)
   track(bridge,"light-bridge",grade)
   -- A spool can be exported and assembled anywhere. Advanced crafting

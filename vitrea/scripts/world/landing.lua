@@ -1,6 +1,8 @@
 -- The safe layout rotates and mirrors with the planet seed. Read the actual
 -- two vents from the generated terrain and give the player clickable GPS links.
+local planet=require("scripts.world.planet")
 local manifest=require("scripts.world.landing-manifest")
+local start=require("shared.compact-start")
 local M={events={}}
 local function site(p)
   return "[gps="..math.floor(p.x)..","..math.floor(p.y)..",vitrea]"
@@ -16,7 +18,7 @@ local function nearest(s,name)
 end
 local hand={"vitrea-sulfur-shard-1","vitrea-sulfur-shard-2","vitrea-sulfur-shard-3"}
 local function guide(player)
-  local surface=game.surfaces.vitrea
+  local surface=planet.surface()
   if not surface or player.physical_surface~=surface then
     player.print({"vitrea-guide.preflight"})
     return
@@ -33,17 +35,16 @@ local function guide(player)
   if #vents~=2 then return end
   local a,b=vents[1].position,vents[2].position
   if math.abs(a.x)+math.abs(a.y)>math.abs(b.x)+math.abs(b.y) then a,b=b,a end
-  local dx=math.abs(b.x-a.x)
-  local g=(dx==24 or dx==16) and {x=b.x,y=a.y} or {x=a.x,y=b.y}
+  local g=start.glassworks_site(a,b)
   local function face(p)
     local dir=p.x==g.x and (p.y>g.y and "north" or "south") or (p.x>g.x and "west" or "east")
     return {"vitrea-guide."..dir}
   end
-  player.print({"vitrea-guide.align",site(a),face(a),site(b),face(b),site(g),dx+math.abs(b.y-a.y)-8})
+  player.print({"vitrea-guide.align",site(a),face(a),site(b),face(b),site(g),start.guide_count(a,b)})
 end
 local function arrival(event)
   local player=game.get_player(event.player_index)
-  if not player or player.physical_surface.name~="vitrea" then return end
+  if not player or not planet.is_vitrea(player.physical_surface) then return end
   if storage.vitrea_landings[player.index] then return end
   player.physical_surface.request_to_generate_chunks({0,0},4)
   storage.vitrea_landings[player.index]=game.tick+120
@@ -58,7 +59,7 @@ function M.tick(ev)
   for i,tick in pairs(storage.vitrea_landings) do
     if tick>0 and tick<=ev.tick then
       local player=game.get_player(i)
-      if player and player.physical_surface.name=="vitrea" then
+      if player and planet.is_vitrea(player.physical_surface) then
         guide(player)
         storage.vitrea_landings[i]=0
       else storage.vitrea_landings[i]=nil end
