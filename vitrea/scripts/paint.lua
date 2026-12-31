@@ -2,6 +2,7 @@
 -- layer for the owner's colour on the head.
 local M={events={}}
 local V=defines.events
+local press="vitrea-diamond-press"
 local fibre=require("shared.fibre-grades")
 local guide=fibre.list[1].guide
 local crowns={
@@ -18,12 +19,14 @@ specs["vitrea-amplifying-splitter"]={directional=true}
 for _,name in ipairs{"vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor"} do
   specs[name]={directional=true}
 end
-local passive={["vitrea-light-bridge"]="Mirror",["vitrea-beam-splitter"]="Splitter",["vitrea-mirror"]="Mirror"}
+local passive={["vitrea-mirror"]="Mirror"}
 -- All tiers use the original mechanical paint masks. Metal purity marks
 -- belong to the native body and never to its player-coloured enamel.
 for _,grade in ipairs(fibre.list) do
   specs[grade.bridge]=specs[fibre.list[1].bridge]
+  specs[grade.splitter]=specs[fibre.list[1].splitter]
   passive[grade.bridge]="Mirror"
+  passive[grade.splitter]="Splitter"
 end
 local function state()
   if not storage.vitrea_paint then M.init() end
@@ -161,6 +164,11 @@ local function detach(r)
   if r.fittings and r.fittings.valid then r.fittings.destroy() end
   if r.field then r.field.members[r.id]=nil end
 end
+local function press_band(row)
+  local e=row.entity
+  row.crown=rendering.draw_sprite{sprite=sprite(e).."-band",surface=e.surface,
+    target={entity=e,offset={0,1/64}},render_layer="above-inserters",tint=tint(e,row.owner)}
+end
 local function attach(e,owner)
   if not (e and e.valid and (specs[e.name] or fibre.kind(e.name)==guide)) then return end
   local id=script.register_on_object_destroyed(e)
@@ -184,10 +192,12 @@ local function attach(e,owner)
   rows[id]=row
   row.direction=e.direction
   row.mirrored=e.name==switch.name and e.mirroring or nil
-  if passive[e.name] or e.name=="vitrea-diamond-press" or e.name=="vitrea-light-boiler" then
+  if passive[e.name] or e.name==press or e.name=="vitrea-light-boiler" then
     state().passive[id]=row
   end
-  if crowns[e.name] then
+  if e.name==press then
+    press_band(row)
+  elseif crowns[e.name] then
     row.crown=rendering.draw_animation{animation=crowns[e.name],surface=e.surface,
       target={entity=e,offset={0,1/64}},orientation_target=e,use_target_orientation=true,
       render_layer="higher-object-under",tint=tint(e,owner)}
@@ -208,7 +218,7 @@ local function attach(e,owner)
 end
 function M.init()
   local old=storage.vitrea_paint
-  storage.vitrea_paint={rows={},colors={},fields={},passive={},guides={},groups={}}
+  storage.vitrea_paint={rows={},colors={},fields={},passive={},guides={},groups={},press_bands=true}
   if old then
     for _,r in pairs(old.rows) do
       detach(r)
@@ -272,6 +282,7 @@ function M.sync(e,audible)
     row.direction=e.direction
     row.mirrored=mirrored
     row.layer.sprite=sprite(e)
+    if e.name==press and row.crown then row.crown.sprite=sprite(e).."-band" end
   else
     attach(e)
   end
@@ -315,6 +326,14 @@ function M.tick(ev)
   -- A script can assign force.custom_color without a player colour event.
   -- Check only forces in steady state, never iterate the buildings per tick.
   local s=state()
+  -- Same-version saves can bypass configuration changes. Restore only
+  -- missing bands on existing presses, without rebuilding the other masks.
+  if not s.press_bands then
+    for _,row in pairs(s.passive) do
+      if row.entity.valid and row.entity.name==press and not row.crown then press_band(row) end
+    end
+    s.press_bands=true
+  end
   -- A full end-to-end slew lasts 24 ticks, shorter than the sun sample.
   -- Parked fields require no additional scans or per-panel callbacks.
   if s.turning then

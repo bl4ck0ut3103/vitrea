@@ -20,6 +20,17 @@ local function frame(name,directional,shadow_sources)
     local tint=data.raw.sprite[id]
     local body=table.deepcopy(tint)
     body.type,body.name=nil,nil
+    if name=="diamond-press" then
+      -- Separate the enamel band on the high ram from the side vents and
+      -- feet, so only the band is painted above inserter arms.
+      local band=table.deepcopy(tint)
+      band.name=id.."-band"
+      band.x,band.y,band.width,band.height=body.x+160,128,128,64
+      band.shift={0,-125/64}
+      data:extend{band}
+      body.y,body.height=192,256
+      body.shift={0,35/64}
+    end
     local enamel=plate("-paint")
     enamel.flags={"mask"}
     enamel.shift={0,-1/64}

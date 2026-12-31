@@ -1,12 +1,15 @@
 -- Power machinery is finished on Vitrea. Off-world operation is independent
 -- of the crafting restriction, except for the dual-input Spectrum Reactor.
 local K,D,R="vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor"
+local kiln=require("shared.solar-kiln")
 local CELL,COIL,MATRIX="vitrea-resonance-crystal","vitrea-induction-coil","vitrea-thermal-matrix"
 local RECEIVER,BANK,CHAMBER="vitrea-solar-receiver","vitrea-capacitor-bank","vitrea-resonance-chamber"
+local CORE="vitrea-thermal-storage-core"
 local home={{property="vitrea",min=1,max=1}}
 local sound=require("__base__.prototypes.item_sounds")
 local assets="__vitrea__/graphics/power/"
-local function icon(id) return "__vitrea__/icons/"..(id==CELL and "vitrea-flux-cell" or id)..".png" end
+local icon_files={[CELL]="vitrea-flux-cell",[CORE]="thermal-storage-core"}
+local function icon(id) return "__vitrea__/icons/"..(icon_files[id] or id)..".png" end
 local function part(n,count) return {type="item",name=n,amount=count} end
 local function product(id,step,duration,parts,stack,kg_each,building)
   local item={type="item",name=id,icon=icon(id),icon_size=128,
@@ -21,7 +24,7 @@ local function product(id,step,duration,parts,stack,kg_each,building)
   -- The new subassemblies add an extra productivity step. Keep all module
   -- tiers usable, with 25 points of headroom above the shop's inherent 50%.
   -- Finished stations never gain a bonus. Existing intermediate caps stay.
-  local module_stage=id==RECEIVER or id==BANK or id==CHAMBER
+  local module_stage=id==RECEIVER or id==CORE or id==BANK or id==CHAMBER
   data:extend{item,{type="recipe",name=id,categories={"vitrea-glassworking"},enabled=false,
     ingredients=parts,results={part(id,1)},energy_required=duration,surface_conditions=home,
     allow_quality=true,allow_productivity=not building,maximum_productivity=building and 0 or module_stage and .75 or nil,
@@ -40,8 +43,10 @@ product(MATRIX,"a",12,{part("stone-brick",24),part("vitrea-glass",12),part("stee
   part("copper-plate",8)},50,10)
 product(RECEIVER,"a-receiver",15,{part(MATRIX,5),part("vitrea-concentrator-solar-panel",3),
   part("electric-engine-unit",5)},10,100)
-product(K,"b",60,{part(RECEIVER,8),part("steel-plate",200),part("copper-plate",200),
-  part("processing-unit",30)},1,1000,true)
+product(CORE,"a-storage",15,{part(MATRIX,4),part("tungsten-plate",5),part("copper-plate",20),
+  part("refined-concrete",20),part("vitrea-glass",5)},10,100)
+product(K,"b",60,{part(RECEIVER,8),part("steel-plate",200),part("copper-plate",100),
+  part("processing-unit",30),part(CORE,6)},1,1000,true)
 product(COIL,"c",18,{part("copper-cable",100),part("steel-plate",8),
   part("superconductor",4),part("vitrea-glass",6)},20,25)
 product(CELL,"d",30,{part("vitrea-prismatic-crystal",2),part("vitrea-prism-core",4),
@@ -52,7 +57,7 @@ product(D,"e",90,{part(COIL,12),part(BANK,10),part("copper-plate",300),part("ste
   part("vitrea-prism-core",60),part("tungsten-plate",80)},1,1000,true)
 -- Five Glassworks making matrices and three making coils supply one chamber craft every 16 s.
 product(CHAMBER,"e-chamber",48,{part("vitrea-light-collector",1),part(COIL,12),part(MATRIX,30),
-  part("vitrea-prism-core",100),part("vitrea-cut-diamond",4)},5,200)
+  part("vitrea-prism-core",100),part("vitrea-cut-diamond",4),part("vitrea-crystal-wafer",40)},5,200)
 product(R,"f",120,{part(CHAMBER,2),part(BANK,24),part("tungsten-plate",300),part("steel-plate",200)},1,1000,true)
 local function research(name,folder,pre,unlocks,count)
   local effects={}
@@ -66,8 +71,8 @@ local function research(name,folder,pre,unlocks,count)
   data:extend{{type="technology",name=name,icon=assets..folder.."/tech.png",icon_size=512,
     prerequisites=pre,effects=effects,unit={count=count,time=60,ingredients=packs}}}
 end
-research(K,"kiln",{"vitrea-concentrator-solar-panel","production-science-pack","utility-science-pack"},{MATRIX,RECEIVER,K},1000)
-research(D,"dynamo",{K,"vitrea-crystal-excavator","metallurgic-science-pack","electromagnetic-science-pack"},{COIL,CELL,BANK,D},1800)
+research(K,"kiln",{"vitrea-concentrator-solar-panel","production-science-pack","utility-science-pack"},{RECEIVER,CORE,K},1000)
+research(D,"dynamo",{K,"vitrea-prismatic-extraction","metallurgic-science-pack","electromagnetic-science-pack"},{COIL,CELL,BANK,D},1800)
 research(R,"spectrum",{D,"vitrea-beam-splitting"},{CHAMBER,R},3000)
 local function face(sheet,s,d,offset)
   return {filename=sheet..".png",width=s,height=s,x=s*d,scale=.5,shift={0,-.5-(offset or 0)/64}}
@@ -105,8 +110,9 @@ local function build(id,folder,size,kind,hp)
   if id==K then
     p.pictures=images
     p.gui_mode="all"
-    p.energy_source={type="electric",usage_priority="primary-output",render_no_power_icon=false,buffer_capacity="24GJ",
-      input_flow_limit="0W",output_flow_limit="200MW",drain="0W"}
+    -- Dynamic dispatch honours the individual kiln's output limit.
+    p.energy_source={type="electric",usage_priority="dynamic",render_no_power_icon=false,
+      buffer_capacity=kiln.storage_gj.."GJ",input_flow_limit="0W",output_flow_limit=kiln.rated_mw.."MW",drain="0W"}
     p.energy_production,p.energy_usage="0W","0W"
   elseif id==D then
     p.animation=images
@@ -129,12 +135,12 @@ end
 build(K,"kiln",7,"electric-energy-interface",1800)
 build(D,"dynamo",5,"burner-generator",2200)
 build(R,"spectrum",7,"container",3200)
--- The reactor's one-slot magazine is visible to inserters. Its internal
--- alternator shares the whole footprint for electric-pole coverage.
+-- The hidden alternator covers the whole reactor. Its normal-quality
+-- defaults allow one storm tick. The controller sizes it to the host.
 local gen=table.deepcopy(data.raw["electric-energy-interface"]["vitrea-collector-load"])
 gen.name,gen.icon,gen.icon_size="vitrea-spectrum-output",icon(R),128
 gen.collision_box={{-3.32,-3.32},{3.32,3.32}}
-gen.energy_source={type="electric",usage_priority="secondary-output",render_no_power_icon=false,
+gen.energy_source={type="electric",usage_priority="dynamic",render_no_power_icon=false,
   render_no_network_icon=false,buffer_capacity="25MJ",
   input_flow_limit="0W",output_flow_limit="1500MW",drain="0W"}
 gen.energy_production,gen.energy_usage="0W","0W"

@@ -2,45 +2,57 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-Set aside **112 prismatic sand** for your first optical science packs. Smelt 100 to unlock the Glassworks and save 12 for washing. One collector on the **550 nm** starter fissure can run the whole line.
+Smelt your first 100 prismatic sand into **50 glass** to unlock the Glassworks. Keep the furnaces running while you build the diamond line. Cut into a violet crystal on Vitrea and process holmium on Fulgora to open the optical science branch.
 
 ![A Light collector over a green fissure supplies a Glassworks through a short row of guides.](../images/outpost.jpg)
 
 ## Before you leave
 
-Research the Big mining drill on Vulcanus, then **Planet discovery Vitrea**. Discovery also needs Space platform thruster, Lamp and Electric energy distribution 1. At standard research cost, allow 1,000 each of red, green, blue and space science. You can fly directly from Vulcanus or Gleba.
+Research the Big mining drill on Vulcanus, then **Planet discovery Vitrea**. Discovery also needs Space platform thruster, Lamp and Electric energy distribution 1. You can fly directly from Vulcanus or Gleba.
 
-Vitrea has coal and stone, but no iron or copper ore. Run `/vitrea-manifest` before you drop anything. Select the platform and the stage you want to reach. Each stage includes the earlier ones. The manifest checks the hub, so anything already on the ground will look missing.
+Craft a Big mining drill on Vulcanus before you leave. This unlocks **Tungsten steel**, which you'll need alongside **Optical processing** to research **Photothermal compression** on the way to your first drill bit.
+
+**Vitrea has no iron, copper or uranium ore and no trees for wood.** Bring your building materials or finished machines. You can mine coal, stone, prismatic sand and crystals on the surface, and make glass and stone bricks locally.
+
+Open `/vitrea-manifest` and choose how far you want to get. You can browse the list before building a platform. Once you select a platform, **Aboard** means the hub contains that item type. Check quantities yourself before dropping cargo.
+
+The manifest lists any missing research for the suggested power grid and defences. Each entry shows the equipment it unlocks and disappears when you finish the research. You can still depart if you prefer a different setup.
 
 | Cargo | What to bring |
 | --- | --- |
-| Mining and smelting | Two Big mining drills and seven electric furnaces. Keep one drill for your first excavator and two furnaces for the Glassworks recipe. |
-| Workshop | A cargo landing pad, a steel chest, six assembling machines 2 or 3, a chemical plant, an offshore pump and 325 pipes. Take 360 pipes if you plan to make drill bits. Bring belts, inserters and poles to suit your layout. |
-| First Glassworks, one collector and standard guides | 25 steel plates, 20 stone bricks, 10 advanced circuits, 5 electronic circuits and up to 8 iron plates, plus the two furnaces above. Use normal quality for ingredients. Pack two extra advanced circuits for your first optical science packs. |
-| Starter grid | The manifest budgets 224 solar panels, 208 accumulators and 60 substations. Adjust these if you bring another power source. |
-| Defence | The ground kit includes 24 gun turrets and 576 piercing rounds magazines. Keep separate ammunition on the platform for asteroids. |
-| First excavator | Select **First drill bit** in the manifest for the additional machine parts. Pack copper plates, engines and electric engines as well as five tungsten plates per bit. Importing 250 carbon saves you a trip to the sulfur fields. |
+| Vulcanus equipment | Big mining drills for prismatic sand, a spare drill for the Crystal excavator and tungsten plates for drill bits |
+| Construction | Iron, copper and steel plates, gears, circuits, processing units, engines and electric engines. Use normal quality for recipe ingredients. |
+| Workshop | Electric furnaces, assembling machines, chemical plants, pumps, pipes, belts, inserters, chests and a cargo landing pad |
+| Power | Solar panels, accumulators, substations and poles, or your preferred power setup |
+| Defence | Gun turrets, piercing ammunition and repair packs. Keep ammunition aboard for asteroids. |
+| Diamond line | Import carbon, sulfur or sulfuric acid barrels, or gather sulfur locally and bring iron plates for acid production. |
+| Optical science | Ship holmium plates from Fulgora and keep advanced circuits coming. You can land, make drill bits and mine crystals before the first holmium delivery. |
 
-You can keep your labs running at home. If you want to do the research locally, the manifest allows for 25 labs. After discovery, Optical processing costs 100 of each of the same four packs. Optical science pack adds 200 and Photothermal compression adds 400. You can take either branch first.
+Your labs can stay at home. If you plan to research on Vitrea, bring labs and the science packs shown in the manifest.
 
 ## Reserve a way home
 
-Set these materials aside before you spend any plates on the factory. The silo and rockets need their own supplies beyond the workshop budget.
-
-| Build on Vitrea | Materials before productivity |
-| --- | --- |
-| One rocket silo | 1,000 steel plates, 1,000 concrete, 100 pipes, 200 processing units and 200 electric engine units |
-| Two launches of 50 rocket parts each | 100 processing units, 100 low density structures and 100 rocket fuel |
-
-Choose **Export and return** in the manifest to include both launches. Send your exports up first and board the second rocket.
+Choose **Export and return** in the manifest. Pack a rocket silo or set aside steel plates, concrete, pipes, processing units and electric engines to build it. Reserve processing units, low density structures and rocket fuel for both your exports and the flight home.
 
 ## Make the first 50 glass
 
+Open the map and turn on **Alt mode**. Look for the green ring marked **550 nm**. The orange ring marks the 600 nm backup. Crystal clusters on the map mark individual drill sites. Violet means Prismatic, gold means Sulfur and dark blue means Carbonic. The scattered yellow fragments around the gold crystals can be mined by hand.
+
+Hover over the centre of a crystal on the map to see its remaining base yield. Factorio counts 20 items per resource point. Productivity and reduced resource drain can increase the actual yield.
+
+![The two violet crystals are just west of the 550 nm fissure. The Carbonic Crystal is in the coal field. Two Sulfur Crystals are to the east.](../images/vitrea-map.png)
+
 1. Run `/vitrea-guide` on Vitrea. Follow the GPS links to the **550 nm** fissure and the suggested Glassworks site. The layout can rotate or mirror with the map. Leave room for a straight line between the two.
-2. Set up power and gun turrets. Place a Big mining drill on the violet dunes. Feed 100 prismatic sand to a regular furnace, such as an electric furnace. Making **50 glass** unlocks the Glassworks.
-3. Assemble the Glassworks on Vitrea with 20 glass and the workshop parts above. Research **Optical processing**, then assemble a Light collector with another 10 glass. You have 20 glass left.
+2. Before you power the Big mining drill on the violet dunes, place gun turrets where their ranges overlap around the drill and the sand belt. Load them with piercing rounds. Feed 100 prismatic sand to a regular furnace, such as an electric furnace. Making **50 glass** unlocks the Glassworks.
+3. Assemble the Glassworks on Vitrea with 20 glass, steel plates, stone bricks, advanced circuits and electric furnaces. Research **Optical processing**, then assemble a Light collector with another 10 glass. You have 20 glass left.
 
 <p align="center"><img src="../images/glassworks.png" width="270" alt="Glassworks with the front light socket between two offset water fittings"></p>
+
+## Protect the sand supply and the Glassworks
+
+Check the route from the sand patch to the furnaces. If the guns at the mine cannot reach the Glassworks, give the workshop its own cover. Include the Light collector, the guides and the power poles. Losing a single guide can stop production even when the Glassworks is intact.
+
+Before dusk, [check the firing line](brood-and-defence.md#defend-the-first-glassworks) and refill the guns at both sites. The Glass Brood is immune to lasers and fire. Keep spare ammunition and repair packs inside the perimeter.
 
 ## Connect the collector
 
@@ -57,15 +69,26 @@ Use the guide count from `/vitrea-guide`. The table assumes no imported optics o
 
 Keep the **600 nm** fissure free for a [Light Boiler](crystal-mining.md) or an optional backup line. With both lines connected to the Glassworks, the faster 550 nm beam wins. If that line breaks, the 600 nm beam keeps the machine running at 80% speed.
 
+## Make the first prismatic cut
+
+1. Research **Photothermal compression**. Follow the [diamond line](crystal-mining.md#supply-the-first-bit) to press carbon into industrial diamonds and polish them with water. Assemble five Cut Diamonds and five Tungsten plates into one Diamond drill bit. That unlocks the excavator.
+2. Turn your spare Big mining drill into a **Crystal excavator**. On a standard landing with 20 guides, a single collector shared between the Glassworks and the Light Boiler, and no imported Vitrea machines, the whole setup takes **88 glass**. The first 50 count towards that total.
+3. Use `/vitrea-guide` to find the violet formation. Centre the excavator on it, connect 1 MW and insert the bit. One cut completes **Prismatic extraction**, even on a small deposit. Save whole crystals for wafers before crushing any in an assembler.
+
+Prismatic extraction unlocks both **Crystal Wafer** and **Crystal crushing**. You can research the Optical switch and Quartz sabot ammunition while you arrange the holmium supply. Use ordinary piercing rounds to protect the site until then.
+
 ## Grow the core
 
-Wash 12 prismatic sand with 20 water in a chemical plant. Move **both** products, eight quartz sand and one seed crystal, to the Glassworks. Select **Crystal growth**, the only recipe for prism cores. With 550 nm available it runs at 100% speed. The first cycle gives you one core. If you wash a second batch and run another cycle, the built-in bonus brings the total to three.
+Crush one of your first 20 prismatic crystals in an assembler on Vitrea. That gives you enough quartz sand and seeds for two cycles. You can also wash 12 prismatic sand with 20 water in a chemical plant for one cycle. Feed eight quartz sand and one seed crystal per cycle to a Glassworks set to **Crystal growth**. The first cycle gives you one core. The built-in bonus brings the total to three after two cycles.
 
 ## Make the first optical science packs
 
-Research **Optical science pack**. Switch recipes and keep the same beam connected. Supply one prism core, four of your remaining glass and two advanced circuits. The first craft gives four packs. On the standard map you'll have **12 glass left**.
+On Fulgora, recycle scrap until you get holmium ore. This completes **Holmium processing**, the other prerequisite for **Optical science pack**. Make holmium plates from holmium solution and send them to Vitrea. Start the research in a lab.
 
-You can repeat the craft with a second core, four more glass and two more advanced circuits. The built-in productivity bonus brings the total to 12 packs from two crafts.
+1. Keep two of the three prism cores you just grew. Leave the same beam connected and switch the Glassworks to **Crystal Wafer**. Feed it two whole prismatic crystals and 100 water. The second craft brings the total to six wafers.
+2. Select **Optical science pack**. Feed in the six wafers, two prism cores, 20 glass, two advanced circuits and four holmium plates. The first craft gives four packs, bringing the standard setup to **108 glass** in total.
+
+Two science crafts give 12 packs with the built-in bonus. See [the first shipment](science-and-exports.md#a-first-batch-for-precision-dispensing) for a full research project.
 
 ## If the line stalls
 
@@ -73,7 +96,7 @@ You can repeat the craft with a second core, four more glass and two more advanc
 | --- | --- |
 | No Glass fibre recipe | Finish Optical processing and select the 50% grade in an assembler on Vitrea. |
 | Crystal growth won't start | Check electricity, the collector arrow and the middle socket. One beam of any wavelength at 30% or higher is enough. |
-| Growth works but science won't start | Research Optical science pack, switch recipes and supply a prism core, four glass and two advanced circuits. The same light line works for both. |
+| Optical science pack is locked | Check both Prismatic extraction on Vitrea and Holmium processing on Fulgora. Only a cut on a violet Prismatic crystal counts towards Prismatic extraction. Research Optical science pack in a lab once you have both. |
 | The Glassworks is waiting for ingredients | Sand washing produces two items. Check the seed crystal reached the machine along with the quartz sand. |
 
 [Light network](light-network.md) · [Crystal mining](crystal-mining.md) · [Brood and defence](brood-and-defence.md) · [Science and exports](science-and-exports.md)

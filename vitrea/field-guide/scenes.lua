@@ -291,34 +291,36 @@ function step.convert(t)
   elseif age==480 then set(t,"X",1) end
   flush(t)
 end
+-- The same west input works for both sizes. Connect the east boiler first,
+-- then add a second and third outlet without ever rotating the splitter.
+local function split_demo(t,id,port)
+  t.source=source(t,-6,0,D.east)
+  run(t,-4,0,1,0,5-port)
+  t.fork=build(t,id,0,0,D.north)
+  t.port=port
+  run(t,port,0,1,0,2)
+  receiver(t,port+4,0,D.north)
+  for _,dy in ipairs{-1,1} do
+    build(t,guide,0,dy*(port+1))
+    receiver(t,0,dy*(port+4),D.east)
+  end
+end
 function start.divert(t)
-  t.source=source(t,-6,2,D.east)
-  run(t,-4,2,1,0,3)
-  t.fork=build(t,"vitrea-beam-splitter",0,2,D.north)
-  run(t,1,2,1,0,2)
-  run(t,0,0,0,1,2)
-  receiver(t,5,2,D.north)
-  receiver(t,0,-3,D.east)
+  split_demo(t,t.splitter or "vitrea-beam-splitter",1)
+end
+function start.amplify(t)
+  split_demo(t,"vitrea-amplifying-splitter",2)
 end
 function step.divert(t)
   local age=t.age%480
   if age==0 then
-    if t.last and t.last.valid then t.last.destroy{raise_destroy=true} end
-  elseif age==100 then t.last=build(t,guide,-1,2) end
+    if t.north and t.north.valid then t.north.destroy{raise_destroy=true} end
+    if t.south and t.south.valid then t.south.destroy{raise_destroy=true} end
+  elseif age==120 then t.north=build(t,guide,0,-t.port)
+  elseif age==240 then t.south=build(t,guide,0,t.port) end
   flush(t)
 end
-function start.amplify(t)
-  t.source=source(t,0,5,D.north)
-  run(t,0,1,0,1,3)
-  t.fork=build(t,"vitrea-amplifying-splitter",0,-1,D.north)
-  run(t,2,-1,1,0,2)
-  run(t,-2,-1,-1,0,2)
-  receiver(t,6,-1,D.north)
-  receiver(t,-6,-1,D.north)
-end
-function step.amplify(t)
-  flush(t)
-end
+step.amplify=step.divert
 function start.switch(t)
   t.source=source(t,-1,5,D.north)
   run(t,-1,1,0,1,3)
@@ -349,15 +351,15 @@ end
 local camera={
   drawing={0,-.38,.84,.59,4.0},
   bridges={-.5,-.35,.72,.56,4.7},convert={0,.12,.74,.58,5.25},
-  divert={-.4,-.78,.76,.62,5.35},amplify={0,.8,.72,.59,6.6},
+  divert={0,-.8,.58,.47,8.35},amplify={.6,-.8,.53,.42,9.35},
   switch={-.7,-1.7,.58,.49,6.8},
   washing={0,-.8,1.25,1.05,2.5},
   guides={-1.6,2,.95,.77,5.65},
   excavation={-.5,-.2,1.04,.89,4.18},
   warning={-1,0,.98,.71,4.6}
 }
-function M.open(topic,s,x,y,compact)
-  local t={topic=topic,s=s,x=x,y=y,age=0,loads={}}
+function M.open(topic,s,x,y,compact,splitter)
+  local t={topic=topic,s=s,x=x,y=y,age=0,loads={},splitter=splitter}
   local c=camera[topic]
   if game.simulation then
     game.simulation.camera_position=at(t,c[1],c[2])
@@ -396,8 +398,8 @@ function M.update(t)
 end
 if game and game.simulation then
   local active
-  function vitrea_lesson(topic,compact)
-    active=active or M.open(topic,game.surfaces[1],0,0,compact)
+  function vitrea_lesson(topic,compact,splitter)
+    active=active or M.open(topic,game.surfaces[1],0,0,compact,splitter)
     M.update(active)
   end
 end

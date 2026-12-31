@@ -8,25 +8,41 @@ A powered Glassworks runs every recipe on **one beam of any wavelength**. The si
 
 ## Connect a Glassworks
 
-1. Run `/vitrea-guide` to find the **550 nm** starter fissure and a suitable Glassworks site. Centre a Light collector on the fissure and rotate its arrow towards the first guide. The fissure sets the wavelength.
+1. Run `/vitrea-guide` to find the **550 nm** starter fissure and a suitable Glassworks site. Centre a Light collector on the fissure and rotate its arrow towards the first guide. The dial, output lens and glass coupling to the first guide show the fissure's colour, even when the scanner stops.
 2. Connect a continuous line of Light guides from the arrow to the middle of any side of the Glassworks. The last guide rises automatically to meet the socket.
 3. Power the Glassworks and check the signal at the machine in Alt mode. Once the line works for Crystal growth, it works for optical science, Resonance Crystals and even the final draw of 100% fibre.
 
 For the [first connection](first-landing.md#connect-the-collector), smelt glass in a furnace and draw 50% fibre in an assembler on Vitrea. A collector carries light day and night without power. Its scanner and circuit outputs need 150 kW.
 
+Follow the glow in each glass coupling to see which wavelength reaches that port. A Wavelength converter can show two colours at once. If it loses power, the input stays lit and the output goes dark.
+
 Hover over a recipe in the crafting menu. The **Glassworks** row shows the light requirement when you craft in that machine. Furnaces and assemblers can still run their own recipes without light.
 
 ## Update an existing factory
 
-**Before upgrading from 1.0.3**, stop the inserters feeding **Resonant growth** and let each Glassworks finish its last batch. Save a copy of your factory, then update all three [Vitrea packages](../../README.md#install) to 1.1.0.
+**Before updating to 1.2.0**, let the affected lines finish their current batches, check your overnight power supply and save a copy. If you're still on 1.0.3, [finish any Resonant growth batches first](#coming-from-103). Update all three [Vitrea packages](../../README.md#install) together.
+
+### Breaking changes since 1.1.0
+
+1. **Check the grid.** A normal [Solar Kiln](power-and-circuits.md#solar-kiln) now stores 5 GJ, down from 24 GJ. Heat above the new limit is lost on update. It can supply up to 300 MW, but collects only 80 MW at noon on Nauvis. Add backup power if you relied on stored heat at night. To build more kilns, supply six Thermal Storage Cores and 100 copper plates per kiln alongside the receivers, steel and processing units.
+2. **Check the steam.** The [Diamond Press](crystal-mining.md#turn-carbon-into-diamonds) needs at least **500 °C**. If an ordinary boiler feeds it, disconnect the boiler and flush the press, pipes and tanks before connecting a Light Boiler or heat exchanger.
+3. **Check the research queue.** Completed research carries over. If Photothermal compression is locked, check Optical processing and Tungsten steel. Craft a Big mining drill on Vulcanus to unlock Tungsten steel. If **Prismatic extraction** is still pending, let a Crystal excavator make one cut on a violet crystal. Sulfur and carbon don't count. Optical science pack research also needs **Holmium processing**. Recycle scrap on Fulgora to get holmium ore. Paused Vitrea research returns to the queue as you meet the new requirements.
+4. **Restart optical science.** [Cut whole prismatic crystals with water](crystal-mining.md#split-the-crystal-supply) in a Glassworks. Each [batch of four packs](science-and-exports.md#a-first-batch-for-precision-dispensing) takes 6 Crystal Wafers, 20 glass, 2 prism cores, 2 advanced circuits and 4 holmium plates. Check your belts and any filtered inserters.
+5. **Route spare wafers.** Supply the lines making Wavelength converters, Amplifying splitters, Optical radars and Resonance Chambers. Ship wafers to Aquilo with your optical preforms for [100% fibre](#make-high-purity-fibre).
+6. **Inspect splitter connections.** Both splitters accept light from any side and detect up to three outputs. A guide touching a previously unused port can add a branch even if its far end is open. Check the ports in Alt mode. Remove stray guides and keep a single source per splitter. Leave a tile of clearance if a guide runs past a new Diamond Press light port.
+7. **Budget for the new load.** At the same input strength, a two-output [Amplifying splitter](power-and-circuits.md#restore-a-beam) now draws **50% more power**. Three outputs double the old draw. On a standard passive [Beam splitter](#cross-or-split-a-line), each branch keeps 80% of the signal with one or two outputs and 75% with three.
+
+### Coming from 1.0.3
+
+**Before updating**, stop the inserters feeding **Resonant growth** and let each Glassworks finish its last batch.
 
 An unfinished batch has already used 16 quartz sand and 2 seed crystals. After the update it produces one base prism core instead of three. Cancelling it after the update returns only 8 quartz sand and 1 seed crystal. If a batch can't finish, clear the recipe while you're still on 1.0.3.
 
-Once you've loaded the save in 1.1.0, check your factory in this order.
+After loading the save, check these lines as well.
 
 1. **Find the machines waiting for light.** In chat, enter `/vitrea-light-check`. Each page lists up to five Glassworks on your team with a recipe selected and no usable light. Click a GPS link to locate one. Enter `/vitrea-light-check 2` for the next page.
 2. **Reconnect production on Vitrea.** A single beam of any wavelength at **30% signal or higher** runs every recipe. Use Alt mode to check the signal at the machine. If you've run out of guides, smelt glass in a furnace and [draw 50% fibre in an assembler](first-landing.md#connect-the-collector) on Vitrea. One roll and two iron plates make five guides.
-3. **Check converter outputs.** If a passive Beam splitter touches a Wavelength converter's output, move the splitter one tile farther along and place a Light guide between them. Check the [signal on both branches](#cross-or-split-a-line).
+3. **Check converter outputs.** If a passive Beam splitter touches a Wavelength converter's output, move the splitter one tile farther along and place a Light guide between them. Check the [signal on each branch](#cross-or-split-a-line).
 4. **Check off-world production.** Only Vitrea has natural light fissures. Move [calibrated vials and precision dispensing](science-and-exports.md#fill-calibrated-vials-on-vitrea) there and ship the finished science packs. You can still smelt quartz sand in a furnace and make ordinary science packs in assemblers on other planets.
 
 Keep your existing light lines. The fastest usable beam sets the speed, and another takes over if it fails. For example, the 550 and 600 nm starter lines used to average 90% speed for Crystal growth. With both connected, the Glassworks now runs at 100% on 550 nm and drops to 80% if only 600 nm remains. Even [100% fibre](#make-high-purity-fibre) takes just one beam.
@@ -69,11 +85,13 @@ The bonuses don't add together. At a given wavelength, a 35% signal gives the sa
 
 ## Plan before you build
 
-- Turn on **Alt mode** and hover over a collector, guide or receiver. The Light planner shows the route, signal at the far end, speed modifier and remaining straight tiles. On a Glassworks, check which input is active and which lines can serve as backups.
-- Place ghosts to try another route. Compare **Live** with **Plan** to see how a new connection or a scheduled upgrade would affect the machine.
-- Hold the grade of guide you want to use, point at the last tile you want to reach and press **Shift + L**. The ruler measures from the nearest open end. It tries both ways around a corner and marks the first obstruction if the route fails. Press **Shift + L** again to clear it.
+Turn on **Alt mode**. An open end shows how many straight tiles you can add. A finished line shows the wavelength and signal delivered to the machine. Hover over a guide to inspect its section of the route. Before a splitter or converter you see the input. After it you see what reaches the next device.
 
-The ruler stops at your pointer. Leave enough range to reach the centre of the machine beyond it. You can practise with six layouts in `/vitrea-lessons` without spending materials.
+1. **Check a different fibre grade.** Hold the guide you want to build. The **Preview** uses it for the extension and keeps the cost of the installed guides. Place ghosts or order upgrades to compare the **Plan** with your **Live** setup.
+2. **Measure a route.** Press **Shift + L** at the target to measure from the nearest open end. To choose a particular branch, press **Shift + L** on its open end first, then again at the target.
+3. **Follow the markers.** The green square marks the start, blue marks the goal and red marks the first problem. The ruler checks both ways around a corner and counts only the guides you still need to place. Press **Shift + L** again to clear the measurement.
+
+Leave enough range beyond the last guide to reach the centre of the machine. On a Glassworks you can check which input is active and which are backups. The Spectrum Reactor panel shows both natural inputs and explains why a pair cannot run the reactor. Try six practice layouts in `/vitrea-lessons` without spending materials.
 
 ## Cross or split a line
 
@@ -97,13 +115,32 @@ You can build either the bridge or the equipment underneath first. The span clea
 
 Keep raised guide connectors, walls, rails, large machines and other bridges out of the span. Each tower and each ground guide still needs its own tile.
 
-To share one fissure between two Glassworks, put a **Beam splitter** on the line. Send one branch to each machine. For example, use the first to grow prism cores and the second to make optical science packs. Each outlet gets half of the signal that reaches the splitter. **80% in gives 40% at each outlet**, even if you connect only one. Use at most one passive splitter per path.
+Put a **1 × 1 Beam splitter** on a lit line. Feed one side and connect one, two or three of the others. The splitter finds its input automatically, so you can leave it in place when you reroute the supply. A third outlet increases the loss on **every branch**. A single attached guide counts even if its far end is open.
 
-In **Alt mode**, hover over the splitter to see the input and both outputs at the housing. Hover over a guide on either branch to check how much reaches the far end.
+You can chain Beam splitters to reach machines farther along the same line. They can touch or have guides between them. In the layout below each splitter has two outputs. With standard splitters, the Glassworks branch keeps 80% of the original signal, and each Diamond Press branch keeps 80% × 80% = **64%** before guide losses. The distance budget continues from the collector.
 
-The splitter's side outlet has no extra bend loss. Each bend in the guides costs 5% of the remaining signal. A straight 48-tile path at 550 nm through standard guides delivers 61.7% without a splitter. With one splitter, a branch of the same total length delivers **30.9%**. Add one guide bend at that length and the signal drops to **29.3%**, just below the Glassworks threshold.
+<p align="center"><img src="../images/splitter-chain.png" width="650" alt="The first splitter feeds the Glassworks above it. The next splitter sends light to a Diamond Press on each side."></p>
 
-If you only need one destination at a time, an [Optical switch](power-and-circuits.md#route-a-beam) avoids the split loss.
+Read the loss per outlet in the table below. The splitter's fibre purity and the number of connected outputs set that loss. Guide purity and item quality do not change it.
+
+| Splitter purity | Loss with 1–2 outputs | Loss with 3 outputs | Each outlet at 80% input, 1–2 / 3 outputs | Research |
+|---|---:|---:|---:|---|
+| 50% | 20% | 25% | 64% / 60% | Beam splitting |
+| 75% | 15% | 19% | 68% / 64.8% | Beam splitting + Vacuum fining |
+| 95% | 12% | 15% | 70.4% / 68% | Beam splitting + Precision fibre optics |
+| 100% | 10% | 11% | 72% / 71.2% | Beam splitting + Ultra-low-loss fibre optics |
+
+You can research the fibre grades first and use their guides and bridges right away. When you finish **Beam splitting**, you also get the splitter recipes for every grade you already know.
+
+Splitters from 1.1.0 become the 50% grade automatically. To craft the next grade, combine one splitter with one roll of the higher-grade fibre. Upgrade it in place to keep the branches connected. The wavelength and the remaining distance stay the same.
+
+In **Alt mode**, hover over the splitter to see the input and active outputs. Hover over a guide on any branch to check how much reaches the far end.
+
+The side outlets have no extra bend loss. Each bend in the guides costs 5% of the remaining signal. For example, a 550 nm beam travelling 48 tiles through standard guides reaches a Glassworks at 61.7% strength. With a standard splitter feeding two outputs along the same route, the machine gets **49.4%**. One guide bend at the same total length brings that down to **46.9%**.
+
+Try the fifth exercise in `/vitrea-lessons`. At 700 nm over 500 standard tiles with two outputs, upgrading the splitter from 50% to 75% purity raises the signal from **29.4% to 31.2%**. Both Glassworks start running. Add the third output and all three drop to **29.8%**. Upgrade the splitter to 95% to bring them back to 31.2%.
+
+If you only need one destination at a time, an [Optical switch](power-and-circuits.md#route-a-beam) avoids the split loss. If every branch needs full strength, check your grid before installing an [Amplifying splitter](power-and-circuits.md#restore-a-beam).
 
 ## Upgrade a stretch of guide
 
@@ -140,7 +177,7 @@ On Vitrea, an assembler can draw **50% fibre** at one roll per glass. A lit Glas
 
 1. Refine 8 glass into 4 clarified glass in the Glassworks. Draw 75% fibre from it or save it for preforms. One beam at 30% or higher covers both steps. All yields here are before productivity bonuses.
 2. Keep the same line connected. Combine 4 clarified glass, 2 prism cores and 100 water in the Glassworks. Each craft makes 2 optical preforms. Draw 95% fibre from the preforms or save them for Aquilo.
-3. On Aquilo, put 8 optical preforms, 100 fluorine and 200 cold fluoroketone into a cryogenic plant. Each craft makes one ultra-low-loss preform. Pipe the 200 hot fluoroketone back to cooling so the output stays clear.
+3. Ship [Crystal Wafers](crystal-mining.md#split-the-crystal-supply) to Aquilo with the preforms. Feed a cryogenic plant 8 optical preforms, 5 wafers, 100 fluorine and 200 cold fluoroketone per ultra-low-loss preform. Pipe the 200 hot fluoroketone back to cooling so the output stays clear.
 4. Return the preform to Vitrea. One beam at **30% strength or higher** works for the final draw. At 400 nm the Glassworks draws 100% fibre 25% faster than at 550 nm.
 
 ## Find a fault

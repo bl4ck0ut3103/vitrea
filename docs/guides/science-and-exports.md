@@ -13,24 +13,29 @@ You can leave the labs on Nauvis. For each research unit below, supply one autom
 | Step | Cost | What to do next |
 | --- | ---: | --- |
 | Planet discovery Vitrea | 1,000 of each | Research the Big mining drill, Space platform thruster, Lamp and Electric energy distribution 1 first. Fly in from Vulcanus or Gleba. |
-| Glassworks | Craft 50 glass | Smelt 100 prismatic sand in a furnace. Spend 20 glass on the Glassworks and save the rest for the collector, guides and optical packs. |
+| Glassworks | Craft 50 glass | Smelt 100 prismatic sand in a furnace. Spend 20 glass on the Glassworks. Keep smelting for optics and the diamond line. |
 | Optical processing | 100 of each | Assemble one collector, 50% fibre and [the first guides](first-landing.md#connect-the-collector). Wash sand for quartz and seeds. Start Crystal growth on the 550 nm beam. |
-| Optical science pack | 200 of each | Keep the same line connected and use your first prism core to make optical packs. |
+| Photothermal compression | 400 of each | Requires Optical processing and Tungsten steel. Craft a Big mining drill on Vulcanus to unlock Tungsten steel. Bring tungsten plates for the [diamond line](crystal-mining.md#supply-the-first-bit). |
+| Crystal excavator | Craft a Diamond drill bit | Combine five Cut Diamonds with five Tungsten plates. Rebuild a Big mining drill as an excavator. |
+| Prismatic extraction | Mine a Prismatic crystal | Fit the bit to the powered excavator on a violet formation. The first cut unlocks [Crystal Wafers and Crystal crushing](crystal-mining.md#split-the-crystal-supply). |
+| Holmium processing | Recover holmium ore | Recycle scrap on Fulgora. You can do this before you leave for Vitrea. Process the ore into holmium solution, then plates, and arrange regular deliveries to Vitrea. |
+| Optical science pack | 200 of each | Research this after both Prismatic extraction and Holmium processing. Bring the wafers, prism cores and holmium plates together at a Glassworks on Vitrea. |
 
-**Photothermal compression** branches off after Optical processing. Spend 400 of each pack and craft a Diamond drill bit to unlock the Crystal excavator. You can ship science while you build the [diamond line](crystal-mining.md).
-
-You can research [shotgun shells](brood-and-defence.md#shoot-through-a-swarm) before your first optical science shipment. After Military 3 and Optical processing, **Quartz sabot shells** cost 100 each of automation, logistic, military, chemical and space science. Once you have that research and the Crystal excavator, **Crystal lance shells** cost 250 of each.
+You can research [shotgun shells](brood-and-defence.md#shoot-through-a-swarm) before your first optical science shipment. After Military 3 and Prismatic extraction, **Quartz sabot shells** cost 100 each of automation, logistic, military, chemical and space science. Follow up with **Crystal lance shells** for 250 of each.
 
 ### A first batch for Precision dispensing
 
-Use a single beam of any wavelength at **30% signal or higher** for both Crystal growth and **Optical science pack**. If you have one Glassworks, stockpile cores before switching recipes.
+Each craft uses **6 Crystal Wafers, 20 glass, 2 prism cores, 2 advanced circuits and 4 holmium plates**. It makes 4 optical science packs. The Glassworks adds another 4 every second craft with its built-in 50% productivity.
 
-Each craft takes 1 prism core, 4 glass and 2 advanced circuits. The recipe gives 4 packs, and the Glassworks adds another batch every second craft through its built-in 50% productivity.
+For a 250-unit project, make **252 packs** in one normal Glassworks on the 550 nm starter line. Keep the beam at 30% signal or higher and the water pipe connected. Stockpile each batch before switching recipes.
 
-For a 250-unit research project, allow **11 minutes 40 seconds** of crafting time in one normal Glassworks on the 550 nm starter line without modules or beacons.
+| Recipe | Crafts | Ingredients | Output | Time |
+| --- | ---: | --- | --- | ---: |
+| Crystal growth | 56 | 448 quartz sand, 56 seed crystals | 84 prism cores | 9 min 20 s |
+| Crystal Wafer | 84 | 84 whole prismatic crystals, 4,200 water | 252 wafers | 2 min 48 s |
+| Optical science pack | 42 | 252 wafers, 840 glass, 84 prism cores, 84 advanced circuits, 168 holmium plates | 252 packs | 7 min |
 
-1. Run **28 cycles of Crystal growth** with 224 quartz sand and 28 seed crystals. The Glassworks uses 550 nm at full speed. You get 42 prism cores in 4 minutes 40 seconds.
-2. Add 168 glass and 84 advanced circuits for **42 crafts of optical science**. At 550 nm the 252 packs take 7 minutes.
+That's **19 minutes 8 seconds** of crafting time with ingredients ready, without modules or beacons. If you wash sand for the quartz and seeds, five cuts of the excavator cover the wafer supply with 16 crystals to spare.
 
 Send the packs to a lab or biolab with the other required packs. Research productivity and biolabs can stretch the shipment further.
 
@@ -89,7 +94,7 @@ With a 200 kg shipment of 50 cores you can make 100 processing units and save 80
 
 ### Cover an island or a rail crossing
 
-For a small island on Fulgora, upgrade a radar with 4 mirrors, 2 prism cores, 5 processing units and 10 steel plates. **Optical reconnaissance** requires Radar and Processing unit. The wider live view costs six times as much power as a standard radar. If the island's grid is tight, check the charge left in its accumulators before adding another.
+For a small island on Fulgora, upgrade a radar with 4 mirrors, 2 prism cores, 10 Crystal Wafers, 5 processing units and 10 steel plates. **Optical reconnaissance** requires Radar and Processing unit. The wider live view costs six times as much power as a standard radar. If the island's grid is tight, check the charge left in its accumulators before adding another.
 
 On Nauvis, **Crystal reinforcement** requires Gate and Military science pack. Turn 5 stone walls, 5 steel plates, 10 glass and 1 prism core into 5 Crystal walls. Put the first batch where attacks regularly break through. A Crystal gate takes 1 gate, 2 steel plates, 3 glass and 1 core.
 
@@ -109,6 +114,7 @@ The Glass Brood is immune to lasers. On Vitrea, use [gun turrets and Prism turre
 
 ## When a line stalls
 
+- **An existing optical science line has stopped.** Add inputs for Crystal Wafers and holmium plates. Increase the glass supply to 20 and the prism core supply to 2 per craft. If the wafer line is empty, check the excavator's drill bit and the water pipe on the Glassworks.
 - **The Glassworks is idle off-world.** Both optical science and Precision dispensing need light from Vitrea's fissures. Ship finished packs for research and spare cores for processing units.
 - **A recipe asks for more vials than expected.** Check the original batch size. A single utility science craft needs three vials, even though its productivity bonus can produce more than three packs.
 - **The Glassworks won't grow Resonance Crystals.** Check electricity and the signal at the machine. Any beam at 30% or higher works. Check for inputs, especially an industrial diamond and two whole prismatic crystals.

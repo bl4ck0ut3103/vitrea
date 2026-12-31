@@ -2,6 +2,7 @@
 -- successive contacts for each round or pellet, including its first hit.
 local quartz="vitrea-quartz-sabot-magazine"
 local crystal="vitrea-crystal-lance-magazine"
+local extraction="vitrea-prismatic-extraction"
 local red="piercing-rounds-magazine"
 local function item(name,amount)
   return {type="item",name=name,amount=amount}
@@ -53,7 +54,7 @@ end
 magazine(quartz,"sabot",{
     item(red,1),item("vitrea-quartz-sand",24),item("vitrea-seed-crystal",3)
   },1,3,{
-    prerequisites={"military-2","vitrea-optical-processing"},
+    prerequisites={"military-2",extraction},
     unit={count=100,time=30,ingredients={
       {"automation-science-pack",1},{"logistic-science-pack",1},
       {"chemical-science-pack",1},{"space-science-pack",1}}}
@@ -62,7 +63,7 @@ magazine(crystal,"lance",{
     item(quartz,10),item("vitrea-prismatic-crystal",1),
     item("vitrea-quartz-sand",80),item("vitrea-seed-crystal",10),item("steel-plate",2)
   },10,10,{
-    prerequisites={quartz,"vitrea-crystal-excavator","military-science-pack"},
+    prerequisites={quartz,extraction,"military-science-pack"},
     unit={count=250,time=30,ingredients={
       {"automation-science-pack",1},{"logistic-science-pack",1},{"military-science-pack",1},
       {"chemical-science-pack",1},{"space-science-pack",1}}}
@@ -115,8 +116,8 @@ local function shells(id,key,ingredients,count,seconds,prerequisites,cost)
 end
 shells(sabot,"sabot",{
     item(piercing,1),item("vitrea-quartz-sand",24),item("vitrea-seed-crystal",3)
-  },1,3,{"military-3","vitrea-optical-processing"},100)
+  },1,3,{"military-3",extraction},100)
 shells(lance,"lance",{
     item(sabot,10),item("vitrea-prismatic-crystal",1),
     item("vitrea-quartz-sand",80),item("vitrea-seed-crystal",10),item("steel-plate",2)
-  },10,10,{sabot,"vitrea-crystal-excavator"},250)
+  },10,10,{sabot,extraction},250)

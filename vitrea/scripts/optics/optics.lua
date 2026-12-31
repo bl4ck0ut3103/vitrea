@@ -12,14 +12,15 @@ local S=require("shared.spectral")
 local planner=require("scripts.optics.light-planner")
 local iris=require("scripts.optics.glassworks-iris")
 local split_share=require("scripts.optics.light-budget").split_share
-local bridge_version=4
-local spectral_version=2
+local bridge_version=8
+local spectral_version=3
 local M={events={}}
 local V=defines.events
 local diode=defines.entity_status_diode
 local COL,LOAD="vitrea-light-collector","vitrea-collector-load"
 local POWER="vitrea-spectrum-reactor"
 local SHOP="vitrea-glassworks"
+local PRESS="vitrea-diamond-press"
 local BOILER="vitrea-light-boiler"
 -- These recipes display the vessel instead of the mechanical press.
 -- This distinction controls sound independently of the light input.
@@ -33,15 +34,39 @@ local function remove_graphics(c)
   for _,o in ipairs(c.graphics or {}) do if o.valid then o.destroy() end end
   c.graphics={}
 end
-local function wheel(c,live)
-  local e=c.entity
+local function clear_collector_art(c)
   if c.disc and c.disc.valid then c.disc.destroy() end
-  c.disc=nil
+  if c.filter and c.filter.valid then c.filter.destroy() end
+  if c.outlet and c.outlet.valid then c.outlet.destroy() end
+  c.disc,c.filter,c.outlet=nil,nil,nil
+end
+-- Both lenses sort one sprite pixel in front of the metalwork and below
+-- the guide coupling. Moving parts share the rotor's animation clock.
+local function lens(c,name,animated)
+  local e=c.entity
+  local layer={surface=e.surface,target={entity=e,offset={0,1/64}},
+               render_layer="object",tint=c.band.hue}
+  if animated then
+    layer.animation,layer.animation_offset=name..c.direction,0
+    return rendering.draw_animation(layer)
+  end
+  layer.sprite=name..c.direction
+  return rendering.draw_sprite(layer)
+end
+local function collector_art(c,live,engage)
+  local e=c.entity
+  clear_collector_art(c)
   if live then
     c.disc=rendering.draw_animation{
-      animation="vitrea-light-collector-disc-"..cardinal(e),target=e,surface=e.surface,
-      animation_frame=0,render_layer="object"}
-    e.surface.play_sound{path="vitrea-works-Engage",position=e.position}
+      animation="vitrea-light-collector-disc-"..c.direction,target=e,surface=e.surface,
+      animation_offset=0,render_layer="object"}
+    if engage then e.surface.play_sound{path="vitrea-works-Engage",position=e.position} end
+  end
+  if c.fissure then
+    c.filter=lens(c,live and "vitrea-light-collector-filter-" or "vitrea-light-collector-filter-idle-",live)
+    if c.direction~=0 then
+      c.outlet=lens(c,"vitrea-light-collector-outlet-",live and c.direction==2)
+    end
   end
 end
 local function disconnect(c)
@@ -49,7 +74,7 @@ local function disconnect(c)
   local map=s.maps[c.surface]
   if map and c.id then net.forget(map,c.id) end
   if c.slot then s.alerts[c.slot][c.id]=nil end
-  wheel(c,false)
+  clear_collector_art(c)
   remove_graphics(c)
   if c.load and c.load.valid then c.load.destroy() end
 end
@@ -83,6 +108,12 @@ local function add(e)
   local s=state()
   local name,id,index=e.name,e.unit_number,e.surface.index
   local map=s.maps[index]
+  if map and name=="vitrea-light-fissure" then
+    -- Editors can add a fissure beneath a collector of any quality.
+    local collector=e.surface.find_entities_filtered{name=COL,position=e.position,limit=1}[1]
+    local c=collector and s.sources[collector.unit_number]
+    if c then c.fissure=nil end
+  end
   if not net.member[name] then
     if map then net.queue(map,e,false) end
     return
@@ -98,7 +129,7 @@ local function add(e)
       s.alerts[slot][id]=c
       s.sources[id]=c
     end
-    c.band=fissures.at(e)
+    c.band,c.fissure=fissures.at(e)
     -- Turning with R requires operable even for a read-only collector.
     e.operable=true
     if not c.load or not c.load.valid then attach(c) end
@@ -109,12 +140,12 @@ local function add(e)
     e.rotatable=false
   elseif name==POWER then
     s.reactors[id]={entity=e,hits={},incoming=0,direction=cardinal(e)}
-  elseif name==SHOP or name==BOILER then
+  elseif name==SHOP or name==BOILER or name==PRESS then
     if s.shops[id] then set_bonus(s.shops[id],0) iris.remove(s,id) end
-    s.shops[id]={entity=e,reason="unverified",hits={},incoming=0,changed=true,bonus=0}
+    s.shops[id]={entity=e,reason=name~=PRESS and "unverified" or nil,hits={},incoming=0,changed=true,bonus=0}
     -- A freshly placed or cloned machine can receive a recipe and its
     -- ingredients before its first poll. Wait for verified local inputs.
-    e.disabled_by_script=true
+    if name~=PRESS then e.disabled_by_script=true end
   elseif e.type=="constant-combinator" then
     -- Keep native rotation available. tuning.lua handles GUI access.
     e.operable=true
@@ -192,10 +223,14 @@ local function poll_source(c)
     paint.sync(e,false)
     net.queue(map,e,false)
   end
-  local reroute=turned or c.linked~=linked
+  local resample=c.fissure==nil or (c.fissure and not c.fissure.valid)
+  if resample then c.band,c.fissure=fissures.at(e) end
+  local reroute=turned or c.linked~=linked or resample
   local scanner=power~=c.powered
   c.direction,c.powered,c.linked=dir,power,linked
-  if turned or scanner then wheel(c,power) end
+  -- Existing saves can have a working scanner but no outlet tint yet.
+  local missing=c.fissure and dir~=0 and not c.outlet
+  if turned or scanner or resample or missing then collector_art(c,power,turned or scanner) end
   if reroute then
     net.power(map,c.id)
     if not linked then
@@ -213,6 +248,7 @@ local function resolve(s)
   -- Script-only updates can leave live routes and ghost previews cached.
   if s.split_share~=split_share or s.bridge_version~=bridge_version then
     if s.bridge_version~=bridge_version then
+      planner.reset_windows()
       for index,map in pairs(s.maps) do s.maps[index]=net.reload(map) end
     end
     if s.split_share~=split_share then
@@ -241,7 +277,7 @@ local function receive(c,shops,reactors)
   -- measurements for diagnostics without counting them as live inputs.
   if c.reasons and c.reasons.weak then
     for _,ray in ipairs(c.plans or {}) do
-      if ray.reason=="weak" and ray.kind==SHOP and ray.machine.valid then
+      if ray.reason=="weak" and (ray.kind==SHOP or ray.kind==PRESS) and ray.machine.valid then
         local r=shops[ray.machine.unit_number]
         if r then
           r.weak_hits=r.weak_hits or {}
@@ -307,15 +343,18 @@ local function poll_machine(record,refresh,sample)
     if not chosen and record.weak_hits then reason="weak" end
     record.active_hit,record.parts,record.changed=chosen,parts,false
     set_bonus(record,score or 0)
-    -- Factorio pauses the current batch, including fractional productivity.
-    -- Keep native power, freeze and circuit checks independent of light.
-    local stop=reason~=nil
-    if e.disabled_by_script~=stop then e.disabled_by_script=stop end
-    if record.reason~=reason then
-      e.custom_status=stop and {diode=diode.red,label=S.status(reason)} or nil
-      record.reason=reason
+    -- Only Glassworks needs a beam to run. Steam drives the press even
+    -- on planets without fissures, so leave its enable flag untouched.
+    if e.name==SHOP then
+      local stop=reason~=nil
+      if e.disabled_by_script~=stop then e.disabled_by_script=stop end
+      if record.reason~=reason then
+        e.custom_status=stop and {diode=diode.red,label=S.status(reason)} or nil
+        record.reason=reason
+      end
     end
   end
+  if e.name==PRESS then return end
   local is_vessel=sample_work(state(),record)
   if not sample then return end
   -- The mechanical press and the growth autoclave share a blower and
@@ -362,6 +401,18 @@ function M.tick(event)
   -- from the saved routes once, retaining the old bonus until set_bonus
   -- replaces just its contribution, including any previous pair average.
   if s.spectral_version~=spectral_version then
+    -- Include pre-existing presses and their construction orders. Force
+    -- the normal graph rebuild once for new sockets and splitter sleeves.
+    for _,surface in pairs(game.surfaces) do
+      for _,e in ipairs(surface.find_entities_filtered{name=PRESS}) do
+        if not s.shops[e.unit_number] then add(e) end
+        if e.to_be_deconstructed() then planner.remember(e,true) end
+      end
+      for _,ghost in ipairs(surface.find_entities_filtered{type="entity-ghost",ghost_name=PRESS}) do
+        planner.remember(ghost,true)
+      end
+    end
+    s.bridge_version=nil
     for _,r in pairs(s.shops) do
       if r.entity.valid and r.entity.name==SHOP then
         r.spectral_key,r.precision,r.recipe_name=nil,nil,nil
@@ -372,7 +423,6 @@ function M.tick(event)
     s.spectral_upgrade,s.spectral_pending=nil,nil
     s.spectral_version=spectral_version
     s.refresh=true
-    planner.invalidate()
   end
   if not s.iris_frames then iris.upgrade(s) end
   if s.irises then iris.advance(s) end
@@ -387,7 +437,7 @@ function M.tick(event)
   -- cached rays only while the network stays intact.
   -- A rotation can already have rebuilt the map in its event handler.
   local sample=event.tick%10==0
-  local refresh=sample or s.refresh or s.bridge_version~=bridge_version
+  local refresh=sample or s.refresh or s.bridge_version~=bridge_version or s.split_share~=split_share
   if not refresh then
     for _,map in pairs(s.maps) do
       if next(map.dirty) or next(map.changed) or map.serial~=map.delivered then
@@ -426,7 +476,7 @@ function M.init()
   local old=state()
   if old then
     for _,r in pairs(old.shops) do set_bonus(r,0) end
-    for _,c in pairs(old.sources) do wheel(c,false) remove_graphics(c) end
+    for _,c in pairs(old.sources) do clear_collector_art(c) remove_graphics(c) end
     for _,map in pairs(old.maps or {}) do net.clear(map) end
   end
   local alerts={}
@@ -491,7 +541,7 @@ M.events[V.on_player_rotated_entity]=rotate
 M.events[V.on_player_flipped_entity]=rotate
 M.events[V.on_entity_cloned]=function(event)
   local e,src=event.destination,event.source
-  if (e.name==SHOP or e.name==BOILER) and src.name==e.name then
+  if (e.name==SHOP or e.name==BOILER or e.name==PRESS) and src.name==e.name then
     -- A clone may carry the source's local effects, but its own optical
     -- connections must qualify independently at the new location.
     local prior=state().shops[src.unit_number]

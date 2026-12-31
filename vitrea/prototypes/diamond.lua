@@ -12,6 +12,7 @@ local bit = "vitrea-diamond-drill-bit"
 local drill = "vitrea-crystal-excavator"
 local crushing = "vitrea-crystal-crushing"
 local home = {{property = "vitrea", min = 1, max = 1}}
+local steam_temperature = 500
 
 local function item(name, sound, size, mass, spec)
   spec.type, spec.name = "item", name
@@ -54,6 +55,8 @@ data:extend({
 
 local function part(name, amount) return {type = "item", name = name, amount = amount} end
 local tools, mining = {}, {}
+local extraction = {{type = "unlock-recipe", recipe = "vitrea-crystal-wafer"}}
+local unlock_stage = {[drill] = mining, [crushing] = extraction}
 local function recipe(name, category, seconds, inputs, spec)
   local r = spec or {}
   r.name, r.type, r.enabled = name, "recipe", false
@@ -67,7 +70,7 @@ local function recipe(name, category, seconds, inputs, spec)
   if name == drill then r.maximum_productivity = .5 end
   r.auto_recycle = false
   data:extend({r})
-  local unlocks = (name == drill or name == crushing) and mining or tools
+  local unlocks = unlock_stage[name] or tools
   unlocks[#unlocks + 1] = {type = "unlock-recipe", recipe = name}
 end
 
@@ -84,7 +87,7 @@ data:extend{{
   enabled = false, energy_required = 1, allow_quality = false, allow_productivity = false,
   auto_recycle = false, surface_conditions = home,
   ingredients = {{type = "fluid", name = "water", amount = 100}},
-  results = {{type = "fluid", name = "steam", amount = 100, temperature = 500}},
+  results = {{type = "fluid", name = "steam", amount = 100, temperature = steam_temperature}},
   subgroup = "fluid-recipes", order = "z[vitrea-steam]",
   localised_name = {"recipe-name.vitrea-photothermal-steam"}
 }}
@@ -92,7 +95,7 @@ tools[#tools + 1] = {type = "unlock-recipe", recipe = "vitrea-photothermal-steam
 tools[#tools + 1] = {type = "unlock-recipe", recipe = "vitrea-thermal-matrix"}
 
 recipe(diamond, "vitrea-compression", 10, {
-  part("carbon", 50), {type = "fluid", name = "steam", amount = 1000}
+  part("carbon", 50), {type = "fluid", name = "steam", amount = 1000, minimum_temperature = steam_temperature}
 })
 recipe(cut, glass, 2, {
   part(diamond, 1), {type = "fluid", name = "water", amount = 200}
@@ -114,7 +117,7 @@ recipe(crushing, "advanced-crafting", 4, {part("vitrea-prismatic-crystal", 1)}, 
 local compression = "vitrea-photothermal-compression"
 data:extend({with_portrait{
   type = "technology", name = compression,
-  prerequisites = {"vitrea-optical-processing"}, effects = tools,
+  prerequisites = {"vitrea-optical-processing", "tungsten-steel"}, effects = tools,
   unit = {
     count = 400, time = 60,
     ingredients = {
@@ -126,6 +129,11 @@ data:extend({with_portrait{
   type = "technology", name = drill,
   prerequisites = {compression}, effects = mining,
   research_trigger = {type = "craft-item", item = bit, count = 1}
+},{
+  type = "technology", name = "vitrea-prismatic-extraction",
+  icon = "__vitrea__/graphics/reefs/large-1.png", icon_size = 384,
+  prerequisites = {drill}, effects = extraction,
+  research_trigger = {type = "mine-entity", entities = {"vitrea-prismatic-crystal"}}
 }})
 
 require("prototypes.diamond-works")

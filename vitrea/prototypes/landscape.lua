@@ -54,12 +54,15 @@ rocks("obsidian","obsidian",1,1.31)
 rocks("yardang","yardang",1,1.26)
 rocks("glass-shards","shards",.5,.57)
 
-for _,colour in ipairs{"violet","blue","aqua","lime","orange","scarlet","red"} do
-  for i=1,3 do
-    local id="fault-"..colour.."-"..i
-    data:extend{{type="sprite",name="vitrea-"..id,filename="__vitrea-graphics-2__/graphics/strata/"..id..".png",
-      size=640,scale=.5,draw_as_glow=true}}
+local strata="__vitrea-graphics-2__/graphics/strata/"
+for i=1,7 do
+  for row,colour in ipairs{"violet","blue","aqua","lime","orange","scarlet","red"} do
+    data:extend{{type="sprite",name="vitrea-fault-"..colour.."-"..i,filename=strata.."fissures.png",
+      x=(i-1)*320,y=(row-1)*320,size=320,scale=.25,draw_as_glow=true}}
   end
+  data:extend{{type="animation",name="vitrea-fault-glint-"..i,filename=strata.."fissure-glints.png",
+    y=(i-1)*8*64,width=96,height=64,line_length=12,frame_count=96,scale=.5,shift={0,.15625},
+    blend_mode="additive",draw_as_glow=true}}
 end
 for name,size in pairs{facet={96,96},caustic={224,128},["sand-glint"]={32,32}} do
   data:extend{{type="animation",name="vitrea-"..name,filename=dir..name..".png",

@@ -61,56 +61,27 @@ local function scroll(box,w)
   body.style.vertically_stretchable=true
   return body
 end
-local function technology(body,r,w)
-  if #r.locks>0 then
-    for _,tech in ipairs(r.locks) do label(body,loc("unlock",tech),w,amber,true) end
-  end
-  if r.stage==1 then return end
-  local cost,optional={},{}
-  for i,name in ipairs(budget.packs) do
-    cost[i]=r.study[name] or 0
-    optional[i]=r.extra[name] or 0
-  end
-  label(body,loc("packs",table.unpack(cost)),w,teal,true)
-  label(body,loc("military-cost",table.unpack(optional)),w,muted)
-  if #r.pending>0 then
-    local text={""}
-    for _,t in ipairs(r.pending) do
-      if #text<19 and (not t.military or r.military) then
-        text[#text+1]="[technology="..t.name.."] "
-        text[#text+1]=t.trigger and loc("trigger") or t.units.."    "
-      end
-    end
-    if #text>1 then label(body,text,w) end
-  end
-end
 local function list(body,state,r,w)
-  local tablebox=body.add{type="table",column_count=4,name="quantities",draw_horizontal_lines=true}
+  local tablebox=body.add{type="table",column_count=r.hub and 2 or 1,name="materials",draw_horizontal_lines=true}
   tablebox.style.horizontal_spacing=8
-  local name_width=math.max(w-220,102)
-  local function line(a,b,c,d,tint,header)
-    local text=label(tablebox,a,name_width,tint,header)
-    text.style.width=name_width
-    for i,n in ipairs{b,c,d} do
-      local item=label(tablebox,n,nil,i==3 and tint or muted,header or i==3)
-      item.style.width=56
-      item.style.horizontal_align="right"
-    end
-  end
-  line(loc("material"),loc("loaded"),loc("need"),loc("short"),nil,true)
-  for _,missing in ipairs{true,false} do
-    for _,n in ipairs(r.rows) do
-      if (r.short[n]>0)==missing and (missing or not state.missing) then
-        line({"","[item="..n.."]  ",prototypes.item[n].localised_name},
-          r.stock[n],r.need[n],r.short[n],missing and amber or teal)
+  local width=r.hub and w-124 or w
+  local shown=false
+  for _,present in ipairs{false,true} do
+    if not (present and state.missing) then
+      for _,name in ipairs(r.rows) do
+        if r.aboard[name]==present then
+          local item=label(tablebox,{"","[item="..name.."]  ",prototypes.item[name].localised_name},width)
+          item.style.width=width
+          if r.hub then label(tablebox,loc(present and "loaded" or "absent"),104,present and teal or amber,true) end
+          shown=true
+        end
       end
     end
   end
-  if state.missing and r.shortages==0 then label(body,loc("stocked"),w,teal) end
+  if not shown then label(body,loc("stocked"),w,teal) end
 end
 local function signature(names,r)
-  return helpers.table_to_json({names,r.port or false,r.need,r.short,r.stock,r.pending,r.locks,r.source,
-    r.draw,r.optics_glass,r.trigger,r.guides,r.spare_guides})
+  return helpers.table_to_json({names,r})
 end
 local function manifest(p,state,box,w)
   local options=platforms(p)
@@ -120,52 +91,56 @@ local function manifest(p,state,box,w)
     names[i]=ship.name.."   #"..k
     if k==state.selected then index=i end
   end
-  if not options[index] then
-    state.selected=nil
-    state.last=""
-    label(box,loc("no-platform"),w-14,amber,true)
-    label(box,loc("advice"),w-14,muted)
-    return
-  end
   state.options=options
   state.selected=options[index]
-  local ship=p.force.platforms[state.selected]
+  local ship=state.selected and p.force.platforms[state.selected]
   local a=math.floor((w-10)/2)
   local first=top(box)
-  select(first,"ship",names,index,a)
+  if ship then select(first,"ship",names,index,a) end
   local phases={}
   for i=1,5 do phases[i]=loc("stage"..i) end
-  select(first,"stage",phases,state.stage,a)
+  select(first,"stage",phases,state.stage,ship and a or w)
   local second=top(box)
   local origins={}
   for i,k in ipairs(sources) do origins[i]=loc("method-"..k) end
   local source=select(second,"source",origins,state.source,a)
   source.enabled=state.stage>=3
-  local military=second.add{type="checkbox",name="military",state=state.military,
+  local military=second.add{type="checkbox",name="military",state=state.stage>=3 and state.military,
     caption=loc("military"),tags={vitrea_manifest="military"}}
-  military.enabled=state.stage>=2
-  local r=M.audit(ship,state.stage,sources[state.source],state.military)
-  local summary=top(box)
-  label(summary,r.route and loc("route",r.port) or loc("bad-port"),nil,r.route and teal or amber,true)
-  push(summary)
-  summary.add{type="checkbox",name="missing",state=state.missing,
-    caption=loc("missing"),tags={vitrea_manifest="missing"}}
+  military.enabled=state.stage>=3
+  local r=M.audit(ship,state.stage,sources[state.source],state.military,p.force)
+  if ship then
+    local summary=top(box)
+    label(summary,r.route and loc("route",r.port) or loc("bad-port"),w-140,r.route and teal or amber,true)
+    push(summary)
+    summary.add{type="checkbox",name="missing",state=state.missing,
+      caption=loc("missing"),tags={vitrea_manifest="missing"}}
+  end
   local body=scroll(box,w)
   local width=w-36
-  label(body,r.ready and loc("prepared") or loc("shortages",r.shortages,r.requirements),width,
-    r.ready and teal or amber,true)
-  technology(body,r,width)
-  if state.stage>=2 then
-    label(body,r.trigger and loc("glass",r.optics_glass,r.optics_actual) or loc("unlocked",r.optics_glass),width)
-    label(body,loc("guide-count",r.guides),width)
-    if r.draw>0 then label(body,loc("draw-fibre",r.draw),width) end
-    if r.rolls>0 then label(body,loc("fibre",r.rolls,2*r.rolls,r.rolls*5),width) end
-    if r.spare_guides>0 then label(body,loc("guide-reserve",r.spare_guides),width,muted) end
+  label(body,loc("scarcity"),width,amber,true)
+  label(body,loc("local"),width)
+  for _,tech in ipairs(r.locks) do label(body,loc("unlock",tech),width,amber,true) end
+  if r.needs_holmium then label(body,loc("holmium"),width,amber,true) end
+  if #r.recommended>0 then
+    label(body,loc("recommended"),width,teal,true)
+    for _,entry in ipairs(r.recommended) do
+      label(body,{"","[technology="..entry.tech.."]  ",p.force.technologies[entry.tech].localised_name,
+        "  →  [item="..entry.item.."]  ",prototypes.item[entry.item].localised_name},width)
+    end
   end
   if state.stage>=3 then label(body,loc("via-"..r.source),width) end
+  if state.stage>=4 then label(body,loc("wafers"),width) end
   if state.stage>=5 then label(body,loc("home"),width) end
+  label(body,loc("material"),width,teal,true)
+  label(body,loc(ship and "advice" or "no-platform"),width,muted)
   list(body,state,r,width)
-  label(body,loc("advice"),width,muted)
+  if next(r.packs) then
+    local text={"",loc("packs"),"  [item=lab] "}
+    for name in pairs(r.packs) do text[#text+1]="[item="..name.."] " end
+    label(body,text,width,muted)
+  end
+  if r.first_cut then label(body,loc("first-cut"),width,teal) end
   state.last=signature(names,r)
 end
 local function paint(p,state)
@@ -275,9 +250,8 @@ function M.tick(ev)
     elseif state.mode=="cargo" then
       local names={}
       for i,n in ipairs(platforms(p)) do names[i]=p.force.platforms[n].name.."   #"..n end
-      local r=M.audit(state.selected and p.force.platforms[state.selected],state.stage,sources[state.source],state.military)
-      local sig=r and signature(names,r) or
-        (#names>0 and "new" or "")
+      local r=M.audit(state.selected and p.force.platforms[state.selected],state.stage,sources[state.source],state.military,p.force)
+      local sig=r and signature(names,r) or "new"
       if sig~=state.last then paint(p,state) end
     end
   end

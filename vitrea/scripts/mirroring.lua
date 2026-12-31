@@ -5,14 +5,14 @@ local M={events={}}
 local optics,paint=require("scripts.optics.optics"),require("scripts.paint")
 local V=defines.events
 local flipped={}
-local diagonal={["vitrea-beam-splitter"]=true,["vitrea-mirror"]=true}
+local fibre=require("shared.fibre-grades")
 local function reflect(e)
   if not (e and e.valid) then return end
-  local name=e.type=="entity-ghost" and e.ghost_name or e.name
+  local name=fibre.kind(fibre.name(e))
   -- Native combinators reflect a cardinal vector. A prism instead reflects
   -- around a diagonal. The extra quarter turn switches the diagonal.
   -- H maps d to 4-d and V maps d to 12-d. Either operation is self-inverse.
-  if diagonal[name] then e.direction=(e.direction+4)%16 end
+  if name=="vitrea-beam-splitter" or name=="vitrea-mirror" then e.direction=(e.direction+4)%16 end
 end
 -- Registered before optics and paint, so all listeners see the final pose.
 M.events[V.on_player_flipped_entity]=function(ev) reflect(ev.entity) end

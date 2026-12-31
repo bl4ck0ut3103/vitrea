@@ -1,6 +1,6 @@
 {
   "name": "vitrea",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Vitrea • Precision optics",
   "author": "Vitrea",
   "homepage": "https://github.com/bl4ck0ut3103/vitrea",
@@ -8,9 +8,9 @@
   "dependencies": [
     "base >= 2.1.0",
     "space-age >= 2.1.0",
-    "vitrea-graphics-1 = 1.1.0",
-    "vitrea-graphics-2 = 1.1.0"
+    "vitrea-graphics-1 = 1.2.0",
+    "vitrea-graphics-2 = 1.2.0"
   ],
   "space_travel_required": true,
-  "description": "Build a factory powered by light on Vitrea, a new planet for Space Age. Mine towering crystals with diamond drill bits and route beams from glowing fissures to your Glassworks. Grow prism cores, ship optical science home and hold the line against the Glass Brood with Shotgun Turrets. In 1.1.0, every Glassworks recipe needs one beam at 30% strength or higher."
+  "description": "Build a factory powered by light on Vitrea, a new planet for Space Age. Route beams from glowing fissures to your Glassworks. Mine towering crystals, cut wafers for optical science and hold the line against the Glass Brood with Shotgun Turrets."
 }

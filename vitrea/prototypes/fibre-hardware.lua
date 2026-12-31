@@ -1,5 +1,5 @@
 -- Every fibre grade has an independent item, upgrade target and health pool.
--- Keep both original identities intact, including their placement and graphics.
+-- Keep the original identities intact, including their placement and graphics.
 local grades=require("shared.fibre-grades").list
 local function collar(base,sheet,grade)
   return {filename="__vitrea__/graphics/fibre/"..sheet.."-"..grade.purity..".png",
@@ -25,6 +25,18 @@ local function mark(e,grade,field)
     for _,i in ipairs{0,1,2,6,7,8} do sleeve(grade,"guide-elbow",i) end
     for _,i in ipairs{0,2} do sleeve(grade,"light-riser",i) end
     for _,i in ipairs{1,3} do sleeve(grade,"glass-riser",i) end
+  elseif field=="splitter" then
+    -- The mirror rotates inside a fixed housing. Fit the unbroken rings
+    -- from the bridge's east face to the metal barrel below the lens.
+    for _,d in ipairs{"north","east","south","west"} do
+      local layers=e.sprites[d].layers
+      local rings=collar(layers[1],"light-bridge",grade)
+      rings.x,rings.y,rings.width,rings.height=224,61,32,24
+      -- Leave the painted side braces and the lens clear.
+      rings.scale=.4
+      rings.shift={0,layers[1].shift[2]+30/64}
+      table.insert(layers,2,rings)
+    end
   else
     for _,d in ipairs{"north","east","south","west"} do
       local layers=e.sprites[d].layers
@@ -47,9 +59,15 @@ local function register(kind,field,hp)
     if n>1 then
       e.icon,e.icon_size,e.icons=item.icon,item.icon_size,item.icons
       -- Retain the shared live demonstration, but describe this grade.
-      e.factoriopedia_description={"",{"entity-description."..name},"\n",
-        {"vitrea-manifest."..(field=="guide" and "grades" or "span"),tostring(grade.cost)},
-        {"vitrea-manifest.practice"}}
+      local description={"",{"entity-description."..name}}
+      if field=="splitter" then
+        e.factoriopedia_simulation.update=('vitrea_lesson("divert",true,"%s")'):format(name)
+      else
+        description[#description+1]="\n"
+        description[#description+1]={"vitrea-manifest."..(field=="guide" and "grades" or "span"),tostring(grade.cost)}
+      end
+      description[#description+1]={"vitrea-manifest.practice"}
+      e.factoriopedia_description=description
       mark(e,grade,field)
       data:extend{e}
     end
@@ -58,3 +76,4 @@ end
 
 register("simple-entity-with-owner","guide",{100,125,150,175})
 register("constant-combinator","bridge",{170,210,250,290})
+register("constant-combinator","splitter",{180,225,270,315})

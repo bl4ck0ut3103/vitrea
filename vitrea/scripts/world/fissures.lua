@@ -1,6 +1,7 @@
 -- A site's thermal emission is intrinsic. Rebuilding or rotating the
 -- collector never changes its wavelength. Distances are centre to centre.
 local planet=require("scripts.world.planet")
+local chart=require("scripts.world.chart-markers")
 local F={events={}}
 local compact=require("shared.compact-start")
 local vent="vitrea-light-fissure"
@@ -40,41 +41,51 @@ function F.natural(seed,x,y,p,is_compact,is_wide)
   return roll<=92 and 650 or 700
 end
 local fields={"vt_p","vt_compact","vt_wide","vt_cx","vt_cy"}
-local function site(e)
+local function site(e,seed)
   local p=e.position
   local x,y=math.floor(p.x),math.floor(p.y)
-  local index=(x*37+y*71+math.floor(x/7)+math.floor(y/5))%3+1
-  if not planet.is_vitrea(e.surface) then return F.bands[550],index end
+  if not planet.is_vitrea(e.surface) then return F.bands[550] end
   local starter=compact.wavelength(e.surface,x,y)
-  if starter then return F.bands[starter],index end
+  if starter then return F.bands[starter] end
   -- Fold the eight possible starter orientations back onto the same pair.
   local dx,dy=math.min(math.abs(x),math.abs(y)),math.max(math.abs(x),math.abs(y))
-  if dx==40 and dy==50 then return F.bands[550],index
-  elseif dx==64 and dy==90 then return F.bands[600],3 end
-  if dx==64 and dy==78 then return F.bands[700],3 end
-  local seed=e.surface.map_gen_settings.seed
+  if dx==40 and dy==50 then return F.bands[550]
+  elseif dx==64 and dy==90 then return F.bands[600] end
+  if dx==64 and dy==78 then return F.bands[700] end
   local f=e.surface.calculate_tile_properties(fields,{p})
   -- Reserve the first outpost along the starter's positive u axis.
   -- Its regular layout keeps the long arm within 94 tiles and the short
   -- one within 20, exactly blue's range with 75% fibre. The map generator
   -- still decides whether both sources fit inside the map.
   if f.vt_cx[1]==1 and f.vt_cy[1]==0 then
-    return F.bands[f.vt_p[1]<0 and 650 or 450],index
+    return F.bands[f.vt_p[1]<0 and 650 or 450]
   end
-  local nm=F.natural(seed,x,y,f.vt_p[1],f.vt_compact[1]==1,f.vt_wide[1]==1)
-  return F.bands[nm],index
+  local nm=F.natural(seed or e.surface.map_gen_settings.seed,x,y,f.vt_p[1],f.vt_compact[1]==1,f.vt_wide[1]==1)
+  return F.bands[nm]
 end
 function F.at(collector)
   local e=collector.surface.find_entity(vent,collector.position)
   if e then
     local r=F.get(e)
-    if r and F.bands[r.nm] then return F.bands[r.nm] end
-    return site(e)
+    if r and F.bands[r.nm] then return F.bands[r.nm],e end
+    return site(e),e
   end
-  return F.bands[550]
+  -- Keep the simulation fallback distinct from a real green source.
+  return F.bands[550],false
 end
 function F.get(e)
   return storage.vitrea_fissures[script.register_on_object_destroyed(e)]
+end
+local function clear(r)
+  if r.glow and r.glow.valid then r.glow.destroy() end
+  if r.shimmer and r.shimmer.valid then r.shimmer.destroy() end
+end
+-- A separate seeded stream keeps the shape and glints independent of
+-- both the wavelength roll and the order in which chunks were explored.
+local function appearance(seed,p)
+  local h=(seed*104729+math.floor(p.x)*15485863+math.floor(p.y)*32452843+982451653)%4294967296
+  local rng=game.create_random_generator(h)
+  return rng(1,7),rng(0,95),rng(267,320)/1000
 end
 local function show(e,previous)
   -- Terrain correction may replace a single fissure tile with shale
@@ -87,26 +98,43 @@ local function show(e,previous)
   end
   local id=script.register_on_object_destroyed(e)
   local old=storage.vitrea_fissures[id]
-  if old and old.glow.valid then return end
-  local b,i=site(e)
+  if old and old.glow and old.glow.valid and old.shimmer and old.shimmer.valid then return end
   -- Previously explored deposits keep their wavelength across upgrades,
   -- even without a collector or after removing and replacing one.
-  local saved=previous and previous[id] or old
-  if saved and F.bands[saved.nm] then b=F.bands[saved.nm] end
+  local saved=old or previous and previous[id]
+  if previous then previous[id]=nil end
+  local seed=s.map_gen_settings.seed
+  local b=saved and F.bands[saved.nm] or site(e,seed)
+  local i,offset,speed=appearance(seed,p)
   e.destructible=false
   e.custom_status={diode=defines.entity_status_diode.green,label={"vitrea-optics.deposit",b.nm,F.signed(b.bonus),b.range}}
-  local glow=rendering.draw_sprite{sprite="vitrea-fault-"..b.key.."-"..i,
-    surface=e.surface,target=e,render_layer="ground-patch"}
-  storage.vitrea_fissures[id]={glow=glow,band=b.key,nm=b.nm}
+  -- Reuse the sprite from older saves, which have no glint handle yet.
+  local sprite="vitrea-fault-"..b.key.."-"..i
+  local glow=saved and saved.glow
+  if glow and glow.valid then glow.sprite=sprite
+  else glow=rendering.draw_sprite{sprite=sprite,surface=s,target=e,render_layer="ground-patch"} end
+  local animation="vitrea-fault-glint-"..i
+  local hue=b.hue
+  local tint={.55+.45*hue[1],.55+.45*hue[2],.55+.45*hue[3],1}
+  local shimmer=saved and saved.shimmer
+  if shimmer and shimmer.valid then
+    shimmer.animation=animation
+    shimmer.animation_speed=speed
+    shimmer.animation_offset=offset
+    shimmer.color=tint
+  else
+    shimmer=rendering.draw_animation{animation=animation,surface=s,target=e,render_layer="ground-patch-higher",
+      animation_offset=offset,animation_speed=speed,tint=tint}
+  end
+  storage.vitrea_fissures[id]={glow=glow,shimmer=shimmer,band=b.key,nm=b.nm}
+  chart.track(e,id,b.nm)
 end
 function F.init()
   local previous=storage.vitrea_fissures or {}
-  for _,r in pairs(previous) do
-    if r.glow.valid then r.glow.destroy() end
-  end
   storage.vitrea_fissures={}
   local s=planet.surface()
   if s then for _,e in ipairs(s.find_entities_filtered{name=vent}) do show(e,previous) end end
+  for _,r in pairs(previous) do clear(r) end
 end
 F.events[defines.events.on_chunk_generated]=function(ev)
   local s=ev.surface
@@ -124,7 +152,21 @@ F.events[defines.events.on_chunk_generated]=function(ev)
   end
   for _,e in ipairs(sites) do show(e) end
 end
+-- Editors and scenarios can place a source on an already explored chunk.
+local function placed(ev)
+  local e=ev.destination or ev.entity
+  if e and e.valid and e.name==vent and planet.is_vitrea(e.surface) then show(e) end
+end
+local events=defines.events
+for _,event in ipairs{events.on_built_entity,events.on_robot_built_entity,events.on_entity_cloned,
+    events.script_raised_built,events.script_raised_revive} do
+  F.events[event]=placed
+end
 F.events[defines.events.on_object_destroyed]=function(ev)
-  storage.vitrea_fissures[ev.registration_number]=nil
+  local r=storage.vitrea_fissures[ev.registration_number]
+  if r then
+    clear(r)
+    storage.vitrea_fissures[ev.registration_number]=nil
+  end
 end
 return F

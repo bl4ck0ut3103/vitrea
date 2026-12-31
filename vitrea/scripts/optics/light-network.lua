@@ -10,20 +10,23 @@ local planner=require("scripts.optics.light-planner")
 local grades=require("shared.fibre-grades")
 local grid=require("scripts.optics.light-grid")
 local budget=require("scripts.optics.light-budget")
+local threshold=require("shared.spectral").threshold
 local hardware=require("scripts.optics.fibre-hardware")
 local SW=switch.name
 local REACTOR="vitrea-spectrum-reactor"
 local BOILER="vitrea-light-boiler"
+local PRESS="vitrea-diamond-press"
 local XFORM,AMP="vitrea-wavelength-converter","vitrea-amplifying-splitter"
 local G,B="vitrea-light-guide","vitrea-light-bridge"
 local C,W,S="vitrea-light-collector","vitrea-glassworks","vitrea-beam-splitter"
-N.names={G,B,C,W,S,XFORM,AMP,REACTOR,BOILER,SW}
+N.names={G,B,C,W,S,XFORM,AMP,REACTOR,BOILER,PRESS,SW}
 local bridges={}
 for _,row in ipairs(grades.list) do
   bridges[#bridges+1]=row.bridge
   if row.guide~=G then
     N.names[#N.names+1]=row.guide
     N.names[#N.names+1]=row.bridge
+    N.names[#N.names+1]=row.splitter
   end
 end
 N.member={}
@@ -87,6 +90,9 @@ local function neighbor(net,p,d,f)
   return node
 end
 
+local function splitter_dock(net,e,side)
+  sprite(net.art,e,"light-dock-splitter-"..side,e,side==0 and "object-under" or "higher-object-above")
+end
 local function guide(net,n)
   local e=n.e
   local mask,floor_mask,ways=0,0,{}
@@ -119,9 +125,7 @@ local function guide(net,n)
         floor_mask=floor_mask+bits[d]
       end
       if endpiece.kind==S then
-        local side=opposite(d)
-        sprite(net.art,endpiece.e,"light-dock-splitter-"..side,endpiece.e,
-          side==0 and "object-under" or "higher-object-above")
+        splitter_dock(net,endpiece.e,opposite(d))
       end
     end
   end
@@ -155,15 +159,23 @@ local function guide(net,n)
       end
       sprite(net.art,e,body.."-shadow-"..index,e,"ground-patch-higher",{0,0,0,.46})
       sprite(net.art,e,hardware.terminal(e.name,body,n.outputs[r],index),e,"object")
-      local mask_layer=sprite(net.art,e,body.."-mask-"..index,e,"higher-object-under",e.force.color)
+      -- A collector south of the guide hides the bottom of the casting,
+      -- including its player-coloured enamel and any shared sleeve.
+      local rear_collector=sockets[2] and sockets[2].name==C
+      local mask_layer=sprite(net.art,e,body.."-mask-"..index,e,
+        rear_collector and "object" or "higher-object-under",e.force.color)
       paint.socket(sockets[r],opposite(r),mask_layer)
       for d=0,3 do
         if sockets[d] then
           local low=d%2==1
-          local dock=(low or sockets[d].name==W) and "glass" or "collector"
+          local dock=(low or sockets[d].name==W or sockets[d].name==PRESS) and "glass" or "collector"
           if d~=r and not low then
             sprite(net.art,e,"light-riser-link-shadow-"..d,e,"ground-patch-higher",{0,0,0,.46})
-            sprite(net.art,e,"light-riser-link-"..d,e,d==0 and "object-under" or "higher-object-under")
+            if rear_collector then
+              sprite(net.art,e,"collector-rear-link",{entity=e,offset={0,1/64}},"object")
+            else
+              sprite(net.art,e,"light-riser-link-"..d,e,d==0 and "object-under" or "higher-object-under")
+            end
           end
           sprite(net.art,e,"light-dock-"..dock.."-"..d,e,"higher-object-above")
         end
@@ -197,6 +209,12 @@ function N.pair(n,nodes,overlay,watch)
     if blocked then
       n.reason,n.stop="obstruction",p
       if watch then n.blocker=blocker end
+      -- A ghost-only span has no live watch. Track its first obstruction
+      -- so cancelling a wall ghost can clear the cached prediction too.
+      if blocker and ((overlay and blocker.type=="entity-ghost") or
+          (watch and blocker.to_be_deconstructed())) then
+        planner.remember(blocker,true)
+      end
       return
     end
     if watch and pending then planner.remember(pending) end
@@ -204,11 +222,19 @@ function N.pair(n,nodes,overlay,watch)
   n.reason="pair"
 end
 
+local function tower_window(list,e,d,hue)
+  local grade=grades.by_name[e.name]
+  sprite(list,e,"coupling-bridge-"..grade.purity.."-"..d,
+    {entity=e,offset={0,1/64}},"object",hue)
+end
+
 -- The optical axis is 96 px above the foot in the 64 px/tile render.
 -- The glass sits 12 px from the centre toward the other tower.
 -- On the north-facing head the lid hides the last 10 px of the beam.
 local function span(list,n,hue)
   local e=n.e
+  tower_window(list,e,n.dir,hue)
+  tower_window(list,n.mate,opposite(n.dir),hue)
   local vertical=n.dir%2==0
   local axis=vertical and 2 or 1
   local first=n.dir==axis and e or n.mate
@@ -230,7 +256,7 @@ end
 function N.rebuild(net)
   clear(net.art)
   net.nodes,net.art,net.watch={},{},{}
-  local guides,bridges={},{}
+  local guides,bridges,splitters={},{},{}
   for id,e in pairs(net.members) do
     if not e.valid then net.members[id]=nil
     else
@@ -241,16 +267,14 @@ function N.rebuild(net)
           local q=ports[id]
           net.nodes[key(q)]={e=e,kind=kind,port=true,dir=q.dir,input=id=="input"}
         end
-      elseif kind==REACTOR or kind==BOILER then
+      elseif kind==REACTOR or kind==BOILER or kind==PRESS then
         local d=(direction(e)+1)%4
         for _,side in ipairs{d,opposite(d)} do
           net.nodes[key(shift(p,side,kind==REACTOR and 3 or 2))]={e=e,kind=kind,port=true,dir=side,input=true}
         end
       elseif kind==AMP then
-        local d=direction(e)
-        for i=1,3 do
-          local side=(d+i)%4
-          net.nodes[key(shift(p,side,1))]={e=e,kind=kind,port=true,dir=side,input=i==2}
+        for side=0,3 do
+          net.nodes[key(shift(p,side,1))]={e=e,kind=kind,port=true,dir=side}
         end
       elseif kind==XFORM then
         local d=direction(e)
@@ -269,10 +293,18 @@ function N.rebuild(net)
         net.nodes[key(p)]=n
         if kind==G then guides[#guides+1]=n end
         if kind==B then bridges[#bridges+1]=n end
+        if kind==S then splitters[#splitters+1]=e end
       end
     end
   end
   for _,n in ipairs(guides) do guide(net,n) end
+  -- Adjacent splitters have no guide tile to install their sleeves.
+  for _,e in ipairs(splitters) do
+    for d=0,3 do
+      local next_node=neighbor(net,e.position,d,e.force)
+      if next_node and next_node.kind==S then splitter_dock(net,e,d) end
+    end
+  end
   local air={}
   for _,n in ipairs(bridges) do
     N.pair(n,net.nodes,nil,net.watch)
@@ -323,12 +355,81 @@ local function bridge_status(net,owners)
   end
 end
 
+-- The incident ray fixes the inlet. Only physical connections affect the
+-- share or the electrical load. Keep the remaining faces for the ruler.
+local turns={0,3,1}
+local function outlets(net,leg,e,d,amp)
+  local p,force=e.position,e.force
+  local connected,spare={},{}
+  local mask=0
+  for _,turn in ipairs(turns) do
+    local side=(d+turn)%4
+    local node=neighbor(net,amp and shift(p,side,1) or p,side,force)
+    if node and (node.kind==G or not amp and node.kind==S) then
+      connected[#connected+1]=side
+      mask=mask+bits[side]
+    else
+      spare[#spare+1]=side
+    end
+  end
+  leg.input_side,leg.output_count,leg.output_mask=opposite(d),#connected,mask
+  leg.outputs={connected[1] or false,connected[2] or false,connected[3] or false}
+  for _,side in ipairs(spare) do connected[#connected+1]=side end
+  return connected
+end
+
+-- A splitter has one inlet. If two independent feeds reach it, neither
+-- gets to claim its side branches by being traced first. A collision
+-- between branches of the same tree only stops the colliding branches.
+local function conflict(a,b)
+  if a.source~=b.source then
+    a.conflict,b.conflict=true,true
+    local first,second=a.feed or a,b.feed or b
+    first.conflict,second.conflict=true,true
+    return
+  end
+  -- Follow both arms to their last shared fork. A depth-first walk can
+  -- already have reached a second splitter through the opposite arm.
+  -- Its receivers must go dark, but siblings at the first fork stay lit.
+  while a~=b do
+    if a.depth>=b.depth then a.conflict=true a=a.parent
+    else b.conflict=true b=b.parent end
+  end
+end
+
 -- Each path is one optical leg up to a splitter, an input socket or an
 -- error. After a fork each child inherits distance and the source identity.
-local function trace(net,c,owners,preview)
+local function trace(net,c,owners,preview,waiting)
   local source=c.entity
-  local function walk(p,d,dist,bends,parts,split,visited,band,converted,amplified,needs_guide,cost,step)
-    local leg={tiles={},p=p,band=band,needs_guide=needs_guide}
+  local walk
+  local function fork(leg,sides,p,dist,bends,parts,split,visited,band,converted,amplified,cost,step,feed,grade)
+    local count=leg.output_count
+    local retained,prospective=false,false
+    if grade then
+      leg.split_share,leg.split_purity=grades.split_share(grade,count),grade.purity
+      retained=(split or 1)*leg.split_share
+      prospective=(split or 1)*grades.split_share(grade,count+1)
+    end
+    leg.children={}
+    for i,side in ipairs(sides) do
+      -- Only connected branches can extend the visited set. Let the last
+      -- one reuse the trunk, keeping a long unbranched chain linear.
+      local path,seen=parts,visited
+      if i<count then
+        path,seen={},{}
+        for j,v in ipairs(parts) do path[j]=v end
+        for id in pairs(visited) do seen[id]=true end
+      end
+      local origin=grade and p or shift(p,side,1)
+      local child=walk(origin,side,dist,bends,path,i>count and prospective or retained,seen,
+        band,converted,amplified,i>count,cost,step,feed,leg)
+      if i>count then child.vacant=true end
+      leg.children[i]=child
+    end
+  end
+  walk=function(p,d,dist,bends,parts,split,visited,band,converted,amplified,needs_guide,cost,step,feed,parent)
+    local leg={tiles={},p=p,band=band,entry=d,needs_guide=needs_guide,feed=feed,
+      source=source,parent=parent,depth=parent and parent.depth+1 or 0}
     -- Only sources and active restoration start a fresh measurement. Shell
     -- tiles inside a machine use the fibre fitted to the adjoining port.
     -- Until its first guide exists, show the base estimate to the planner.
@@ -341,6 +442,11 @@ local function trace(net,c,owners,preview)
       leg.direction,leg.dist,leg.bends,leg.split=d,dist,bends,split
       leg.cost,leg.step,leg.purity,leg.pending=cost,step,grades.purity(step),pending
       return leg
+    end
+    local function loop(id)
+      local owner=owners[id]
+      if owner and owner~=leg then conflict(owner,leg) end
+      return stop("loop")
     end
     -- If a guide exhausts the budget exactly, inspect the next tile before
     -- stopping. A red range marker belongs on the first *unreachable* tile.
@@ -358,10 +464,10 @@ local function trace(net,c,owners,preview)
         if not leg.last_guide then return stop("socket") end
         if not n.input then return stop("backward") end
         local id=e.unit_number
-        if visited[id] then return stop("loop") end
+        if visited[id] then return loop(id) end
         visited[id]=true
         if owners[id] then
-          owners[id].conflict,leg.conflict=true,true
+          conflict(owners[id],leg)
           return stop("crossing")
         end
         owners[id]=leg
@@ -372,7 +478,7 @@ local function trace(net,c,owners,preview)
         if selected~="a" and selected~="b" then return stop("switch-power") end
         local output=ports[selected]
         -- A travels straight. B crosses one more internal tile and turns
-        -- once. Neither path resets attenuation, bends or the split budget.
+        -- once. Neither path resets attenuation or bends.
         local inside=selected=="b" and 2 or 1
         dist,cost=dist+inside,cost+inside*step
         if selected=="b" then bends=bends+1 end
@@ -386,10 +492,10 @@ local function trace(net,c,owners,preview)
         leg.branch=selected
         d=output.dir
         local exit={x=output.x,y=output.y}
-        leg.children={walk(exit,d,dist,bends,parts,split,visited,band,converted,amplified,true,cost,step)}
+        leg.children={walk(exit,d,dist,bends,parts,split,visited,band,converted,amplified,true,cost,step,nil,leg)}
         return stop(nil,exit)
       end
-      if n.kind==W or n.kind==XFORM or n.kind==AMP or n.kind==REACTOR or n.kind==BOILER then
+      if n.kind==W or n.kind==PRESS or n.kind==XFORM or n.kind==AMP or n.kind==REACTOR or n.kind==BOILER then
         if not leg.last_guide then return stop("socket") end
         local inside=n.kind==AMP and 2 or n.kind==REACTOR and 4 or 3
         dist,cost=dist+inside,cost+inside*step
@@ -405,41 +511,52 @@ local function trace(net,c,owners,preview)
           -- Keep a weak physical connection visible to the reactor meter.
           -- read_inputs gates electrical generation at the same 30% limit.
         end
-        if power<.30 and (n.kind==W or n.kind==BOILER) then return stop("weak") end
+        if power<threshold and (n.kind==W or n.kind==PRESS or n.kind==BOILER) then return stop("weak") end
         if n.kind==XFORM or n.kind==AMP then
-          if not n.input then return stop("backward") end
-          if n.kind==AMP and amplified then return stop("amplified") end
-          if n.kind==XFORM and converted then return stop("cascade") end
-          local machine
-          if preview then machine=preview.power(e,band,power)
-          else machine=storage.vitrea_converters[e.unit_number] end
-          if not machine then return stop("unpowered") end
-          if not preview then
-            machine.seen=true
-            pump.set(machine,band.nm,power)
+          local function start(sides)
+            local machine
+            if preview then machine=preview.power(e,band,power,leg.output_count)
+            else machine=storage.vitrea_converters[e.unit_number] end
+            if not machine then return stop("unpowered") end
+            if not preview then
+              leg.device=machine
+              pump.set(machine,band.nm,power,leg.output_count)
+            end
+            if machine.disabled then return stop("converter-off") end
+            if not machine.powered then return stop("unpowered") end
+            parts[#parts+1]=e
+            -- Restore each output separately. A downstream collision
+            -- cannot turn a valid amplifier inlet into a second source.
+            if sides then
+              fork(leg,sides,e.position,1,0,parts,false,visited,band,converted,true)
+            else
+              local output=F.bands[machine.nm]
+              leg.children={walk(shift(e.position,d,2),d,2,0,parts,false,visited,output,true,amplified,true,nil,nil,nil,leg)}
+            end
+            return stop()
           end
-          if machine.disabled then return stop("converter-off") end
-          if not machine.powered then return stop("unpowered") end
-          parts[#parts+1]=e
-          -- Restart optical losses, retaining the source and ownership of
-          -- the route. An upstream splitter still consumes the single fork.
-          local next_band=F.bands[machine.nm]
           if n.kind==AMP then
-            local left,right=(d+3)%4,(d+1)%4
-            local other,seen={},{}
-            for i,v in ipairs(parts) do other[i]=v end
-            for k in pairs(visited) do seen[k]=true end
-            -- Each exit starts at its own 100% reference. The two paths
-            -- remain independent but carry the original collector ID.
-            leg.children={
-              walk(shift(e.position,left,1),left,1,0,parts,split and "spent",visited,next_band,converted,true),
-              walk(shift(e.position,right,1),right,1,0,other,split and "spent",seen,next_band,converted,true)}
-          else
-            -- The converter shell is two tiles deep. It still needs a
-            -- guide at the output, including before a passive splitter.
-            leg.children={walk(shift(e.position,d,2),d,2,0,parts,split and "spent",visited,next_band,true,amplified,true)}
+            local id=e.unit_number
+            if visited[id] then return loop(id) end
+            if amplified then return stop("amplified") end
+            -- A second input at the pump invalidates the pump, not the
+            -- independent siblings of the two supply lines. A loop from
+            -- the same tree still blocks both arms back to their fork.
+            local prior=owners[id]
+            if prior then
+              if prior.source==source then conflict(prior,leg)
+              else prior.conflict,leg.conflict=true,true end
+              return stop("crossing")
+            end
+            visited[id],owners[id]=true,leg
+            local sides=outlets(net,leg,e,d,true)
+            if not waiting then return start(sides) end
+            waiting[#waiting+1]={leg=leg,start=start,sides=sides}
+            return stop()
           end
-          return stop()
+          if not n.input then return stop("backward") end
+          if converted then return stop("cascade") end
+          return start()
         end
         leg.hit={id=source.unit_number,machine=e,dir=d,power=power,parts=parts,
           nm=band.nm,bonus=band.bonus,length=dist,cost=cost,step=step,purity=grades.purity(step)}
@@ -462,12 +579,11 @@ local function trace(net,c,owners,preview)
       p=e.position
       leg.p=p
       local id=e.unit_number
-      if visited[id] then return stop("loop") end
+      if visited[id] then return loop(id) end
       visited[id]=true
       if n.kind==G and #n.ways>2 then return stop("junction") end
       if owners[id] and owners[id]~=leg then
-        owners[id].conflict=true
-        leg.conflict=true
+        conflict(owners[id],leg)
         return stop("crossing")
       end
       owners[id]=leg
@@ -494,7 +610,7 @@ local function trace(net,c,owners,preview)
           return stop("range",shift(p,d,beyond))
         end
         local far=n.mate
-        if visited[far.unit_number] then return stop("loop") end
+        if visited[far.unit_number] then return loop(far.unit_number) end
         visited[far.unit_number]=true
         owners[far.unit_number]=leg
         leg.bridge=nil
@@ -506,16 +622,12 @@ local function trace(net,c,owners,preview)
         dist,cost=dist+n.gap,cost+n.gap*step
         leg.last_guide,leg.needs_guide=false,true
       elseif n.kind==S then
-        if split then return stop("split") end
         if cost>=maximum then return stop("range") end
+        local sides=outlets(net,leg,e,d,false)
         leg.splitter=e.unit_number
+        local grade=grades.by_name[grades.name(e)]
         parts[#parts+1]=e
-        local next_parts,seen={},{}
-        for i,v in ipairs(parts) do next_parts[i]=v end
-        for k in pairs(visited) do seen[k]=true end
-        local turn=(1+2*n.dir-d)%4
-        leg.children={walk(p,d,dist,bends,parts,true,visited,band,converted,amplified,nil,cost,step),
-                      walk(p,turn,dist,bends,next_parts,true,seen,band,converted,amplified,nil,cost,step)}
+        fork(leg,sides,p,dist,bends,parts,split,visited,band,converted,amplified,cost,step,feed or leg,grade)
         return stop()
       end
     end
@@ -524,22 +636,129 @@ local function trace(net,c,owners,preview)
   return walk(shift(source.position,c.direction,1),c.direction,1,0,{},false,{},c.band,false)
 end
 
+-- Finish discovering every source before any amplifier can back-feed a
+-- competing inlet. A second amplifier is never allowed on a restored path,
+-- so this pass cannot queue another stage. The planner uses the same order.
+function N.energize(waiting)
+  for _,job in ipairs(waiting) do
+    local leg=job.leg
+    while leg and not leg.conflict do leg=leg.parent end
+    if not leg then job.start(job.sides) end
+  end
+end
+
 -- A break further down the route leaves the first guide lit. An empty
 -- socket, exhausted range or a conflicting leg cannot carry the beam.
 local function carries(leg)
-  return not leg.conflict and leg.tiles[1]~=nil
+  return not leg.conflict and (leg.tiles[1]~=nil or leg.splitter~=nil)
 end
-local function present(c,root)
+-- Both the planner and live rendering use the resolved branches. The
+-- physical count still sets the load if a connected line is obstructed.
+function N.active_mask(leg)
+  local mask,count=0,0
+  if not leg.conflict and not leg.reason and leg.children then
+    for _,child in ipairs(leg.children) do
+      if carries(child) then mask,count=mask+bits[child.entry],count+1 end
+    end
+  end
+  return mask,count
+end
+local outlet_status={[0]="input","single","active","triple"}
+-- The converter has a sight glass in its rear cap. The boiler's rear
+-- window is hidden. Directions here point from the guide to the machine.
+local function inner_window(c,machine,d,hue)
+  local name
+  if machine.name==BOILER and d~=2 then
+    name=d~=0 and direction(machine)==2 and "boiler-reversed-" or "boiler-"
+  elseif machine.name==XFORM then
+    name="converter-"
+  else return end
+  sprite(c.graphics,machine,"coupling-"..name..d,
+    {entity=machine,offset={0,2/64}},"object",hue)
+end
+
+-- Follow the hardware assembled in guide(). A single guide between two
+-- machines has two independent sleeves, even when it has no floor rail.
+local function splitter_glow(c,machine,side,hue)
+  if side~=0 then
+    sprite(c.graphics,machine,"coupling-splitter-"..side,
+      {entity=machine,offset={0,1/64}},"higher-object-above",hue)
+  end
+end
+local function coupling(c,n,machine,d,hue)
+  if not n or n.kind~=G or n.busy then return end
+  if grades.kind(machine.name)==S then return splitter_glow(c,machine,opposite(d),hue) end
+  if not n.docks or not n.docks[d] or n.docks[d]=="flat" then return end
+  inner_window(c,machine,d,hue)
+  local at={entity=n.e,offset={0,1/64}}
+  local layer="higher-object-above"
+  local glass="collector-coupling-"
+  if (machine.name==W or machine.name==PRESS) and d%2==0 then
+    glass="coupling-glassworks-"
+  elseif d==2 then
+    -- The south sleeve sits behind the machine. On a shared guide a
+    -- separate link carries it above the north-facing casting.
+    local shared=n.docks[0] and n.docks[0]~="flat"
+    layer=shared and machine.name~=C and "higher-object-under" or "object"
+    at.offset[2]=2/64
+  end
+  sprite(c.graphics,n.e,glass..d,at,layer,hue)
+  if d==0 then
+    sprite(c.graphics,n.e,"collector-coupling-4",at,"object",hue)
+  end
+end
+local function present(c,root,net)
   local e=c.entity
   local minimum=1
   c.valid,c.blocked,c.hits,c.reasons=0,0,{},{}
   clear(c.graphics or {})
   c.graphics={}
-  local function add(o) c.graphics[#c.graphics+1]=o end
-  local function visit(s)
+  -- The collector's own window stays lit even when the route is broken.
+  if c.fissure then
+    local first=net.nodes[key(shift(e.position,c.direction,2))]
+    coupling(c,first,e,opposite(c.direction),c.band.hue)
+  end
+  local function visit(s,parent)
+    if s.vacant then return end
     local hue=s.band.hue
     local reason=s.conflict and "crossing" or s.reason
     if not s.conflict then
+      if s.device then
+        local m=s.device
+        m.seen=true
+        if m.amplifier then
+          m.input_side=s.input_side
+          local mask,count=N.active_mask(s)
+          m.output_mask,m.outlets=mask,not reason and outlet_status[count] or nil
+        end
+      end
+      -- Each leg has its own wavelength. Reaching an input lights it even
+      -- when the appliance has no power to start the next leg.
+      if parent then
+        coupling(c,s.tiles[1],parent,opposite(s.entry),hue)
+      end
+      if s.splitter then
+        local splitter=net.members[s.splitter]
+        if #s.tiles==0 and parent and grades.kind(parent.name)==S then
+          splitter_glow(c,parent,s.entry,hue)
+          splitter_glow(c,splitter,opposite(s.entry),hue)
+        else
+          coupling(c,s.tiles[#s.tiles],splitter,s.direction,hue)
+        end
+        -- The diagonal etched in the lid is cosmetic. Face the single
+        -- reflected ray when there is one, only on the built machine.
+        if s.outputs and s.output_count<3 then
+          local a,b=s.outputs[1],s.outputs[2]
+          local turn
+          if a==s.direction then turn=b elseif not b then turn=a end
+          if turn and (1+2*direction(splitter)-s.direction)%4~=turn then
+            splitter.direction=(splitter.direction+4)%16
+            paint.sync(splitter,false)
+          end
+        end
+      elseif s.mate and s.mate.kind~=C and s.mate.input~=false then
+        coupling(c,s.tiles[#s.tiles],s.machine,opposite(s.mate.dir),hue)
+      end
       for _,tile in ipairs(s.tiles) do
         if tile.kind==G then
           if tile.elbow then
@@ -564,17 +783,20 @@ local function present(c,root)
       end
     end
     if s.children and not reason then
-      if s.machine and s.machine.name==AMP then
-        local m=storage.vitrea_converters[s.machine.unit_number]
-        local left,right=carries(s.children[1]),carries(s.children[2])
-        m.outlets=left and (right and "active" or "left") or (right and "right" or "input")
-      elseif s.machine and s.machine.name==XFORM then
+      if s.output_count==0 then
+        -- One open end at the splitter, not three phantom consumers.
+        c.blocked=c.blocked+1
+        c.reasons.open=true
+        return
+      end
+      if s.machine and s.machine.name==XFORM then
         local child=s.children[1]
         if child.reason=="socket" and child.pending then
           storage.vitrea_converters[s.machine.unit_number].socket=true
         end
       end
-      for _,child in ipairs(s.children) do visit(child) end
+      local distributor=s.splitter and net.members[s.splitter] or s.machine
+      for _,child in ipairs(s.children) do visit(child,distributor) end
       return
     end
     if s.power then minimum=math.min(minimum,s.power) end
@@ -585,18 +807,13 @@ local function present(c,root)
       c.valid=c.valid+1
       c.hits[#c.hits+1]=s.hit
     end
-    local text=reason and {"vitrea-optics."..reason} or
-      {"vitrea-optics.signal",s.len,math.floor(1000*s.power)/10,s.band.nm,F.signed(s.band.bonus)}
-    s.label=rendering.draw_text{surface=e.surface,forces={e.force},target={s.p.x,s.p.y-.91},
-      text=text,color=reason and {1,.37,.16,1} or hue,scale=.78,alignment="center",only_in_alt_mode=true}
-    add(s.label)
   end
   visit(root)
   c.margin=minimum<1 and math.floor(100*minimum-30) or 0
 end
 
 function N.solve(net,sources)
-  local owners,paths={},{}
+  local owners,paths,waiting={},{},{}
   for id,e in pairs(net.members) do
     if e.valid and e.name==SW then
       local r=storage.vitrea_switches and storage.vitrea_switches[id]
@@ -604,13 +821,17 @@ function N.solve(net,sources)
     end
     if e.valid and (e.name==XFORM or e.name==AMP) then
       local m=storage.vitrea_converters[id]
-      if m then m.seen,m.outlets,m.socket=false,nil,nil end
+      if m then
+        m.seen,m.outlets,m.socket=false,nil,nil
+        if m.amplifier then m.input_side,m.output_mask=nil,0 end
+      end
     end
   end
-  for i,c in ipairs(sources) do paths[i]=trace(net,c,owners) end
+  for i,c in ipairs(sources) do paths[i]=trace(net,c,owners,nil,waiting) end
+  N.energize(waiting)
   bridge_status(net,owners)
   for i,c in ipairs(sources) do
-    present(c,paths[i])
+    present(c,paths[i],net)
     planner.update(c,paths[i])
   end
   for id,e in pairs(net.members) do

@@ -1,13 +1,12 @@
 -- The native resource owns the amount, map marker and drill targeting.
 -- Stationary formations use static sprites and no per-tick searches.
 local planet=require("scripts.world.planet")
+local chart=require("scripts.world.chart-markers")
 local M={events={}}
 local V=defines.events
 local sizes=require("scripts.mining.crystal_sizes")
 local tips=require("scripts.mining.crystal_tips")
 local generate=require("scripts.mining.crystal_groups")
-local preview=require("scripts.mining.crystal-preview")
-preview.register(M.events)
 function M.find(surface,position)
   return surface.find_entity("vitrea-prismatic-crystal",position)
       or surface.find_entity("vitrea-carbonic-crystal",position)
@@ -20,9 +19,33 @@ local function anchor(e,k,shadow)
   return {entity=e,offset={0,-.65*k+(shadow and .06 or 0)}}
 end
 
+-- Older saves can have player-filtered formations and a second miniature
+-- sprite for the builder. Restore only the affected rows, leaving ore
+-- under installed excavators to the machine's own animation.
+local function restore_formations(t)
+  for _,view in pairs(t.views) do
+    for id in pairs(view.near) do
+      local r=t.rows[id]
+      if r then
+        if r.compact and r.compact.valid then r.compact.destroy() end
+        r.compact=nil
+        for _,key in ipairs{"body","shade","label","outline"} do
+          local o=r[key]
+          if o and o.valid then
+            o.players={}
+            o.visible=true
+          end
+        end
+      end
+    end
+  end
+  t.views=nil
+end
+
 function M.init()
   local old=storage.vitrea_deposits
   if old then
+    if old.views then restore_formations(old) end
     -- Render objects persist in saves. No surface scan, ore replacement or
     -- redraw of a crystal already hidden beneath a working Crown Mill.
     if not old.field_variants then
@@ -37,7 +60,6 @@ function M.init()
       old.depth_sorted=true
       old.field_variants=true
     end
-    preview.restore()
     return
   end
   local state={rows={},depth_sorted=true,field_variants=true}
@@ -58,7 +80,7 @@ local function row(e)
   local rows=storage.vitrea_deposits.rows
   local key=script.register_on_object_destroyed(e)
   if not rows[key] then rows[key]={initial=e.amount} end
-  return rows[key]
+  return rows[key],key
 end
 function M.initial(e)
   return row(e).initial
@@ -110,14 +132,13 @@ function M.hide(e)
   if r.shade and r.shade.valid then r.shade.destroy() end
   if r.label and r.label.valid then r.label.destroy() end
   if r.outline and r.outline.valid then r.outline.destroy() end
-  if r.compact and r.compact.valid then r.compact.destroy() end
-  r.compact=nil
   r.body,r.shade,r.label,r.outline=nil,nil,nil,nil
 end
 function M.show(e,variant)
   if not (e and e.valid and sizes.ores[e.name]) then return end
   M.hide(e)
-  local r=row(e)
+  local r,id=row(e)
+  chart.track(e,id)
   local size=M.size(e)
   if variant then r.art=sizes.ores[e.name].."-"..size.key.."-"..variant end
   local body,shade=M.sprites(M.appearance(e),M.stage(e),0)
@@ -133,7 +154,6 @@ function M.show(e,variant)
   end
   r.outline=caption(true,{.045,.028,.08})
   r.label=caption(false,{1,.94,.84})
-  preview.show(e,r)
 end
 M.events[V.on_object_destroyed]=function(ev)
   local s=storage.vitrea_deposits
@@ -156,7 +176,8 @@ end
 function M.tick(ev)
   if not storage.vitrea_deposits then M.init() end
   local t=storage.vitrea_deposits
-  if t.views then preview.tick(ev) end
+  -- A script-only reload can skip on_configuration_changed.
+  if t.views then restore_formations(t) end
   if not t.pending then return end
   for _=1,4 do
     local p=table.remove(t.pending)

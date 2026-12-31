@@ -13,6 +13,8 @@ data:extend{
   -- Fractional stages are relative to each deposit's own initial amount.
   {type="resource",name=ore,icon=icon,icon_size=64,flags={"placeable-neutral"},
     category="vitrea-reef",order="z[vitr]-c",minable=batch(ore,2),
+    -- Keep each formation's native map readout separate from nearby roots.
+    resource_patch_search_radius=1,
     map_color={179,135,237},mining_visualisation_tint={.77,.57,1},
     -- Protect the solid root without broadening the drill's mining target.
     collision_mask={layers={resource=true,is_lower_object=true,transport_belt=true,["vitrea-guide-layer"]=true}},

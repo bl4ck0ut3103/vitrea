@@ -17,11 +17,46 @@ To **run** a Spectrum Reactor, you'll need two natural light sources. [Choose a 
 
 | Plant | Normal quality | What it needs to run |
 |---|---:|---|
-| Solar Kiln | 200 MW | Sunlight and time to charge its heat store |
+| Solar Kiln | Up to 300 MW on any planet | Sunlight or heat stored in the core |
 | Fissure Dynamo (left) | 550 MW | Resonance Crystals. No local fissure needed |
 | Spectrum Reactor (right) | Up to 1.2 GW | Resonance Crystals and two natural beams on Vitrea |
 
-Open a Dynamo or Reactor to compare **Available power** with **Power delivered**. The Solar Kiln shows **Solar input** and **Thermal storage**. A full kiln stores 24 GJ, enough for 120 seconds at 200 MW in darkness. If it runs out before dawn, check how much heat it stored during the day.
+Open any of the three plants to compare **Available power** with **Power delivered**. The blue bar shows how much power the grid drew from this plant over the last ten ticks. A Solar Kiln also shows **Solar input**, **Thermal storage** and how long its charge would last at full load in darkness.
+
+### Solar Kiln
+
+**Photothermal compression** unlocks the Thermal Matrix for your first Light Boiler. Keep that line running. Once you research **Solar Kiln**, feed the matrices to two Glassworks recipes on Vitrea.
+
+| Recipe | Ingredients per craft |
+| --- | --- |
+| Solar Receiver | 5 Thermal Matrices, 3 Concentrator solar panels, 5 electric engine units |
+| Thermal Storage Core | 4 Thermal Matrices, 5 tungsten plates, 20 copper plates, 20 refined concrete, 5 glass |
+| Solar Kiln | 8 Solar Receivers, 6 Thermal Storage Cores, 200 steel plates, 100 copper plates, 30 processing units |
+
+The receivers collect sunlight and the cores store heat for the night. At 550 nm, a normal Glassworks makes all six cores in four crafts (20 seconds) with its built-in productivity bonus. Once the kiln is built, the cores stay inside.
+
+**Rated output** is the most a kiln can deliver to the grid. Quality sets this limit on every planet. **Available power** shows how much the kiln can supply right now from sunlight and stored heat combined.
+
+| Quality | Rated output | Heat storage | Peak solar input on Vitrea |
+|---|---:|---:|---:|
+| Normal | 300 MW | 5 GJ | 132 MW |
+| Uncommon | 390 MW | 6.5 GJ | 171.6 MW |
+| Rare | 480 MW | 8 GJ | 211.2 MW |
+| Epic | 570 MW | 9.5 GJ | 250.8 MW |
+| Legendary | 750 MW | 12.5 GJ | 330 MW |
+
+**Solar input** depends on the planet, time of day and quality. In full sun on Vitrea, a normal kiln collects 132 MW. To supply 300 MW it draws the other 168 MW from storage. Once the core runs dry, output drops to 132 MW. On Vulcanus the same kiln collects 320 MW and can store 20 MW while supplying 300 MW.
+
+| Planet | Local solar power | Peak solar input at normal quality |
+|---|---:|---:|
+| Vulcanus | 400% | 320 MW |
+| Vitrea | 165% | 132 MW |
+| Nauvis | 100% | 80 MW |
+| Gleba | 50% | 40 MW |
+| Fulgora | 20% | 16 MW |
+| Aquilo | 1% | 0.8 MW |
+
+At every quality, a full core supplies rated output for **16.7 seconds** in darkness. Lower loads stretch that reserve. When you [upgrade from 1.1.0](light-network.md#update-an-existing-factory), each existing kiln keeps its stored heat up to the new capacity for its quality.
 
 For smaller outposts, a Concentrator solar panel produces 120 kW in full sun on Nauvis and 198 kW on Vitrea. A Tandem solar panel doubles both figures. A fully charged Pulse accumulator of normal quality supplies 25 MW for 0.8 seconds.
 
@@ -29,7 +64,7 @@ For smaller outposts, a Concentrator solar panel produces 120 kW in full sun on 
 
 Each Spectrum Reactor needs two Resonance Chambers. Use the same light connection for both chambers and for the reactor.
 
-For a continuous supply of chambers, set **five Glassworks to Thermal Matrix, three to Induction Coil and one to Resonance Chamber**. With 550 nm at each of the first eight machines, they supply 30 matrices and 12 coils every 16 seconds on average. That's enough for one chamber craft. Supply one Light collector, 100 prism cores and 4 Cut Diamonds per craft as well.
+For a continuous supply of chambers, set **five Glassworks to Thermal Matrix, three to Induction Coil and one to Resonance Chamber**. With 550 nm at each of the first eight machines, they supply 30 matrices and 12 coils every 16 seconds on average. That's enough for one chamber craft. Supply one Light collector, 100 prism cores, 40 [Crystal Wafers](crystal-mining.md#split-the-crystal-supply) and 4 Cut Diamonds per craft as well.
 
 With a 550 nm beam at the final Glassworks too, each chamber craft takes **16 seconds**. Two cycles give three chambers in **32 seconds** with the built-in productivity bonus. Allow room for spare coils and matrices on the belts. These figures assume normal quality without modules or beacons.
 
@@ -39,11 +74,11 @@ You can switch the same Glassworks from chambers to Resonance Crystals. Any wave
 
 Each craft takes 2 prismatic crystals, 4 prism cores, 1 industrial diamond and 8 glass. Feed the finished crystals into a Dynamo or Reactor by inserter.
 
-Crystals wear as the grid draws power. A normal crystal supplies 66 GJ in a Dynamo or 144 GJ in a Reactor. At their respective full outputs of 550 MW and 1.2 GW, both plants run for two minutes on one crystal. At half load it lasts twice as long.
+Crystals wear as the grid draws power. A normal crystal supplies 66 GJ in a Dynamo or 144 GJ in a Reactor. At normal machine quality, both plants run for two minutes on one normal crystal at full output. At half load it lasts twice as long.
 
 Dismantling a Spectrum Reactor returns its active crystal at the original quality only if the crystal has supplied no power.
 
-Machine quality and crystal quality do different jobs. A legendary Kiln can deliver 500 MW and a legendary Dynamo 1,375 MW. A legendary crystal doubles the energy available from one item. If you upgrade just the Dynamo and use all its extra power, you'll go through your stock faster.
+Machine quality raises peak output. Crystal quality determines how much energy one crystal holds. A legendary Dynamo can supply 1,375 MW. A legendary Spectrum Reactor can supply 3 GW. At those loads, one normal crystal lasts 48 seconds in either machine. A legendary crystal doubles that to 96 seconds.
 
 ## Get full power from a Spectrum Reactor
 
@@ -53,7 +88,17 @@ The finished reactor can run on **any two different natural wavelengths**. The s
 2. Rotate the reactor so its two **opposite** sockets face the incoming guides. Connect each line to the middle of its side. Leave Beam splitters, Amplifying splitters and Wavelength converters off both lines.
 3. Insert a crystal and check the two readings on the power panel. Below 30% on either input, generation stops. The weaker beam limits output until both reach **Full gain per input**.
 
-At normal quality the full-gain threshold is 80%. With both beams above it, 400 and 550 nm give 800 MW. Moving the second line to a 700 nm fissure gives 1.2 GW. If the weaker signal then falls to 60%, you get 60 ÷ 80 = 75% of that output, or 900 MW. A legendary reactor reaches full gain at 65% with the same 1.2 GW ceiling.
+**Rated output** is the most the reactor can generate with 400 nm and 700 nm beams. It has no power reserve. **Available power** follows the two beams and the active crystal. **Power delivered** shows how much the grid actually uses.
+
+| Reactor quality | Full gain per input | Peak output | Peak during a Resonance Storm |
+|---|---:|---:|---:|
+| Normal | 80% | 1.2 GW | 1.5 GW |
+| Uncommon | 77% | 1.56 GW | 1.95 GW |
+| Rare | 74% | 1.92 GW | 2.4 GW |
+| Epic | 71% | 2.28 GW | 2.85 GW |
+| Legendary | 65% | 3 GW | 3.75 GW |
+
+At normal quality, two beams at 80% strength or higher give 800 MW with 400 and 550 nm. Moving the second line to a 700 nm fissure gives 1.2 GW. If the weaker signal then falls to 60%, you get 60 ÷ 80 = 75% of that output, or 900 MW.
 
 ## Route a beam
 
@@ -63,19 +108,35 @@ Open the switch to choose its manual setting. A uses two tiles of range inside t
 
 Follow the glowing groove on the lid to see which outlet is carrying light. The other branch stays dark. If both are dark, check the power and the input first. A **blocked** outlet means light reached the switch but could not enter the first guide on that branch.
 
-For two simultaneous outputs, a passive [Beam splitter](light-network.md#cross-or-split-a-line) sends 50% of the incoming signal to each branch. An **Amplifying splitter** takes light at the rear and starts two full-strength beams from its sides. A **Wavelength converter** starts one full-strength beam from the front. Set its slider, or hover over it and press **Alt + W** to advance by 50 nm. After 700 nm it wraps to 400 nm.
+For up to three simultaneous outputs, a passive [Beam splitter](light-network.md#cross-or-split-a-line) passes part of the incoming signal to each branch. The loss depends on the splitter's fibre grade and whether you connect a third output.
 
-Both powered devices start a fresh range allowance and keep the original collector's identity. Each path can use one converter and one amplifying splitter. To split a converted beam, place a Light guide between the converter's output and the Beam splitter.
+## Restore a beam
 
-The T on the Amplifying splitter shows which guides carry light. Each arm lights up when the beam enters its first guide. Open the splitter to check the two outputs by compass direction. If only one arm is lit, check the guide at the dark socket first. A break farther down the line leaves the section before the break lit.
+Feed one light source into the middle of any side of a **3 × 3 Amplifying splitter**. Connect Light guides to one, two or three of the other sides. The splitter recognises its input without rotation. Each active output starts at **100% strength** with the same wavelength and a fresh distance allowance.
+
+<p align="center"><img src="../images/arc-cradle.png" width="650" alt="A violet 400 nm beam enters the Amplifying splitter from the south. Arcs meet at the central crystal and three lit guides lead west, north and east."></p>
+
+Open the splitter to check the input side, active outputs and power draw. Even a single guide touching a free port can add an output. If a line breaks farther along, the first guide still counts. To save power, disconnect that guide at the splitter.
+
+To change the wavelength, use a **Wavelength converter**. It starts one full-strength beam from the front. Set its slider, or hover over it and press **Alt + W** to advance by 50 nm. After 700 nm it wraps to 400 nm.
+
+A Wavelength converter uses **20 Crystal Wafers**. An Amplifying splitter takes a complete converter and **15 more wafers**, so set aside **35 wafers** to build one from scratch.
+
+Each light path can use one converter and **one Amplifying splitter**. A converter in between won't let you chain two Amplifying splitters. Use passive splitters for further branches. Place a Light guide between the converter's output and the next splitter.
 
 ## Budget for conversion
 
-A converter or amplifying splitter on standby draws **100 MW**. Before efficiency research, a converter keeping or increasing the wavelength starts at 100 MW. Every 50 nm step towards violet doubles that figure. Divide by the arriving signal fraction for inputs at 30% or higher.
+An Amplifying splitter draws **100 MW** in standby without an input or without any connected output. Marking it for deconstruction stops its power draw. With light and at least one output, check the following loads before efficiency research.
 
-For example, converting 550 nm to 450 nm takes two steps. The base draw is 100 × 2 × 2 = 400 MW. At 80% signal the converter needs **500 MW**. An Amplifying splitter starts at 1,000 MW, so the same signal costs **1,250 MW** to split at full strength.
+| Connected outputs | Total power factor | 100% input | 80% input | 50% input |
+|---:|---:|---:|---:|---:|
+| 1 | 100% | 1 GW | 1.25 GW | 2 GW |
+| 2 | 150% | 1.5 GW | 1.875 GW | 3 GW |
+| 3 | 200% | 2 GW | 2.5 GW | 4 GW |
 
-**Below 30%, either device adds a 10–40 GW surcharge.** Check the Light planner's estimated load before you connect it. Shorten the input or upgrade the fibre. Converter efficiency research reduces ordinary demand above 100 MW, but leaves the surcharge in full.
+A Wavelength converter on standby draws **100 MW**. Keeping or increasing the wavelength starts at 100 MW. Every 50 nm step towards violet doubles that figure. Before research, divide by the arriving signal fraction for inputs at 30% or higher. For example, converting 550 nm to 450 nm at 80% input costs 100 × 2 × 2 ÷ 0.8 = **500 MW**.
+
+**Below 30%**, a converter or a single-output amplifier adds a **10–40 GW** surcharge. Converter efficiency research reduces ordinary demand above 100 MW and leaves the surcharge intact. For an Amplifying splitter, multiply the resulting total by the power factor in the table. With three outputs, the surcharge alone can reach **80 GW**. Try the amplifier in exercise 5 of `/vitrea-lessons` to see the effect with your current research.
 
 ## Read the circuit signals
 
@@ -105,7 +166,7 @@ Keep the sensor's `V` on a separate wire from the collector's path count if you 
 
 ## Switch production during a storm
 
-A Resonance Storm lasts 90 seconds every 20 minutes. Nests become 50% more sensitive to vibration. Spectrum Reactors deliver 25% more power for the same crystal wear, up to 1.5 GW.
+A Resonance Storm lasts 90 seconds every 20 minutes. Nests become 50% more sensitive to vibration. Spectrum Reactors deliver 25% more power for the same crystal wear, up to 1.5 GW at normal quality or 3.75 GW at legendary.
 
 To pause crystal growth and make steam during those 90 seconds, share a single beam between a Glassworks and a Light Boiler.
 

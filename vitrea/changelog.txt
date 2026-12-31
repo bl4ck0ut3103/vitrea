@@ -1,4 +1,47 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2026-12-31
+  Breaking changes:
+    - Before updating from 1.1.0, let affected production lines finish their current batches, check backup power and save a copy of your factory.
+    - Diamond Presses need steam at 500 °C or hotter. Disconnect ordinary boilers and flush cooler steam from the press, pipes and tanks. Use a Light Boiler or heat exchanger.
+    - Photothermal compression now requires Tungsten steel as well as Optical processing. Craft a Big mining drill on Vulcanus to unlock Tungsten steel.
+    - Use a Crystal Excavator to mine a violet Prismatic Crystal. The first cut unlocks Crystal crushing, Crystal Wafers and the next research branches. Sulfur and Carbonic Crystals do not count.
+    - Optical science now requires Prismatic extraction and Holmium processing. Ship holmium plates from Fulgora to Vitrea. You can still land and build your first excavator before visiting Fulgora.
+    - Each batch of 4 optical science packs takes 6 Crystal Wafers, 20 glass, 2 prism cores, 2 advanced circuits and 4 holmium plates before productivity. Recycling old packs will not supply wafers or holmium.
+    - Add wafers to production lines for Wavelength converters, Amplifying splitters, Optical radars and Resonance Chambers. Ship wafers to Aquilo for ultra-low-loss preforms.
+    - Solar Kilns at normal quality now store 5 GJ instead of 24 GJ. Existing kilns lose heat above the new capacity. Peak solar input on Nauvis is 80 MW. The 300 MW output limit includes discharge from storage.
+    - Solar Kiln assembly now takes 6 Thermal Storage Cores and 100 copper plates instead of 200 copper plates. Photothermal compression unlocks the Thermal Matrix used in cores and receivers.
+    - Check the guides around both splitters. Any side can now take a beam. A single guide on an unused port counts as another output, even without a receiver. Keep one source per splitter. Leave a gap beside a Diamond Press if a passing guide touches its new light port.
+    - An Amplifying splitter with two outputs now draws 50% more power at the same input. A third output doubles the old draw. This multiplier includes the weak signal surcharge. Check the grid before reconnecting branches.
+  Features:
+    - Set aside whole Prismatic Crystals before crushing them. A Glassworks cuts one crystal and 50 water into 2 Crystal Wafers before productivity.
+    - Feed either splitter from any side without rotating it. Connect one, two or three outputs. You can chain passive Beam splitters. Each path still accepts only one Amplifying splitter.
+    - At 50%, 75%, 95% and 100% fibre purity, a Beam splitter loses 20%, 15%, 12% or 10% per outlet with one or two outputs. Connecting a third raises the loss on every outlet to 25%, 19%, 15% or 11% respectively.
+    - Each Amplifying splitter output starts at 100% strength with the original wavelength. At full input before research, one output costs 1 GW, two cost 1.5 GW and three cost 2 GW. Standby draws 100 MW. Marking it for deconstruction stops the draw.
+    - Upgrade a splitter with one roll of the next fibre grade. Research Beam splitting and the matching fibre technology in either order.
+    - A Diamond Press can take light from either side. The fastest beam at 30% strength or higher changes its speed just as it does in a Glassworks. Without a usable beam the press runs at its usual speed.
+  Graphics:
+    - On the Amplifying splitter, arcs jump between four coils and a central crystal. Follow the glow to see which branches are active.
+    - Each wavelength has seven new fissure shapes with glints deep inside. Existing fissures keep their wavelengths.
+    - The Light collector's dial, lens and glass coupling match the fissure colour. Other optical ports show the incoming or outgoing wavelength, including both sides of a Wavelength converter.
+  Gui:
+    - Map icons distinguish Prismatic, Sulfur and Carbonic Crystals. Hover over the centre of a crystal to see its remaining base yield. Fissure rings show the beam colour. Alt mode adds the wavelength in nanometres.
+    - Press Shift + L on an open end to pin it, then use the same shortcut at the target. For a quick measurement, press Shift + L directly at the target.
+    - The Light planner follows the selected optical device. Alt labels show remaining reach or delivered signal. Inspect a guide before a splitter or converter to check its input.
+    - Check active outputs and losses in the Light planner. Exercise 5 in /vitrea-lessons compares signal strength and power use as you add outputs. Splitter help and controls are also available in German.
+    - The Solar Kiln panel now shows Power delivered. Its blue bar tracks how much electricity the grid draws from that kiln, including power supplied from stored heat.
+    - The landing manifest highlights supplies aboard the selected platform and lists missing optional research for power and defence. You can browse the manifest before building a platform.
+  Changes:
+    - Prism turret flash radius, shooting speed and blind duration upgrades now cost 25% less to research. Each branch costs 750 research units for level 1 and 1,500 for level 2. Upgrades in progress keep their completion percentage.
+    - Existing saves keep completed research. Pending Vitrea research resumes once its prerequisites are met. Cancelling research also clears the request to resume the old queue.
+    - Spectrum Reactors now generate more power at higher machine qualities. With strong 400 nm and 700 nm beams, a legendary reactor supplies up to 3 GW or 3.75 GW during a Resonance Storm. The existing bonus for weaker signals still applies.
+    - Quality increases Solar Kiln output, solar input and storage together, reaching 750 MW and 12.5 GJ at legendary quality. Local sunlight determines how quickly the core charges.
+  Bugfixes:
+    - Inserter arms and held items now pass behind the Diamond Press head.
+    - Solar Kiln ghosts no longer open the power editor. Kilns built from older ghosts no longer inherit unwanted power consumption.
+    - Crystals keep their full size, shadows and Alt labels while placing a Crystal Excavator, a ghost or a blueprint.
+    - Fixed outdated readings after construction, deconstruction, ghost cancellation and converter setting changes. The ruler now accounts for existing guides and their fibre grades.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.0
 Date: 2026-12-29
   Breaking changes:

@@ -1,0 +1,10 @@
+{
+  "technology": [
+    ["vitrea-prism-turret-blind-duration-1", "vitrea-archive-prism-turret-blind-duration-1-prior"],
+    ["vitrea-prism-turret-blind-duration-2", "vitrea-archive-prism-turret-blind-duration-2-prior"],
+    ["vitrea-prism-turret-blind-radius-1", "vitrea-archive-prism-turret-blind-radius-1-prior"],
+    ["vitrea-prism-turret-blind-radius-2", "vitrea-archive-prism-turret-blind-radius-2-prior"],
+    ["vitrea-prism-turret-shooting-speed-1", "vitrea-archive-prism-turret-shooting-speed-1-prior"],
+    ["vitrea-prism-turret-shooting-speed-2", "vitrea-archive-prism-turret-shooting-speed-2-prior"]
+  ]
+}

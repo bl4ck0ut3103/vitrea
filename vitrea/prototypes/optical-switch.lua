@@ -11,7 +11,7 @@ local tech=table.deepcopy(data.raw.technology["vitrea-optical-processing"])
 tech.name=name
 tech.icon,tech.icons,tech.icon_size=art.tech("optical-switch"),nil,512
 tech.order="b[optical-switch]"
-tech.prerequisites={"vitrea-optical-processing","circuit-network"}
+tech.prerequisites={"vitrea-prismatic-extraction","circuit-network"}
 tech.effects={{type="unlock-recipe",recipe=name}}
 tech.unit.count=100
 local function part(n,q) return {type="item",name=n,amount=q} end

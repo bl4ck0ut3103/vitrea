@@ -38,6 +38,29 @@ local function output(row,live,direction)
   row.readout.caption=live and "100%" or "0%"
   row.readout.style.font_color=live and {.48,1,.56} or {1,.62,.35}
 end
+-- Keep the rows in compass order even when the incoming beam changes
+-- sides. Empty and blocked ports do not emit a zero-strength beam.
+local outlets={"vt_gain","vt_secondary","vt_tertiary"}
+local function amplifier(main,m,active,inlet)
+  local count=m.output_count or 0
+  local mask=active and m.output_mask or 0
+  local shown=0
+  inlet.readout.caption=m.input and m.input_side and {"vitrea-planner.side-"..m.input_side} or "—"
+  main.vt_factor.visible=count>0
+  if count>0 then main.vt_factor.readout.caption=string.format("%d%%",pump.factor(count)*100) end
+  for side=0,3 do
+    if bit32.btest(mask,2^side) then
+      shown=shown+1
+      local row=main[outlets[shown]]
+      row.visible=true
+      output(row,true,side)
+    end
+  end
+  for i=shown+1,3 do main[outlets[i]].visible=false end
+  if not m.input then return false,{"vitrea-tuning.amp-standby"} end
+  if count==0 then return false,{"vitrea-tuning.input-only"} end
+  return shown>0,{"vitrea-tuning.amp-count",shown}
+end
 -- The active view can be remote while the character stays on another planet.
 local function accessible(p,m)
   return m and m.entity.valid and m.entity.force==p.force and m.entity.surface==p.surface
@@ -47,8 +70,10 @@ local function update(p,m)
   if not (gui and gui==p.opened and accessible(p,m)) then close(p) return end
   local b=F.bands[m.nm]
   local main=gui.main
-  local active=m.input and m.powered
-  local weak=not m.disabled and m.strength and m.strength<.30
+  local removing=m.amplifier and m.entity.to_be_deconstructed()
+  local active=not removing and m.input and m.powered
+  local count=m.amplifier and (m.output_count or 0) or nil
+  local weak=not removing and not m.disabled and count~=0 and m.strength and m.strength<.30
   local input=m.input
   local signal=m.strength or 0
   local lvl=pump.level(m.entity.force)
@@ -64,15 +89,14 @@ local function update(p,m)
       m.command and "vitrea-switch.circuit" or "vitrea-switch.manual",m.manual}
     main.vt_control.readout.tooltip={"vitrea-switch.tuning-help"}
   end
-  local condition=active and "active" or "standby"
+  local condition={"vitrea-tuning."..(active and "active" or "standby")}
   if m.amplifier then
-    local dir=math.floor((m.entity.direction+2)/4)%4
-    local left=active and (m.outlets=="active" or m.outlets=="left")
-    local right=active and (m.outlets=="active" or m.outlets=="right")
-    output(main.vt_gain,left,(dir+3)%4)
-    output(main.vt_secondary,right,(dir+1)%4)
-    if active and not (left and right) then condition=(left or right) and "single" or "input-only" end
-    active=left or right
+    -- A same-version save may restore the old two-output window without
+    -- firing on_configuration_changed. Retire that window on first access.
+    local inlet=main.vt_inlet
+    if not inlet then close(p) return end
+    active,condition=amplifier(main,m,active,inlet)
+    if removing then main.vt_factor.visible=false end
   else
     output(main.vt_gain,active)
   end
@@ -86,13 +110,15 @@ local function update(p,m)
   main.warning.visible=weak or false
   if weak then
     main.warning.caption={"vitrea-tuning.weak",pump.weak_percent(signal),
-      string.format("%.2f",pump.surcharge(signal)/1000)}
+      string.format("%.2f",pump.surcharge(signal,count)/1000)}
     main.vt_input.readout.caption={"vitrea-tuning.strength",input,pump.weak_percent(signal)}
   end
-  main.condition.caption=m.disabled and {"vitrea-switch.converter-off"} or
+  main.condition.caption=removing and {"vitrea-power.paused"} or
+    m.disabled and {"vitrea-switch.converter-off"} or
     not m.powered and {"vitrea-tuning.shortage",string.format("%.1f",m.mw or 100)}
-    or {"vitrea-tuning."..condition}
-  main.condition.style.font_color=not m.powered and {1,.46,.32} or active and {.52,.95,.48} or {.96,.77,.38}
+    or condition
+  main.condition.style.font_color=not removing and not m.powered and {1,.46,.32}
+    or active and {.52,.95,.48} or {.96,.77,.38}
 end
 function M.open(p,e)
   local m=storage.vitrea_converters[e.unit_number]
@@ -118,6 +144,7 @@ function M.open(p,e)
   warn.style.width=335
   warn.style.font="default-bold"
   warn.style.font_color={1,.61,.20}
+  if m.amplifier then line(main,"inlet","amp-input") end
   line(main,"input")
   line(main,"loss")
   main.add{type="line"}
@@ -140,11 +167,13 @@ function M.open(p,e)
   line(main,"gain")
   if m.amplifier then
     line(main,"secondary","gain")
+    line(main,"tertiary","gain")
   end
   line(main,"reach")
   line(main,"speed")
   line(main,"decay")
   main.add{type="line"}
+  if m.amplifier then line(main,"factor","amp-factor") end
   line(main,"load")
   line(main,"reduction")
   local hint=main.add{type="label",caption={m.amplifier and "vitrea-tuning.pair" or "vitrea-switch.converter-hint"},tooltip={m.amplifier and "vitrea-amplifier.guide" or "vitrea-switch.tuning-help"}}
@@ -167,7 +196,7 @@ M.events[V.on_gui_opened]=function(ev)
   if e.name=="vitrea-wavelength-converter" or e.name=="vitrea-amplifying-splitter" then
     M.open(game.get_player(ev.player_index),e)
   elseif e.name=="vitrea-light-collector" or fibre.kind(e.name)=="vitrea-light-bridge"
-      or e.name=="vitrea-beam-splitter" or e.name=="vitrea-mirror" then
+      or fibre.kind(e.name)=="vitrea-beam-splitter" or e.name=="vitrea-mirror" then
     -- Hide the internal constant combinator without blocking R / Shift+R.
     game.get_player(ev.player_index).opened=nil
   end

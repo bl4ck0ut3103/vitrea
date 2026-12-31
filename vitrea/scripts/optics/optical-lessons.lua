@@ -7,14 +7,18 @@ local spectral=require("scripts.world.fissures")
 local L={}
 local amber,teal,muted={1,.72,.36},{.58,.96,.78},{.78,.81,.85}
 local topics={"light-guide","light-bridge","wavelength-converter","optical-switch","beam-splitter","light-guide"}
--- Start the splitter exercise one tile beyond the receiver threshold.
-local split_limit=budget.measure(600,0,0,true).limit
+-- At 500 tiles the 700 nm line is in range, but the first splitter leaves
+-- both receivers below 30%. A single upgrade restores both branches.
+local split_distance=500
 local function setup(s)
   if not s.lesson then s.lesson=1 end
   if not s.exercise then
-    s.exercise={nm=400,distance=s.lesson==5 and split_limit+1 or 13,bends=0,split=false,channels={},input=50,output=550,
+    s.exercise={nm=400,distance=s.lesson==5 and split_distance or 13,bends=0,split=false,channels={},input=50,output=550,
       front=50,back=50,automatic=false,charge=81,manual="a",signal=0}
   end
+  s.exercise.splitter=s.exercise.splitter or 50
+  s.exercise.outputs=s.exercise.outputs or 2
+  s.exercise.amp_input=s.exercise.amp_input or 100
   return s.exercise
 end
 function L.mixed(front,back)
@@ -36,15 +40,24 @@ function L.act(p,state,a,value,e)
   if a=="topic" then
     state.lesson=e.selected_index
     if state.lesson==2 then z.distance=13
-    elseif state.lesson==5 then z.distance,z.bends=split_limit+1,0 end
+    elseif state.lesson==5 then
+      z.distance,z.bends,z.splitter=split_distance,0,50
+      z.outputs,z.amp,z.amp_input=2,false,100
+    end
   elseif a=="reset" then state.exercise=nil
   elseif a=="fact" then
-    local obj=prototypes.entity["vitrea-"..topics[state.lesson]]
+    local name=state.lesson==5 and grades.by_purity[z.splitter].splitter or "vitrea-"..topics[state.lesson]
+    if state.lesson==5 and z.amp then name="vitrea-amplifying-splitter" end
+    local obj=prototypes.entity[name]
     if obj then p.open_factoriopedia_gui(obj) end
     return false
   elseif a=="segment" then z.channels[value]=not z.channels[value]
   elseif a=="auto" then z.automatic=not z.automatic
   elseif a=="split" then z.split=not z.split
+  elseif a=="splitter" and grades.by_purity[value] then z.splitter=value
+  elseif a=="amp" then z.amp=not z.amp
+  elseif a=="outputs" and (value==1 or value==2 or value==3) then z.outputs=value
+  elseif a=="amp_input" then z.amp_input=value
   elseif a=="nm" or a=="output" or a=="distance" or a=="bends" or a=="input" or a=="manual" or
          a=="front" or a=="back" or a=="charge" or a=="signal" then z[a]=value
   else return false end
@@ -70,7 +83,8 @@ function L.draw(p,state,box,w,ui)
   ui.select(head,"topic",options,state.lesson,math.max(172,w-150))
   ui.button(head,"reset","reset")
   local n=state.lesson
-  if n==5 then line("task5",amber,split_limit+1)
+  if n==5 and z.amp then line("task-amp",amber)
+  elseif n==5 then line("task5",amber,split_distance)
   else line("task"..n,amber) end
   if n==1 then
     local grid=box.add{type="table",column_count=5}
@@ -138,13 +152,30 @@ function L.draw(p,state,box,w,ui)
     line("route-"..selected,teal)
     line(z.signal==1 and z.manual=="a" and "switch-ok" or "switch-rule",muted)
   elseif n==5 then
-    choices("distance",{12,32,48,split_limit,split_limit+1})
-    line("elbows",muted)
-    choices("bends",{0,1,2,4})
-    local leg=budget.measure(600,z.distance,z.bends,true)
-    line("two-legs",leg.usable and teal or amber,string.format("%.3f",100*leg.power))
-    line(leg.weak and "dim" or "branches",leg.usable and teal or amber)
-    line("split-note",muted)
+    ui.button(box,"amp-mode","amp",nil,z.amp)
+    line("outputs",muted)
+    choices("outputs",{1,2,3})
+    if z.amp then
+      line("strength",muted)
+      choices("amp_input",{20,29,30,50,80,100})
+      local mw=pump.amplifier(z.amp_input/100,pump.level(p.force),z.outputs)
+      line("amp-load",z.amp_input<30 and amber or teal,
+        string.format("%.0f",pump.factor(z.outputs)*100),string.format("%.1f",mw))
+      if z.amp_input<30 then line("surcharge",amber) end
+      line("amp-help",muted)
+    else
+      line("split-grade",muted)
+      choices("splitter",{50,75,95,100})
+      local share=grades.split_share(z.splitter,z.outputs)
+      line("split-note",muted,string.format("%.0f",100*share),string.format("%.1f",80*share))
+      line("centres",muted)
+      choices("distance",{48,192,480,split_distance,512})
+      line("elbows",muted)
+      choices("bends",{0,1,2,4})
+      local leg=budget.measure(700,z.distance,z.bends,share)
+      line("receiver-strength",leg.usable and teal or amber,string.format("%.3f",100*leg.power))
+      line(leg.beyond and "far" or leg.weak and "dim" or "branches",leg.usable and teal or amber)
+    end
   else
     line("first-grade",muted)
     choices("front",{50,75,95,100})

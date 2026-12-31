@@ -54,7 +54,8 @@ local recipe={
     {type="item",name="quantum-processor",amount=50},
     {type="item",name="superconductor",amount=100},
     {type="item",name="tungsten-plate",amount=200},
-    {type="item",name="vitrea-prism-core",amount=200}
+    {type="item",name="vitrea-prism-core",amount=200},
+    {type="item",name="vitrea-crystal-wafer",amount=20}
   },
   results={{type="item",name=id,amount=1}}
 }

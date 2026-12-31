@@ -18,13 +18,11 @@ local function cells(e)
   if name==switch.name then
     local q=switch.ports(e)
     return {grid.key(q.input),grid.key(q.a),grid.key(q.b)}
-  elseif name=="vitrea-spectrum-reactor" or name=="vitrea-light-boiler" then
-    local offset=step[(grid.direction(e)+1)%4]*(name=="vitrea-light-boiler" and 2 or 3)
+  elseif name=="vitrea-spectrum-reactor" or name=="vitrea-light-boiler" or name=="vitrea-diamond-press" then
+    local offset=step[(grid.direction(e)+1)%4]*(name=="vitrea-spectrum-reactor" and 3 or 2)
     return {k-offset,k+offset}
   elseif name=="vitrea-amplifying-splitter" then
-    local offset=step[grid.direction(e)]
-    local sides=math.abs(offset)==1 and stride or 1
-    return {k-offset,k-sides,k+sides}
+    return {k-1,k+stride,k+1,k-stride}
   elseif name=="vitrea-wavelength-converter" then
     local offset=step[grid.direction(e)]*2
     return {k-offset,k+offset}
@@ -62,7 +60,9 @@ local function interrupt(part,id)
       local c=s.sources[member]
       if c then
         for _,p in ipairs(c.plans or {}) do
-          if p.kind=="vitrea-glassworks" and not p.reason then paths[#paths+1]=p end
+          if (p.kind=="vitrea-glassworks" or p.kind=="vitrea-diamond-press") and not p.reason then
+            paths[#paths+1]=p
+          end
         end
       end
     end
@@ -188,7 +188,8 @@ function I.queue(map,e,remove)
   -- a span in a different network. Invalidate those spans on both build
   -- and removal without merging their signal graphs.
   if next(map.watch) and (not route.member[e.name] or e.name==switch.name or
-      e.name=="vitrea-spectrum-reactor" or e.name=="vitrea-light-boiler" or e.name=="vitrea-light-collector" or e.name=="vitrea-glassworks" or e.name=="vitrea-wavelength-converter" or e.name=="vitrea-amplifying-splitter") then
+      e.name=="vitrea-spectrum-reactor" or e.name=="vitrea-light-boiler" or e.name=="vitrea-diamond-press" or
+      e.name=="vitrea-light-collector" or e.name=="vitrea-glassworks" or e.name=="vitrea-wavelength-converter" or e.name=="vitrea-amplifying-splitter") then
     I.area(map,e.bounding_box,0,0)
   end
   if route.member[e.name] then

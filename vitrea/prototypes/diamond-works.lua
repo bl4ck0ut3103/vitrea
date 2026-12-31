@@ -37,6 +37,9 @@ local function building(key, category, hp, power, boiler)
   -- frame per tick. Keep the impeller at 0.7 degrees per tick.
   local rate = boiler and (2 * .7 * 229 / 160) or 2
   local animation, work, heat = {}, {}, {}
+  -- The rear crosshead stands in front of the north inserter even while
+  -- stopped. Keep the low casing, steam connection and shadows below it.
+  local head = {always_draw=true, render_layer="above-inserters", secondary_draw_order=-1}
   local body_sheet = boiler and "roadmap/ports-boiler/body" or "industry/" .. key
   local shadow_sheet = boiler and "roadmap/ports-boiler/shadow" or key .. "-shadow"
   for i, face in ipairs({"north","east","south","west"}) do
@@ -54,6 +57,14 @@ local function building(key, category, hp, power, boiler)
       scale = .5, shift = {2.5, 0}, draw_as_shadow = true, repeat_count = #sequence, animation_speed = rate
     }
     animation[face] = {layers = {body, shade}}
+    if not boiler then
+      -- Reuse the upper 224 x 160 window of the stationary render. Its
+      -- centre is 172 source pixels above the anchor at 64 pixels/tile.
+      head[face .. "_animation"] = {
+        filename=body.filename, x=body.x+112, y=32, width=224, height=160,
+        scale=.5, shift={0,-172/64}
+      }
+    end
     work[face .. "_animation"] = {
       filename = assets .. "industry/" .. key .. "-run" .. suffix,
       width = boiler and 112 or 176, height = boiler and 96 or 272, scale = .5,
@@ -86,6 +97,12 @@ local function building(key, category, hp, power, boiler)
     intensity = boiler and .58 or .41, size = boiler and 7 or 6,
     color = {r = 1, g = .58, b = .21}
   }}
+  local visuals = {work, heat, lamps}
+  if not boiler then
+    work.render_layer = head.render_layer
+    heat.render_layer, heat.secondary_draw_order = head.render_layer, 1
+    table.insert(visuals, 1, head)
+  end
   data:extend{{
     type = "assembling-machine", name = name, icon = "__vitrea__/icons/" .. key .. ".png", icon_size = 64,
     flags = {"placeable-player","player-creation"}, minable = {mining_time = .5, result = name},
@@ -99,12 +116,12 @@ local function building(key, category, hp, power, boiler)
     energy_source = {type = "electric", usage_priority = "secondary-input",
       emissions_per_minute = {pollution = boiler and 1 or 5}},
     module_slots = boiler and 2 or 4, energy_usage = power,
-    effect_receiver = {speed_limits = {low = boiler and -.9 or -.8, high = 1000}},
+    effect_receiver = {speed_limits = {low = -.9, high = 1000}},
     allowed_effects = boiler and {"speed","consumption","pollution"} or
         {"speed","consumption","productivity","pollution","quality"},
     circuit_wire_max_distance = 9,
     circuit_connector = table.deepcopy(data.raw["assembling-machine"]["assembling-machine-3"].circuit_connector),
-    graphics_set = {animation = animation, working_visualisations = {work, heat, lamps}},
+    graphics_set = {animation = animation, working_visualisations = visuals},
     match_animation_speed_to_activity = true, animation_random_start_frame = false,
     icon_draw_specification = {shift = {0, -.35}, scale = 1.2},
     fluid_boxes = fluid, fluid_boxes_off_when_no_fluid_recipe = false, working_sound = working

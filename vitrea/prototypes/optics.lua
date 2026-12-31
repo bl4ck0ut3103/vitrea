@@ -208,7 +208,39 @@ for i=0,3 do
   wheel.shift={(disc[1]-144)/64,(disc[2]-144)/64-.5625}
   wheel.type,wheel.name="animation","vitrea-light-collector-disc-"..i
   wheel.frame_count,wheel.line_length,wheel.animation_speed=60,10,1
-  data:extend{wheel}
+  -- The three shutters expose the same windows every third of a turn.
+  -- The mask only covers the upper dial, even on the tall south sheet.
+  local filter=sprite(collector_sheet.."spectrum",56,0)
+  filter.height,filter.y=48,i*2*48
+  local dial_y=disc[2]-disc[3]/2+32
+  filter.shift={(disc[1]-144)/64,(dial_y-144-1)/64-.5625}
+  filter.draw_as_glow=true
+  -- The stationary model parks halfway between two animation frames.
+  -- Its four matching windows occupy the last row of the same sheet.
+  local idle=table.deepcopy(filter)
+  idle.type,idle.name="sprite","vitrea-light-collector-filter-idle-"..i
+  idle.x,idle.y=i*filter.width,8*filter.height
+  filter.type,filter.name="animation","vitrea-light-collector-filter-"..i
+  filter.frame_count,filter.line_length,filter.animation_speed=20,10,1
+  data:extend{wheel,filter,idle}
+end
+-- The rear of the barrel hides the north-facing lens. East and west use
+-- the smaller inspection lenses on the sides of the collector.
+for i,centre in ipairs{{233,180},{144,186},{55,180}} do
+  local lens=sprite(collector_sheet.."outlet",64,0)
+  lens.height=48
+  lens.shift={(centre[1]-144)/64,(centre[2]-144-1)/64-.5625}
+  lens.draw_as_glow=true
+  lens.name="vitrea-light-collector-outlet-"..i
+  if i==2 then
+    -- Match the pulse of the south-facing pupil in the 60-frame rotor sheet.
+    local pulse=table.deepcopy(lens)
+    pulse.type="animation"
+    pulse.frame_count,pulse.line_length,pulse.animation_speed=60,10,1
+    data:extend{pulse}
+  end
+  lens.type,lens.x,lens.y="sprite",(i-1)*lens.width,6*lens.height
+  data:extend{lens}
 end
 panel.fast_replaceable_group="solar-panel"
 
@@ -351,6 +383,60 @@ for dir=0,3 do
       if suffix=="-mask" then piece.flags={"mask"} end
       data:extend{piece}
     end
+  end
+end
+
+-- Raised end fittings are anchored on the guide, facing the machine.
+-- Sort the shared rear sleeve between the casting and its glass, all
+-- behind the collector. Cancel the render offsets in the sprite shifts.
+local link=sprite("light-riser-link",160,.625+1/64)
+link.x,link.type,link.name=2*link.width,"sprite","vitrea-collector-rear-link"
+data:extend{link}
+-- The last cell is the second quartz window above the raised guide head.
+for i,centre in ipairs{{0,-110},{28,0},{0,-20,2},{-28,0},{0,-70}} do
+  local glass=sprite(collector_sheet.."coupling",32,0)
+  glass.type,glass.name="sprite","vitrea-collector-coupling-"..(i-1)
+  glass.x=(i-1)*glass.width
+  glass.shift={centre[1]/64,(centre[2]-(centre[3] or 1))/64}
+  glass.draw_as_glow=true
+  data:extend{glass}
+end
+
+-- The first row contains the small sleeves, the rest are 96 px cells.
+-- Compensate for the sort offsets used to place the glass over its frame.
+local function window(name,col,row,x,y,offset)
+  local size=row==0 and 48 or 96
+  local glass=sprite("optical-couplings",size,0)
+  glass.type,glass.name="sprite","vitrea-coupling-"..name
+  glass.x,glass.y=col*size,row==0 and 0 or row*96-48
+  glass.shift={x/64,(y-offset)/64}
+  glass.draw_as_glow=true
+  data:extend{glass}
+end
+-- The Glassworks has longer vertical sockets. The other appliances share
+-- the collector fittings. Splitter sleeves are centred on the splitter
+-- itself, with the north window completely hidden behind the housing.
+for i,cell in ipairs{
+  {"glassworks-0",0,-96},{"glassworks-2",0,-21},
+  {"splitter-1",35,-26},{"splitter-2",0,14},{"splitter-3",-35,-26}
+} do
+  window(cell[1],i-1,0,cell[2],cell[3],1)
+end
+-- The converter's small rear window fits beside the sleeves on row 0.
+window("converter-2",5,0,0,-185,2)
+-- The boiler's pipes hide different parts of its sight glass when reversed.
+for i,d in ipairs{1,3} do
+  local x=d==1 and -120 or 120
+  window("boiler-"..d,i-1,1,x,-28,2)
+  window("boiler-reversed-"..d,i+1,1,x,-28,2)
+  window("converter-"..d,i,2,x,-28,2)
+end
+window("boiler-0",0,2,0,62,2)
+window("converter-0",3,2,0,62,2)
+-- Each bridge grade leaves a different amount of glass between the rings.
+for i,grade in ipairs(require("shared.fibre-grades").list) do
+  for d=0,3 do
+    window("bridge-"..grade.purity.."-"..d,d,i+2,0,d==2 and -56 or -16,1)
   end
 end
 

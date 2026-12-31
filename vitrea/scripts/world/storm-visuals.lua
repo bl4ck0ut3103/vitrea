@@ -42,13 +42,13 @@ local function sand(scene,tick,strength)
     end
   end
 end
-local function source(e,id,index)
+local function source(e,id)
   if e.name==sites[4] then
     local r=storage.vitrea_fissures and storage.vitrea_fissures[id]
     return r and r.glow,true
   end
   local d=storage.vitrea_deposits
-  if not d or (d.views and d.views[index]) then return end
+  if not d then return end
   local r=d.rows[id]
   return r and r.body,false
 end
@@ -58,11 +58,11 @@ function M.scene(s,p,centre,w,h,tick)
   local x,y=centre.x,centre.y
   local index=p and p.index or 0
   local scene={s=s,x=x,y=y,w=w,h=h,users=users,glows={},flashes={},sites={},
-    seed=index*71357+93419,index=index,created=tick}
+    seed=index*71357+93419,created=tick}
   local found=s.find_entities_filtered{name=sites,area={{x-w/2-2,y-h/2-2},{x+w/2+2,y+h/2+4}},limit=24}
   for _,e in ipairs(found) do
     local id=script.register_on_object_destroyed(e)
-    local ref,fault=source(e,id,index)
+    local ref,fault=source(e,id)
     if ref and ref.valid and ref.visible then
       local pos=e.position
       local phase=math.floor(pos.x+pos.y*.43)
@@ -83,7 +83,7 @@ function M.animate(scene,tick,strength)
   end
   for _,v in ipairs(scene.sites) do
     if v.fx.valid then
-      if not (v.e.valid and v.ref.valid and v.ref.visible and source(v.e,v.id,scene.index)==v.ref) then
+      if not (v.e.valid and v.ref.valid and v.ref.visible and source(v.e,v.id)==v.ref) then
         v.fx.destroy()
       else
         local pulse=(.5+.5*math.sin((tick-v.phase)*tau/159))^2
@@ -133,7 +133,7 @@ function M.tick(ev)
   end
 end
 for _,id in ipairs{V.on_player_left_game,V.on_pre_player_removed,V.on_player_changed_surface,
-  V.on_player_cursor_stack_changed,V.on_player_controller_changed} do
+  V.on_player_controller_changed} do
   M.events[id]=function(ev) discard(ev.player_index) end
 end
 M.events[V.on_entity_died]=function(ev)

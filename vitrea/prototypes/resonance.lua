@@ -66,7 +66,7 @@ local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemica
 local insulation={type="technology",name=first,
   icons=badged_icons(data.raw.technology.concrete,tech_tint,
     {icon="__vitrea__/icons/industrial-diamond.png",icon_size=64,scale=1,shift={-32,-32}}),
-  prerequisites={optical,"vitrea-crystal-excavator","concrete","production-science-pack","utility-science-pack"},
+  prerequisites={optical,"vitrea-prismatic-extraction","concrete","production-science-pack","utility-science-pack"},
   effects={{type="unlock-recipe",recipe=id}},unit={count=750,time=60,ingredients=packs}}
 local drill=data.raw.technology["vitrea-crystal-excavator"]
 local suppression={type="technology",name="vitrea-resonance-suppression",

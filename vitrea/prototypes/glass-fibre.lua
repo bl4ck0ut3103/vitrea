@@ -1,6 +1,8 @@
 -- Four independent optical grades. Engine qualities, module effects and
 -- thermal processing are applied to each actual item rather than its index.
 local prefix="vitrea-"
+local grades=require("shared.fibre-grades").list
+local badge=require("prototypes.recipe-icons")
 local glass="vitrea-glassworking"
 local home={{property="vitrea",min=1,max=1}}
 local cryo={{property="pressure",min=300,max=300}}
@@ -28,11 +30,15 @@ local function intermediate(id,order,weight,stack,origin)
   item.factoriopedia_description={"item-description."..item.name}
   data:extend{item}
 end
-local function track(id,base_name,grade)
+local function track(id,base_name,grade,spool)
   local source=data.raw.item[prefix..base_name]
   local item=grade==1 and source or table.deepcopy(source)
   item.name,item.place_result=prefix..id,prefix..id
-  item.icon,item.icons,item.icon_size=icon(id),nil,64
+  if spool then
+    item.icon,item.icons,item.icon_size=nil,badge(source.name,prefix..spool),nil
+  else
+    item.icon,item.icons,item.icon_size=icon(id),nil,64
+  end
   if grade>1 then
     item.order=source.order.."-"..grade
     item.localised_description={"entity-description."..item.name}
@@ -87,7 +93,7 @@ cold.ignored_by_stats=200
 local hot=fluid("fluoroketone-hot",200)
 hot.temperature,hot.ignored_by_stats,hot.ignored_by_productivity=180,200,200
 local last="ultra-low-loss-preform"
-local refined=produce(last,120,{part("optical-preform",8),fluid("fluorine",100),cold},1,cryo)
+local refined=produce(last,120,{part("optical-preform",8),part("crystal-wafer",5),fluid("fluorine",100),cold},1,cryo)
 refined.results[2]=hot
 refined.categories={"cryogenics"}
 refined.main_product=prefix..last
@@ -112,10 +118,21 @@ for grade,stage in ipairs(tiers) do
   r.results={part(rail,5)}
   r.allow_quality,r.allow_productivity=true,false
   if grade>1 then
+    -- The two branches can finish in either order. The force-specific
+    -- unlock lives in scripts/optics/splitter-research.lua.
+    local splitter=key.."beam-splitter"
+    track(splitter,"beam-splitter",grade,spool)
     data:extend{r,{type="recipe",name=prefix..bridge,enabled=false,energy_required=3,
       ingredients={part(rail,2),part("mirror",2),product("steel-plate",2)},
-      results={part(bridge,2)},allow_quality=true,allow_productivity=false}}
+      results={part(bridge,2)},allow_quality=true,allow_productivity=false},
+      {type="recipe",name=grades[grade].splitter,enabled=false,energy_required=4,
+       alternative_unlock_methods={grades[1].splitter_research,grades[grade].splitter_research},
+       ingredients={product(grades[grade-1].splitter,1),part(spool,1)},
+       results={part(splitter,1)},allow_quality=true,allow_productivity=false}}
     for _,id in ipairs{stock,spool,rail,bridge} do effects[#effects+1]=unlock(id) end
+    effects[#effects+1]={type="nothing",use_icon_overlay_constant=false,
+      icons=table.deepcopy(data.raw.item[grades[grade].splitter].icons),
+      effect_description={"vitrea-fibre.splitter-upgrade",{"item-name."..grades[grade].splitter}}}
   else
     -- The base Guide and Bridge already belong to Optical processing.
     effects[#effects+1]=unlock(spool)

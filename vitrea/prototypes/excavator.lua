@@ -45,7 +45,16 @@ for _,sheet in ipairs{"factory","large","medium","small"} do
     local base=name:gsub("%-flip$","")
     if views[base] then
       local body=name==base and foundation or reflected
-      body[views[base]]=anchor_layer(p,"base",base=="base-2")
+      -- Factorio draws the cursor over the entire world. Let the ore show
+      -- through the deck, then fit the solid deck when the drill is built.
+      p=anchor_layer(p,"base",base=="base-2")
+      local preview=table.deepcopy(p)
+      for _,layer in ipairs(preview.layers) do layer.tint={.32,.32,.32,.32} end
+      body[views[base]]=preview
+      -- Cancel the one-pixel sorting offset beneath the moving parts.
+      for _,layer in ipairs(p.layers) do layer.shift[2]=layer.shift[2]+1/64 end
+      p.type,p.name="sprite",id.."-"..name
+      data:extend{p}
     else
       local kind=base:match("^[a-z]+")
       if kind=="paint" then p.flags={"mask"} end
@@ -57,6 +66,12 @@ for _,sheet in ipairs{"factory","large","medium","small"} do
     end
   end
 end
+-- The same near rail sits in front of the formation on both a blueprint
+-- and a built mill. Keep it separate from the deck behind the crystal.
+local rail=table.deepcopy(data.raw.sprite[id.."-race"])
+rail.name,rail.type=nil,nil
+local rim={always_draw=true,render_layer="higher-object-under"}
+for _,face in pairs(views) do rim[face]=rail end
 -- Limit nearby simultaneous mills to one of each mechanical transient.
 -- The subdued continuous motor remains tied to native drill activity.
 local function sound(filename,volume)
@@ -99,8 +114,7 @@ for i,colour in ipairs{{.66,.46,1},{.45,.75,1},{.85,.78,1}} do
     data:extend{other}
   end
 end
--- Factorio places the complete foundation and plays its normal large
--- machine sound. The moving parts attach in the same build event.
+-- The full deck and moving parts attach in the same build event.
 local reference=data.raw["mining-drill"]["electric-mining-drill"]
 local drill={
   type="mining-drill",name=id,icon=icon,icon_size=64,
@@ -130,9 +144,9 @@ local drill={
   placeable_position_visualization=table.deepcopy(data.raw["mining-drill"].pumpjack.placeable_position_visualization),
   use_mirroring=true,
   graphics_set_flipped={animation={filename="__core__/graphics/empty.png",size=1},
-    working_visualisations={reflected,trench}},
+    working_visualisations={reflected,trench,rim}},
   graphics_set={animation={filename="__core__/graphics/empty.png",size=1},
-    working_visualisations={foundation,trench}},
+    working_visualisations={foundation,trench,rim}},
   working_sound={sound=sound("Idle",.38),max_sounds_per_prototype=2,fade_in_ticks=12,fade_out_ticks=15},
   open_sound=reference.open_sound,close_sound=reference.close_sound,
   resistances={{type="fire",percent=70}}

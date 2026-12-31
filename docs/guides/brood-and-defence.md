@@ -21,10 +21,11 @@ These weapons work against the entire Glass Brood, including both nests, burrowi
 
 ## Defend the first Glassworks
 
-1. Open the map's pollution layer. On Vitrea it shows **Seismic Resonance**, the vibration that spreads from working machines. With live radar coverage, a gold pulse marks a nest the vibration has reached.
-2. Run a wall across the approach from the nests. Overlap the guns' firing arcs and check that they reach well past the wall. Shard throwers can hit a turret from the other side.
-3. Protect the collector and the guides leading to the Glassworks. A pack can head straight for the optics. A second line can keep every recipe running while you repair the first, provided it still delivers at least 30% signal.
-4. Watch the first night before you expand. Lamps and active optics can attract the Brood after dusk, even where the vibration overlay looks clear. In full darkness the attackers also move 10% faster.
+1. **Start at the sand patch.** Cover the Big mining drill, its power poles and the belt back to the furnaces with overlapping gun turret ranges. Load the guns before you start the drill. A break in this belt starves both glass production and sand washing.
+2. **Follow the light path.** Check the Glassworks, the Light collector and every guide between them. Place guns along any exposed stretch. If you have a spare collector, a second line delivering at least 30% signal can keep the Glassworks running during repairs.
+3. **Check the approaches.** Open the map's pollution layer to see **Seismic Resonance**. With live radar coverage, a gold pulse marks a nest the vibration has reached. Put walls across likely approaches and make sure the guns reach well beyond them. Shard throwers can fire over walls.
+4. **Keep the guns fed.** Run an ammunition belt behind the guns and feed them with inserters. If the mine is far from the workshop, leave a chest of piercing rounds there for local resupply. Check the last turret on the belt before dusk. A full chest at the workshop tells you little about the guns at the far end.
+5. **Watch the first night.** Lamps and active optics can attract the Brood even where the vibration overlay looks clear. In full darkness the attackers also move 10% faster. After a wave, repair the wall and check that sand is moving and the Glassworks still receives light.
 
 ## Set up an optional perimeter alarm
 
@@ -86,7 +87,7 @@ Both Vitrean magazines fit ordinary gun turrets and hold ten shots. Place the gu
 | Quartz sabot ammunition | 1 piercing rounds magazine, 24 quartz sand and 3 seed crystals for 1 magazine | 20, then 10 |
 | Crystal lance ammunition | 10 Quartz sabot magazines, 1 prismatic crystal, 80 quartz sand, 10 seed crystals and 2 steel plates for 10 magazines | 28, 16, 8, then 4 |
 
-Research Quartz sabot ammunition after Military 2 and Optical processing. Three runs of Sand washing supply the quartz and seeds for one magazine. Once you've unlocked the Crystal excavator and military science, research Crystal lance ammunition. Set aside some whole prismatic crystals before crushing the rest.
+Research Quartz sabot ammunition after Military 2 and [Prismatic extraction](first-landing.md#make-the-first-prismatic-cut). Three runs of Sand washing supply the quartz and seeds for one magazine. With military science available, follow up with Crystal lance ammunition. Set aside some whole prismatic crystals before crushing the rest.
 
 ### Shoot through a swarm
 
@@ -125,7 +126,7 @@ Research **Prism turret** after Optical science pack and Laser turret. Build one
 | Blind duration | 0.3 s | 0.5 s | 0.6 s |
 | Time between shots | 3 s | 2 s | 1.5 s |
 
-Research each row separately. If runners slip past the edges of the flash, widen it first. Keep the gun turrets supplied, as the flash itself does no damage to the rest of the pack.
+Research each row separately. At standard research cost, each branch takes 750 of each required science pack for level 1 and 1,500 for level 2. If runners slip past the edges of the flash, widen it first. Keep the gun turrets supplied, as the flash itself does no damage to the rest of the pack.
 
 ## Quiet the mine or draw a pack to the wall
 

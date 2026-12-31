@@ -2,7 +2,7 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-If you brought just enough carbon for one drill bit, put your first Crystal excavator on a **black Carbonic Crystal**. At the base rate, 13 cuts take about 17.3 seconds and yield 260 carbon, enough for another bit. Keep a supply of tungsten plates coming from Vulcanus.
+Start with a **violet Prismatic Crystal**. The first cut completes **Prismatic extraction** and unlocks wafer cutting and crystal crushing. Any size works. Keep a supply of tungsten plates coming from Vulcanus for more drill bits.
 
 ![A black Carbonic Crystal behind a purple prismatic formation, with yellow sulfur crystals and small shards on the right](../images/crystal-fields.jpg)
 
@@ -10,7 +10,7 @@ If you brought just enough carbon for one drill bit, put your first Crystal exca
 
 Run `/vitrea-guide` on Vitrea for nearby targets. Alt mode shows the original size of each formation. Small, medium and large deposits all take the same machine and give 20 items per cut. Size affects how long the deposit lasts.
 
-Near the landing site you'll find five small formations. Two violet Prismatic Crystals supply quartz sand and seed crystals when crushed, two yellow Sulfur Crystals sit among hand-minable shards, and one glossy black Carbonic Crystal gives you carbon directly.
+Near the landing site you'll find five small formations. Two violet Prismatic Crystals supply whole crystals for wafers, two yellow Sulfur Crystals sit among hand-minable shards, and one glossy black Carbonic Crystal gives you carbon directly.
 
 Farther out, groups are separated by at least one full chunk (32 tiles). Only some coal fields contain Carbonic Crystals.
 
@@ -24,21 +24,25 @@ These figures assume uninterrupted cutting with a normal bit at 1 MW and no bonu
 
 ## Supply the first bit
 
-After **Optical processing**, research **Photothermal compression**. To get started before you can mine carbon directly, pick one of these routes. The landing manifest budgets enough for five industrial diamonds before productivity.
+**Photothermal compression** requires both **Optical processing** and **Tungsten steel**. Craft a Big mining drill on Vulcanus to unlock Tungsten steel, then ship tungsten plates to Vitrea for your drill bits.
+
+To get started before you can mine carbon directly, pick one of these routes. The landing manifest lists the materials for your chosen route.
 
 | Bring | What to do on Vitrea |
 | --- | --- |
-| 250 carbon | Feed it straight to the Diamond Press. |
-| 100 sulfuric acid barrels | Empty them in an assembler. Combine the 5,000 acid with 500 local coal in a chemical plant. |
-| 500 sulfur and 100 iron plates | Add 10,000 water to make 5,000 sulfuric acid. Combine with 500 local coal. |
-| 100 iron plates | Gather 500 sulfur from the yellow shards by hand, then follow the sulfur route. Small, medium and large shards give 50, 90 and 130 sulfur each. |
+| Carbon | Feed it straight to the Diamond Press. |
+| Sulfuric acid barrels | Empty them in an assembler. Combine the acid with local coal in a chemical plant. |
+| Sulfur and iron plates | Add water to make sulfuric acid, then combine it with local coal. |
+| Iron plates | Gather sulfur from the yellow shards by hand, then follow the sulfur route. |
 
 ### Turn carbon into diamonds
 
 1. **Make steam.** Craft two Thermal Matrices in a Glassworks with one beam at 30% signal or higher. Assemble an extra Light collector for the Light Boiler recipe. On Vitrea, pipe water into the rear of the boiler. Connect a guide to either side with at least 30% signal. At 550 nm the boiler turns 100 water per second into 100 steam at 500 °C.
-2. **Press the diamonds.** Pipe steam to a Diamond Press and feed in carbon. A base press uses 50 carbon and 1,000 steam every 10 seconds, so one 550 nm boiler keeps one press busy. Allow 1 MW for the boiler and 3 MW for the press.
+2. **Press the diamonds.** Feed carbon and **steam at 500 °C or hotter** into a Diamond Press. A heat exchanger works too. Keep the line separate from ordinary boilers, which produce steam at 165 °C. A base press uses 50 carbon and 1,000 steam every 10 seconds, so one 550 nm boiler keeps one press busy. Allow 1 MW for the boiler and 3 MW for the press. Optionally connect a Light guide to either side. The fastest beam at 30% signal or higher applies the [same speed modifier as a Glassworks](light-network.md). At 400 nm a batch takes 8 seconds, at 700 nm it takes 100 seconds. Without a usable beam the press returns to its usual speed.
 3. **Grind them.** Once you have the industrial diamonds, reroute the 550 nm line from the boiler to the Glassworks. Select Cut Diamond and supply 200 water per industrial diamond through either offset pipe fitting. To run both machines at once, install an optional second collector on the 600 nm fissure. Either machine needs at least 30% signal.
-4. **Assemble the bit.** Combine five Cut Diamonds with five tungsten plates in an assembler. Making the first Diamond drill bit unlocks the Crystal excavator and Crystal crushing.
+4. **Assemble the bit.** Combine five Cut Diamonds with five tungsten plates in an assembler. Making the first Diamond drill bit unlocks the Crystal excavator.
+
+> **Press stalled after an upgrade?** Disconnect the cold supply. Flush the steam from the press and its supply line, including any connected tanks, before reconnecting hot steam. Even a small amount of cooler steam can bring the mixture below 500 °C.
 
 The full five-diamond budget uses **6,000 water**. That's 5,000 for steam and 1,000 for grinding, plus any water for acid. If you're short on carbon, grind four diamonds in a row. With the Glassworks’ 50% productivity bonus, 200 carbon and 4,800 water yield six Cut Diamonds. You'll have one Cut Diamond left after making the bit.
 
@@ -48,13 +52,23 @@ The full five-diamond budget uses **6,000 water**. That's 5,000 for steam and 1,
 
 Build it on Vitrea with a Big mining drill, 30 steel plates, 12 electric engine units, 20 advanced circuits and 12 glass. An assembler makes one per craft. If you have two spare drills, run the recipe twice in a lit Glassworks to get three excavators.
 
-1. Clear a 7 × 7 square and centre the machine on the root of the crystal. Rotate the output arrow towards your belt.
+1. Clear a 7 × 7 square and centre the machine on the root of a violet crystal. Rotate the output arrow towards your belt.
 2. Supply 1 MW at base load. Feed Diamond drill bits into the tool slot with an inserter. The machine fits a spare automatically when the current bit wears out.
 3. Put a belt directly against the arrow, running away from the machine. The outlet feeds both lanes. You can also put a chest directly against it.
 
 To have robots deliver spares, **Shift + right-click** the excavator and **Shift + left-click** a Requester chest. The chest requests two Diamond drill bits of the quality in the tool slot. If the slot is empty, it uses the bit currently cutting, or normal quality if there’s no bit at all. Pasting again keeps your existing request amount.
 
-For prism cores, crush one prismatic crystal in an assembler on Vitrea. The 16 quartz sand and two seed crystals supply two cycles of Crystal growth. With the Glassworks’ built-in productivity, that gives you three prism cores.
+The first cut takes about five seconds at base speed. The internal buffer can take the whole batch of 20, so you can complete Prismatic extraction without an output belt. If you need carbon for more bits, a black Carbonic Crystal yields 260 carbon in 13 cuts.
+
+## Split the crystal supply
+
+Give the wafer line priority at the belt splitter. A lit Glassworks on Vitrea cuts **one whole prismatic crystal and 50 water into two Crystal Wafers**. At 550 nm the craft takes two seconds. With the built-in productivity bonus, two crafts give six wafers, enough for one [optical science batch](science-and-exports.md#a-first-batch-for-precision-dispensing).
+
+One normal bit yields about 240 crystals at 1 MW. If you send all of them to wafers and get your prism cores from washed sand, that covers about **720 optical science packs** with the built-in Glassworks bonus and no other bonuses. Keep spare bits coming from the diamond line.
+
+If wafers and Cut Diamonds share a Glassworks, **finish a pair of crafts before switching recipes**. Switching clears partial productivity progress. With the built-in bonus, eight industrial diamonds and eight crystals give 12 Cut Diamonds and 24 wafers in separate batches. Alternating after every craft gives only 8 and 16. Once you have room, give the diamond line its own Glassworks.
+
+For prism cores, crush spare prismatic crystals in an assembler on Vitrea. Each one gives 16 quartz sand and two seed crystals for two cycles of Crystal growth. With the Glassworks’ built-in productivity, that gives you three prism cores.
 
 For ten [Crystal lance magazines](brood-and-defence.md#supply-the-firing-line) or ten [packs of Crystal lance shells](brood-and-defence.md#shoot-through-a-swarm), **crush 20 crystals and keep one whole**. The 20 give you 320 quartz sand and 40 seed crystals before productivity. That's enough for both upgrades from piercing ammunition.
 

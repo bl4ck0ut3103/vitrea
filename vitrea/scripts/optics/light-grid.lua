@@ -45,7 +45,8 @@ local function blocked(surface,p,preview,span)
       if grades.kind(name)~="vitrea-light-guide" and name~="vitrea-light-fissure" and
          not (span and fits_under(name)) then
         local b=e.bounding_box
-        if b.right_bottom.x>b.left_top.x and b.right_bottom.y>b.left_top.y then
+        if b.right_bottom.x>b.left_top.x and b.right_bottom.y>b.left_top.y and
+           not (preview and (span or grades.by_name[e.name]) and e.type~="entity-ghost" and e.to_be_deconstructed()) then
           if preview or e.type~="entity-ghost" then return true,nil,e end
           pending=e
         end

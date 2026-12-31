@@ -2,20 +2,20 @@
 
 <img align="right" src="vitrea/graphics/vitrea.png" width="17%" alt="Vitrea from orbit, with violet ridges and turquoise lakes">
 
-Vitrea adds a planet to *Factorio: Space Age* where you route light through your factory alongside belts and pipes. Tap a glowing fissure, grow your first prism core and turn it into optical science packs.
+Vitrea adds a planet to *Factorio: Space Age* where you route light through your factory alongside belts and pipes. Tap a glowing fissure, grow prism cores and cut wafers from the crystals under your feet.
 
 Fly in from Vulcanus or Gleba. There's no iron or copper ore on Vitrea, so expect a busy supply route.
 
 <br clear="right">
 
-## 1.1.0 – The Brood Awakens
+## Vitrea 1.2.0
 
-Wound a [Crystal Swarmhost](docs/guides/brood-and-defence.md#stop-a-crystal-swarmhost) and the plates on its back open. Up to a hundred runners spill out in four waves. Take it down early or load a [Shotgun Turret](docs/guides/brood-and-defence.md#cover-a-gap-with-a-shotgun-turret) with Crystal lance shells to catch several rows at once.
+Open the map in Alt mode to find a violet crystal and read the wavelength of each nearby fissure. Your first cut unlocks [Crystal Wafers](docs/guides/crystal-mining.md#split-the-crystal-supply). One [Beam splitter](docs/guides/light-network.md#cross-or-split-a-line) can feed three Glassworks. For longer runs, an [Amplifying splitter](docs/guides/power-and-circuits.md#restore-a-beam) gives every branch a fresh start at full strength.
 
 > [!WARNING]
-> **Breaking changes for existing saves.** Before updating, let **Resonant growth** finish and save a copy. Machines switch to Crystal growth and lose their nest bonus. Every Glassworks now needs a beam at 30% strength or higher. Off-world Glassworks will stop. Run `/vitrea-light-check` to find machines waiting for light. [Update your factory](docs/guides/light-network.md#update-an-existing-factory).
+> **Breaking changes for existing saves.** Save a copy first. Check the guides around your splitters. A second output now raises an Amplifying splitter's power draw by 50%. Solar Kilns store less heat, Diamond Presses need steam at 500 °C or hotter, and optical science needs Crystal Wafers and holmium plates. [Check your factory before updating](docs/guides/light-network.md#update-an-existing-factory).
 
-![One collector sends a green 550 nm beam to the Glassworks. The belt above carries quartz sand and seed crystals. The belt below carries prism cores.](docs/images/outpost.jpg)
+![A Light collector feeds red light into a Wavelength converter. The violet beam leaving the converter speeds up the Glassworks on the right.](docs/images/wavelength-converter.png)
 
 ## Building with light
 
@@ -35,7 +35,7 @@ Every bend weakens the beam. Purer glass fibre buys you more range. Splitters an
 
 <img align="right" src="docs/images/crystal-excavator.png" width="23%" alt="A Crystal excavator with its drill heads around a prismatic crystal">
 
-The **Crystal excavator** cuts into giant deposits of prismatic crystal, sulfur and carbon. It wears out diamond drill bits as it goes. A Light Boiler can supply the steam your Diamond Press needs to keep up.
+The **Crystal excavator** wears down diamond drill bits as it cuts into giant deposits of prismatic crystal, sulfur and carbon. Keep it supplied with a [diamond line](docs/guides/crystal-mining.md#supply-the-first-bit). A Light Boiler supplies steam to the Diamond Press, where carbon becomes industrial diamonds.
 
 <br clear="right">
 
@@ -44,6 +44,8 @@ The **Crystal excavator** cuts into giant deposits of prismatic crystal, sulfur 
 ![A Prism turret fires at a nest while a gun turret holds the wall against a swarm.](docs/images/brood.jpg)
 
 The brood can feel your machines through the ground. After dark, even factory lights can draw a swarm. Ordinary laser turrets won't hurt them. Prism turrets stun attackers while gun turrets fire piercing crystal rounds through the pack.
+
+Wound a [Crystal Swarmhost](docs/guides/brood-and-defence.md#stop-a-crystal-swarmhost) and up to a hundred runners spill out in four waves. Load a [Shotgun Turret](docs/guides/brood-and-defence.md#cover-a-gap-with-a-shotgun-turret) with Crystal lance shells to catch several rows at once.
 
 ## Power at home and away
 
@@ -54,7 +56,7 @@ The brood can feel your machines through the ground. After dark, even factory li
 
 The **Fissure Dynamo** (left) runs on Resonance Crystals you can ship to any planet. To run the **Spectrum Reactor** (right), feed it crystals and two natural beams of different wavelengths on opposite sides. Resonance storms boost its output and make the brood more sensitive to vibration.
 
-Use **Crystal growth** to make prism cores. On Vitrea, turn them into optical science packs or calibrated vials for the Glassworks. Ship finished packs home to your labs and spare cores to factories where they save circuits on processing units. Optical radar keeps distant outposts in view.
+Bring holmium plates from Fulgora to Vitrea. A Glassworks combines them with prism cores, crystal wafers, glass and advanced circuits to make [optical science packs](docs/guides/science-and-exports.md). Ship the packs home to your labs and spare cores to factories where they save circuits on processing units.
 
 ## Guides
 
@@ -63,15 +65,15 @@ Use **Crystal growth** to make prism cores. On Vitrea, turn them into optical sc
 
 ## Install
 
-Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English.
+Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English, with German text for the light planner and splitter controls.
 
 In Factorio, open **Mods → Install** and search for [Vitrea • Precision optics](https://mods.factorio.com/mod/vitrea). The game downloads both graphics packs automatically.
 
 For a **manual install**, put all three matching ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
 
-- [`vitrea_1.1.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.1.0/vitrea_1.1.0.zip)
-- [`vitrea-graphics-1_1.1.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.1.0/vitrea-graphics-1_1.1.0.zip)
-- [`vitrea-graphics-2_1.1.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.1.0/vitrea-graphics-2_1.1.0.zip)
+- [`vitrea_1.2.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.0/vitrea_1.2.0.zip)
+- [`vitrea-graphics-1_1.2.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.0/vitrea-graphics-1_1.2.0.zip)
+- [`vitrea-graphics-2_1.2.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.0/vitrea-graphics-2_1.2.0.zip)
 
 <details>
 <summary>Build from source</summary>

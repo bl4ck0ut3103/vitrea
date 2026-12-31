@@ -3,8 +3,10 @@ local modules={
   require("scripts.compat-recipes"),require("scripts.world.terrain_trim"),require("scripts.world.resource_map"),
   require("scripts.world.landing"),require("scripts.world.fissures"),require("scripts.mirroring"),
   require("scripts.optics.optical-switch"),require("scripts.optics.converter"),require("scripts.optics.optics"),
-  require("scripts.optics.spectral-upgrade"),require("scripts.optics.light-planner"),require("scripts.optics.tuning"),
+  require("scripts.optics.spectral-upgrade"),require("scripts.optics.splitter-research"),
+  require("scripts.optics.light-planner"),require("scripts.optics.tuning"),
   require("scripts.paint"),require("scripts.mining.deposits"),require("scripts.mining.excavator"),
+  require("scripts.world.chart-markers"),
   require("scripts.power.power"),require("scripts.power.power-panel"),require("scripts.world.resonance"),require("scripts.world.seismic"),
   require("scripts.world.storm-visuals"),require("scripts.brood.colonies"),require("scripts.world.landscape"),require("scripts.brood.ballistics"),
   require("scripts.brood.swarmhost"),require("scripts.brood.combat")}

@@ -1,6 +1,8 @@
 -- Power generation. All energy in these records is in joules. The kiln
 -- stores actual electrical output, and a crystal wears only under load.
-local planet=require("scripts.world.planet")
+local inputs=require("scripts.power.spectrum-inputs")
+local solar=require("shared.solar-kiln")
+local core_capacity=solar.storage_gj*1e9
 local P={events={}}
 local storms=require("scripts.world.storm-cycle")
 local V=defines.events
@@ -71,48 +73,73 @@ local function stop(r)
 end
 local function output(r)
   local e=r.e
-  if r.gen and r.gen.valid and r.gen.surface==e.surface and
-      r.gen.position.x==e.position.x and r.gen.position.y==e.position.y then
-    if r.gen.force~=e.force then r.gen.force=e.force end
-    return r.gen
+  local gen=r.gen
+  local attached=gen and gen.valid and gen.surface==e.surface and
+    gen.position.x==e.position.x and gen.position.y==e.position.y
+  if attached and r.base_mw then
+    if gen.force~=e.force then gen.force=e.force end
+    return gen
   end
   stop(r)
-  destroy(r.gen)
-  local gen=e.surface.find_entity(GEN,e.position) or e.surface.create_entity{
-    name=GEN,position=e.position,force=e.force,create_build_effect_smoke=false}
-  if not gen then return end
+  r.base_mw=inputs.rated_mw(e.quality.level)
+  r.limit=r.base_mw
+  if not attached then
+    destroy(gen)
+    gen=e.surface.find_entity(GEN,e.position) or e.surface.create_entity{
+      name=GEN,position=e.position,force=e.force,create_build_effect_smoke=false}
+    if not gen then return end
+  end
   gen.destructible=false
   gen.operable=false
   gen.force=e.force
+  -- One tick of peak generation. Only this tick's offer can enter the grid.
+  gen.electric_interface_mode=defines.electric_interface_mode.secondary_output
+  gen.electric_buffer_size=r.base_mw*inputs.storm_gain*1e6/60
   gen.power_production=0
+  gen.power_usage=0
+  gen.input_flow_limit=0
   gen.energy=0
   gen.output_flow_limit=0
   r.gen,r.offered=gen,0
   return gen
 end
-local function solar(s)
-  local t=s.daytime
-  local f=1
-  if not s.always_day then
-    if t>=s.evening and t<=s.morning then f=0
-    elseif t>s.dusk and t<s.evening then f=(s.evening-t)/(s.evening-s.dusk)
-    elseif t>s.morning and t<s.dawn then f=(t-s.morning)/(s.dawn-s.morning) end
-  end
-  return f*s.solar_power_multiplier*s.get_property("solar-power")*.01
+local function kiln_needs_setup(r)
+  return not r.scale or r.limit~=solar.rated_mw*r.scale or r.capacity~=core_capacity*r.scale
 end
 local function kiln(r)
   local e=r.e
+  -- Old ghosts could carry editable interface settings into construction.
+  -- Also repair existing kilns once when loading a same-version test save.
+  if kiln_needs_setup(r) then
+    r.scale=1+.3*e.quality.level
+    r.capacity=core_capacity*r.scale
+    r.limit=solar.rated_mw*r.scale
+    local stored=math.min(e.energy,r.capacity)
+    -- Set the dispatch mode before the flow limits. The core charges
+    -- exclusively from its collector, never from the electrical grid.
+    local mode=defines.electric_interface_mode.primary_output
+    if e.electric_interface_mode~=mode then e.electric_interface_mode=mode end
+    e.power_usage=0
+    e.input_flow_limit=0
+    e.output_flow_limit=r.limit*1e6/60
+    e.electric_buffer_size=r.capacity
+    e.energy=stored
+    r.heat=stored
+    r.solar=nil
+  end
   local paused=e.to_be_deconstructed()
-  local raw=paused and 0 or solar(e.surface)*300*r.scale
-  local limit=200*r.scale
+  local raw=paused and 0 or solar.input(e.surface,r.scale)
   if raw~=r.solar then
     e.power_production=raw*1e6/60
     r.solar=raw
+    -- Deconstruction can switch collection after this tick's panel sample
+    -- but before the next grid transfer.
+    if r.delivery and r.delivery.tick==game.tick then r.delivery.input=e.power_production end
   end
   local heat=e.energy
   local delta=heat-(r.heat or heat)
   r.heat=heat
-  local available=math.min(limit,raw+heat*60/1e6)
+  local available=math.min(r.limit,raw+heat*60/1e6)
   local state
   if paused then
     state=heat<=0 and "paused" or delta<0 and "paused-drain" or "paused-heat"
@@ -216,23 +243,16 @@ end
 local function read_inputs(r,hits)
   local e=r.e
   orient(r)
-  local a,b
-  local left=(math.floor(r.dir/4)+1)%4
-  for _,hit in ipairs(hits or {}) do
-    -- hit.dir is the direction of travel, so eastbound enters the west socket.
-    if hit.dir==left then a=hit elseif hit.dir==(left+2)%4 then b=hit end
-  end
+  local a,b=inputs.pair(r.dir,hits)
   colour(r,"left",a) colour(r,"right",b)
   r.a,r.b=a,b
-  if not planet.is_vitrea(e.surface) then return 0,"planet" end
-  if not a or not b or a.id==b.id then return 0,"missing" end
-  if a.nm==b.nm then return 0,"same" end
+  local fault=inputs.fault(e.surface,a,b)
+  if fault then return 0,fault end
   local weakest=math.min(a.power,b.power)
-  if weakest<.30 then return 0,"weak" end
-  -- 80% on each line suffices at Normal. A better resonator compensates
-  -- for optical loss, but never raises the 1.2 GW optical ceiling.
-  local gain=math.min(1,weakest/(.8-.03*e.quality.level))
-  return (400+800*math.abs(a.nm-b.nm)/300)*gain
+  local gain=math.min(1,weakest/inputs.full_gain(e.quality.level))
+  -- The 400–700 nm pair spans the full spectrum at every quality.
+  local span=math.abs(a.nm-b.nm)/300
+  return r.base_mw*(1+2*span)/3*gain
 end
 local function filter(inv)
   local f=inv.get_filter(1)
@@ -256,7 +276,7 @@ local function spectrum(r,tick)
   local e=r.e
   settle(r)
   local g=r.gen
-  if tick%60==0 or not (g and g.valid) then g=output(r) end
+  if not r.base_mw or tick%60==0 or not (g and g.valid) then g=output(r) end
   if not g then return end
   -- Optics delivers a fresh hit list before this tick on topology changes.
   -- Direction also matters between scans, e.g. a script turning the entity.
@@ -271,8 +291,8 @@ local function spectrum(r,tick)
     r.flow=(r.rate or 0)*6/1e6
     r.rate=0
   end
-  r.gain=storms.active(e.surface,tick) and 1.25 or 1
-  r.limit=1200*r.gain
+  r.gain=storms.active(e.surface,tick) and inputs.storm_gain or 1
+  r.limit=r.base_mw*r.gain
   local reason=e.to_be_deconstructed() and "paused" or r.reason
   local supply=reason and 0 or r.potential*r.gain
   if r.remaining<.01 then
@@ -296,23 +316,16 @@ local function attach(e)
   local s=storage.vitrea_plants
   local r=s[e.unit_number] or {e=e,dir=e.direction,fill=0,mw=0,flow=0}
   s[e.unit_number]=r
-  local q=e.quality.level
   if e.name==K then
-    r.scale=1+.3*q
-    r.limit=200*r.scale
-    r.capacity=24e9*r.scale
-    e.electric_buffer_size=r.capacity
-    e.output_flow_limit=r.limit*1e6/60
-    r.solar=nil
+    r.scale=nil
     kiln(r)
   elseif e.name==D then
     r.limit=e.prototype.get_max_power_output(e.quality)*60/1e6
     if not r.state then marker(r,"empty",0) end
   else
-    r.limit=1200
+    r.base_mw=nil
     r.remaining=r.remaining or 0
     filter(e.get_inventory(defines.inventory.chest))
-    if r.gen then stop(r) end
     output(r)
     marker(r,"missing",0)
   end
@@ -406,7 +419,7 @@ function P.tick(ev)
     if not r.e.valid then remove(r) storage.vitrea_plants[id]=nil
     elseif r.e.name==D then dynamo(r,tick)
     elseif r.e.name==R then spectrum(r,tick)
-    elseif refresh then orient(r) kiln(r) end
+    elseif refresh or kiln_needs_setup(r) then orient(r) kiln(r) end
   end
 end
 return P

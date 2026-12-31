@@ -134,6 +134,14 @@ local function bearing(e)
 end
 local function orient(r)
   local tag=bearing(r.machine)
+  -- Sort the solid deck just behind the paint, including on an old save
+  -- where the moving parts already exist. The atlas offsets compensate.
+  local deck=rig.."-base"..tag
+  if r.deck then r.deck.sprite=deck
+  else
+    r.deck=layer(r,deck,"object")
+    r.deck.target={entity=r.machine,offset={0,-1/64}}
+  end
   r.paint.sprite=rig.."-paint"..tag
   r.shadow.sprite=rig.."-shadow"..tag
   r.dir,r.mirrored=r.machine.direction,r.machine.mirroring
@@ -181,7 +189,6 @@ local function attach(e,owner,previous)
   r.shadow=layer(r,rig.."-shadow","ground-patch-higher",{0,0,0,.46})
   r.paint=layer(r,rig.."-paint","object",tint(r))
   orient(r)
-  r.race=layer(r,rig.."-race","higher-object-under")
   r.arm=layer(r,r.front.."0","higher-object-above")
   r.other=layer(r,r.back.."0","higher-object-above")
   pose(r,poses[0])
@@ -358,7 +365,7 @@ function M.tick(ev)
       if r.motor and r.motor.valid then
         if r.motor.force~=e.force then r.motor.force=e.force end
       elseif r.parked then power(r) end
-      if r.dir~=r.machine.direction or r.mirrored~=r.machine.mirroring then orient(r) end
+      if not r.deck or r.dir~=r.machine.direction or r.mirrored~=r.machine.mirroring then orient(r) end
       outlet.tick(r,tick,id)
       local due=(tick+id)%3==0
       if r.hit or (due and r.phase<5) then fracture(r,tick) end
@@ -391,6 +398,9 @@ function M.init()
       end
     end
   end
+  for _,o in pairs(storage.vitrea_mill_ghosts) do
+    if o.valid then o.render_layer="object-under" end
+  end
   for _,r in pairs(old) do release(r,r.machine.valid) end
   for _,s in pairs(game.surfaces) do
     for _,m in pairs(s.find_entities_filtered{name=drive}) do m.destroy() end
@@ -417,7 +427,7 @@ local function built(ev)
     local ghosts=storage.vitrea_mill_ghosts
     remove(ghosts[id])
     ghosts[id]=rendering.draw_sprite{sprite=rig.."-preview"..bearing(e),target=e,surface=e.surface,
-      tint={.46,.75,1,.43},render_layer="object"}
+      tint={.46,.75,1,.43},render_layer="object-under"}
   else outlet.changed(e)
   end
 end

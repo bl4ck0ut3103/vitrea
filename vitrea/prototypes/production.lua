@@ -34,6 +34,7 @@ item("quartz-sand", processes, "b", 100, 1, "resource")
 item("seed-crystal", processes, "c", 100, 2, "brick", false, true)
 item("glass", processes, "d", 100, 2, "brick")
 item("prism-core", processes, "e", 100, 4, "metal_small", false, true)
+item("crystal-wafer", processes, "e[crystal-wafer]", 100, 1, "metal_small", false, true)
 item("calibrated-vial", processes, "f", 200, 0.5, "science")
 item("optical-science-pack", "science-pack", "k[vitrea]", 200, 1, "science", false, true)
 data.raw.item[optical].color_hint = {text = "O"}
@@ -105,9 +106,18 @@ recipe("crystal-growth", 30, {v("quartz-sand", 8), v("seed-crystal", 1)}, {
   categories = {glassworking}, surface_conditions = home, results = {v("prism-core", 1)},
   allow_productivity = true, auto_recycle = false, crafting_machine_tint = growth
 })
-recipe("optical-science-pack", 30, {v("prism-core", 1), v("glass", 4), part("advanced-circuit", 2)}, {
+-- Cut wafers from whole crystals. Neither wafers nor stockpiled science
+-- packs should yield their new ingredients when recycled on older saves.
+recipe("crystal-wafer", 6, {v("prismatic-crystal", 1), {type = "fluid", name = "water", amount = 50}}, {
+  categories = {glassworking}, surface_conditions = home, results = {v("crystal-wafer", 2)},
+  allow_quality = true, allow_productivity = true, auto_recycle = false, crafting_machine_tint = furnace
+})
+recipe("optical-science-pack", 30, {
+  v("prism-core", 2), v("glass", 20), part("advanced-circuit", 2),
+  v("crystal-wafer", 6), part("holmium-plate", 4)
+}, {
   categories = {glassworking}, surface_conditions = home, results = {part(optical, 4)},
-  allow_productivity = true, crafting_machine_tint = furnace
+  allow_productivity = true, auto_recycle = false, crafting_machine_tint = furnace
 })
 recipe("calibrated-vial", 12, {v("glass", 10), v("prism-core", 1)}, {
   categories = {glassworking}, results = {v("calibrated-vial", 40)},
@@ -179,9 +189,8 @@ for index, color in ipairs({"automation", "logistic", "military", "chemical", "p
 end
 if #early > 1 or #late > 0 then table.insert(early, 2, "calibrated-vial") end
 
--- Only glass and the first diamond drill bit (diamond.lua) use native
--- production counters. The optical packs must be researchable without
--- any science or mining equipment that depends on their own recipes.
+-- The first bit and the first prismatic cut (diamond.lua) must both be
+-- reachable with the four starter packs and basic optics alone.
 local function unlock(keys)
   local effects = {}
   for _, key in ipairs(keys) do
@@ -233,7 +242,7 @@ end
 tech(processing, {"vitrea-glassworks"},
   unlock({"light-collector", "light-guide", "light-bridge", "mirror",
           "sand-washing", "glass-from-quartz", "crystal-growth"}), starter(100))
-tech(optical, {processing}, unlock({"optical-science-pack"}),
+tech(optical, {"vitrea-prismatic-extraction", "holmium-processing"}, unlock({"optical-science-pack"}),
   starter(200))
 tech(precision, {optical, "military-science-pack"}, unlock(early),
   {unit = unit(250, true)})
@@ -250,7 +259,7 @@ tech("vitrea-prism-turret", {optical, "laser-turret"}, unlock({"prism-turret"}),
 local prism = "vitrea-prism-turret"
 local function prism_upgrades(key)
   local base = prism .. "-" .. key
-  for level, cost in ipairs({1000, 2000}) do
+  for level, cost in ipairs({750, 1500}) do
     local name = base .. "-" .. level
     local previous = level == 1 and prism or base .. "-1"
     local effects

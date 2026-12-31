@@ -75,7 +75,7 @@ require("scripts.world.decorative-events")(M.events,clear)
 -- The deposit chooses a surviving facet in the current size, variant and
 -- depletion stage. A crystal inside an excavator has no static body.
 local function flash(s,e,players,offset,k,fan)
-  return rendering.draw_animation{
+  rendering.draw_animation{
     animation=fan and "vitrea-caustic" or "vitrea-facet",surface=s,players=players,
     target={entity=e,offset={offset[1]*k,offset[2]*k}},x_scale=k,y_scale=k,
     animation_frame=0,animation_speed=.6,time_to_live=40,
@@ -85,8 +85,6 @@ end
 function M.sunrise(s,center,player,tick)
   -- Factorio counts morning (.55) before dawn (.75).
   if not planet.is_vitrea(s) or s.daytime<s.morning+.038 or s.daytime>s.dawn+.013 then return 0 end
-  local views=storage.vitrea_deposits.views
-  if player and views and views[player.index] then return 0 end
   local count=0
   local t=math.floor(tick/24)
   local players=player and {player} or nil
@@ -98,15 +96,8 @@ function M.sunrise(s,center,player,tick)
       if r and r.body and r.body.valid then
         local k=deposits.size(e).scale
         local tip=deposits.tip(e,(hash+math.floor(t/4))%3+1)
-        local gleam=flash(s,e,players,tip,k,false)
-        local fan=flash(s,e,players,{2.22,.31},k,true)
-        if player then
-          local current=storage.vitrea_facets or {}
-          local list=current[player.index] or {}
-          list[#list+1],list[#list+2]=gleam,fan
-          current[player.index]=list
-          storage.vitrea_facets=current
-        end
+        flash(s,e,players,tip,k,false)
+        flash(s,e,players,{2.22,.31},k,true)
         count=count+1
       end
     end
@@ -153,16 +144,8 @@ end
 function M.tick(ev)
   local night,daybreak=ev.tick%12==0,ev.tick%24==0
   if not (night or daybreak) then return end
-  local facets=storage.vitrea_facets
-  if facets and daybreak then
-    for index,list in pairs(facets) do
-      for i=#list,1,-1 do
-        if not list[i].valid then table.remove(list,i) end
-      end
-      if #list==0 then facets[index]=nil end
-    end
-    if not next(facets) then storage.vitrea_facets=nil end
-  end
+  -- Old cursor previews kept references to these self-expiring effects.
+  if storage.vitrea_facets then storage.vitrea_facets=nil end
   local glints=storage.vitrea_glints
   if glints and night then
     for i=#glints,1,-1 do

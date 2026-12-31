@@ -1,5 +1,5 @@
 -- The collector provides the 3x3 footprint and cardinal blueprint rotation.
--- Facing north, the rear socket takes light and both side sockets emit it.
+-- The four floor-level ports can each receive a beam or send one out.
 local id="vitrea-amplifying-splitter"
 local converter="vitrea-wavelength-converter"
 local icon="__vitrea__/icons/amplifying-splitter.png"
@@ -15,17 +15,17 @@ device.factoriopedia_simulation=nil
 
 require("prototypes.optical-faces")(device,"amplifier")
 local pulse={
-  type="animation",name="vitrea-amplifier-pulse",filename=art.."pulse.png",
-  width=32,height=32,frame_count=120,line_length=12,animation_speed=1,
-  scale=.5,shift={0,-1/64},draw_as_glow=true,blend_mode="additive"
+  type="animation",name="vitrea-amplifier-pulse",filename=art.."arc-crystal.png",
+  width=96,height=112,frame_count=120,line_length=12,animation_speed=1,
+  scale=.5,shift={0,-.5-3/64},draw_as_glow=true,blend_mode="additive"
 }
 
 -- Size the prototype for the peak demand including the weak-input penalty.
 local load=table.deepcopy(data.raw["electric-energy-interface"]["vitrea-converter-load"])
 load.name,load.icon="vitrea-amplifier-load",icon
 load.collision_box={{-1.34,-1.34},{1.34,1.34}}
-load.energy_source.buffer_capacity="13001MJ"
-load.energy_source.input_flow_limit="55GW"
+load.energy_source.buffer_capacity="26001MJ"
+load.energy_source.input_flow_limit="110GW"
 load.energy_usage="100MW"
 
 -- Keep the converter's one-per-rocket logistics and Vitrea-only assembly.
@@ -40,7 +40,8 @@ recipe.ingredients={
   {type="item",name="quantum-processor",amount=25},
   {type="item",name="superconductor",amount=50},
   {type="item",name="vitrea-prism-core",amount=100},
-  {type="item",name="tungsten-plate",amount=50}
+  {type="item",name="tungsten-plate",amount=50},
+  {type="item",name="vitrea-crystal-wafer",amount=15}
 }
 recipe.results={{type="item",name=id,amount=1}}
 local technology={

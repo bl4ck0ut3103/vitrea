@@ -49,7 +49,8 @@ pv.order="d[solar-panel]-c[vitrea-tandem]"
 data.raw.item[pv.name].order=pv.order
 
 local station=building(radar,"radar","radar",20,50,15,{
-  part("radar",1),v("mirror",4),v("prism-core",2),part("processing-unit",5),part("steel-plate",10)})
+  part("radar",1),v("mirror",4),v("prism-core",2),part("processing-unit",5),
+  part("steel-plate",10),v("crystal-wafer",10)})
 station.max_health=400
 station.max_distance_of_nearby_sector_revealed=6
 station.max_distance_of_sector_revealed=18

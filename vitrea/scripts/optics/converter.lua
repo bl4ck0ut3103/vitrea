@@ -54,7 +54,7 @@ local function connect(m)
   if helper then helper.destructible=false helper.operable=false helper.force=e.force end
   m.load=helper
   m.mw=nil
-  P.set(m,m.input,m.strength)
+  P.set(m,m.input,m.strength,m.output_count)
 end
 local function add(e,previous)
   if not (e and e.valid and (e.name==device or e.name==amp)) then return end
@@ -62,11 +62,11 @@ local function add(e,previous)
   if state()[id] then display.clear(state()[id]) end
   local m={entity=e,id=id,surface=e.surface.index,amplifier=e.name==amp,nm=e.name==device and read(e) or 550,powered=false,dir=e.direction}
   m.manual=m.nm
-  m.flush=m.amplifier
   -- Keep the operating buffer until the network is solved again. Briefly
   -- setting a loaded splitter to standby would discard most of its charge.
   if m.amplifier and previous and previous.entity==e then
     m.input,m.strength=previous.input,previous.strength
+    m.output_count=previous.output_count
   end
   state()[id]=m
   e.operable=true
@@ -106,20 +106,16 @@ function M.tick(ev)
     local e=m.entity
     if not e.valid then detach(m)
     else
-      if not (m.load and m.load.valid) then connect(m) end
       local before=m.powered
+      if not (m.load and m.load.valid) then connect(m) end
       local change=not m.amplifier and control.wavelength(m)
-      P.set(m,m.input,m.strength)
+      P.set(m,m.input,m.strength,m.output_count)
       local map=graph(m)
-      -- Old saves cache the three raised fittings and the Y overlay.
-      -- Rebuild their network once, even without a mod version change.
-      if m.dir~=e.direction or (m.amplifier and not m.flush) then
-        m.flush=m.amplifier
-        if m.dir~=e.direction then
-          m.dir=e.direction
-          paint.sync(e,false)
-          P.set(m,nil)
-        end
+      if m.dir~=e.direction then
+        m.dir=e.direction
+        paint.sync(e,false)
+        -- A four-port pump keeps its inlet and its stored charge on rotation.
+        if not m.amplifier then P.set(m,nil) end
         if map then net.queue(map,e,false) end
       end
       if change or before~=m.powered then
@@ -129,6 +125,20 @@ function M.tick(ev)
     end
   end
 end
+-- Stop drawing power as soon as the amplifier stops forwarding light.
+-- Re-solve the affected component on the next tick, also on cancellation.
+local function order(event)
+  local e=event.entity
+  if not (e and e.valid and e.name==amp) then return end
+  local m=state()[e.unit_number]
+  if m then
+    P.set(m,m.input,m.strength,m.output_count)
+    local map=graph(m)
+    if map then net.power(map,m.id) storage.vitrea_optics.refresh=true end
+  end
+end
+M.events[V.on_marked_for_deconstruction]=order
+M.events[V.on_cancelled_deconstruction]=order
 for _,id in ipairs{V.on_built_entity,V.on_robot_built_entity,V.on_space_platform_built_entity,
                    V.script_raised_built,V.script_raised_revive,V.on_entity_cloned} do
   M.events[id]=function(ev) add(ev.destination or ev.entity) end

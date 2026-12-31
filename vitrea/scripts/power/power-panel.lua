@@ -5,18 +5,29 @@ local V=defines.events
 local K,D,R="vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor"
 local NAME,CLOSE="vitrea_plant_dashboard","vitrea_plant_dashboard_close"
 local bands=require("scripts.world.fissures").bands
+local inputs=require("scripts.power.spectrum-inputs")
 local sides={"north","east","south","west"}
 local green,amber,red,gray,blue={.44,.94,.53},{1,.73,.32},{1,.48,.32},{.82,.82,.82},{.48,.8,1}
 local function loc(key,...) return {"vitrea-dashboard."..key,...} end
 local function fraction(n) return math.min(1,math.max(0,n or 0)) end
 local function mw(n)
   if n and n>0 and n<.05 then return "<0.1 MW" end
-  return string.format("%.1f MW",n or 0)
+  local tenths=math.floor((n or 0)*10+.5)
+  return string.format("%d.%d MW",math.floor(tenths/10),tenths%10)
 end
 local function percent(n) return string.format("%.1f%%",100*fraction(n)) end
+local function unwatch(index)
+  local open=storage.vitrea_dashboards
+  local id=open[index]
+  open[index]=nil
+  local r=id and storage.vitrea_plants[id]
+  if not (r and r.delivery) then return end
+  for _,other in pairs(open) do if other==id then return end end
+  r.delivery,r.flow=nil,0
+end
 local function close(p)
   if not p then return end
-  storage.vitrea_dashboards[p.index]=nil
+  unwatch(p.index)
   local gui=p.gui.screen[NAME]
   if gui then gui.destroy() end
 end
@@ -47,6 +58,28 @@ local function metric(main,key,text,amount,color)
   bar.value=fraction(amount)
   bar.style.color=color
 end
+-- The interface adds sunlight before the grid draws power. Cap that charge
+-- first so curtailed sunlight never counts as delivery from a full core.
+-- Sample only open kilns, once per tick even with several viewers.
+local function sample_kiln(r,tick)
+  local meter=r.delivery
+  if meter and meter.tick==tick then return end
+  local heat=r.e.energy
+  if not meter or meter.tick~=tick-1 then
+    meter={joules=0,count=0}
+    r.delivery=meter
+    r.flow=nil
+  else
+    local charged=math.min(r.capacity,meter.heat+meter.input)
+    meter.joules=meter.joules+math.max(0,charged-heat)
+    meter.count=meter.count+1
+    if tick%10==0 then
+      r.flow=math.min(r.limit,meter.joules*60/1e6/meter.count)
+      meter.joules,meter.count=0,0
+    end
+  end
+  meter.tick,meter.heat,meter.input=tick,heat,r.e.power_production
+end
 local function link(main,key,side,hit)
   main[key].heading.caption=loc(sides[1+side%4])
   if not (hit and bands[hit.nm]) then
@@ -70,10 +103,10 @@ local function refresh(gui,r)
   value(main.vt_machine,e.quality.localised_name,e.quality.name=="normal" and gray or e.quality.color)
   value(main.vt_rating,mw(r.limit))
   metric(main,"vt_available",mw(r.mw),r.mw/limit,green)
+  metric(main,"vt_flow",r.flow and mw(r.flow) or "—",(r.flow or 0)/limit,blue)
   if e.name==K then
     value(main.vt_solar,mw(r.solar),amber)
   else
-    metric(main,"vt_flow",mw(r.flow),(r.flow or 0)/limit,blue)
     local q=r.crystal and prototypes.quality[r.crystal]
     value(main.vt_crystal,q and q.localised_name or loc("none"),q and q.name~="normal" and q.color or gray)
   end
@@ -83,11 +116,14 @@ local function refresh(gui,r)
   metric(main,"vt_store",percent(fill),fill,e.name==K and amber or {.76,.64,1})
   value(main.vt_reserve,capacity>0 and (e.name==K or r.crystal) and
       string.format("%.1f / %.1f GJ",stored,capacity) or "—")
+  if e.name==K then
+    value(main.vt_backup,r.limit>0 and string.format("%.1f s",stored*1000/r.limit) or "—")
+  end
   if e.name==R then
     local dir=math.floor(r.dir/4)
     link(main,"vt_a",dir+3,r.a)
     link(main,"vt_b",dir+1,r.b)
-    value(main.vt_gain,percent(.8-.03*e.quality.level),amber)
+    value(main.vt_gain,percent(inputs.full_gain(e.quality.level)),amber)
   end
 end
 
@@ -127,6 +163,7 @@ function M.open(p,e,native_event)
   top.drag_target=gui
   local icon=top.add{type="sprite",sprite="item/"..e.name}
   icon.style.size=28
+  icon.style.right_margin=10
   top.add{type="label",style="frame_title",caption={"entity-name."..e.name}}.ignored_by_interaction=true
   local drag=top.add{type="empty-widget",style="draggable_space_header"}
   drag.style.horizontally_stretchable=true
@@ -143,12 +180,13 @@ function M.open(p,e,native_event)
   row(main,"vt_machine","machine")
   row(main,"vt_rating","rating")
   row(main,"vt_available","available",true)
-  if not kiln then row(main,"vt_flow","flow",true) end
+  row(main,"vt_flow","flow",true)
   main.add{type="line"}
   if kiln then row(main,"vt_solar","solar")
   else row(main,"vt_crystal","crystal") end
   row(main,"vt_store",kiln and "heat" or "charge",true)
-  row(main,"vt_reserve","reserve")
+  row(main,"vt_reserve",kiln and "reserve" or "crystal-energy")
+  if kiln then row(main,"vt_backup","backup") end
   if reactor then
     main.add{type="line"}
     row(main,"vt_a","west",true)
@@ -160,18 +198,27 @@ function M.open(p,e,native_event)
   hint.style.font="default-small"
   hint.style.width=width-56
   hint.style.font_color=gray
-  if kiln then p.opened=gui end
+  if kiln then
+    sample_kiln(r,game.tick)
+    p.opened=gui
+  end
   storage.vitrea_dashboards[p.index]=e.unit_number
   position(p,gui,kiln,reactor)
   refresh(gui,r)
 end
 function M.init()
-  storage.vitrea_dashboards={}
+  storage.vitrea_dashboards=storage.vitrea_dashboards or {}
   for _,p in pairs(game.players) do close(p) end
 end
 M.events[V.on_gui_opened]=function(ev)
   local e=ev.entity
-  if e and e.valid and (e.name==K or e.name==D or e.name==R) then
+  if not (e and e.valid) then return end
+  if e.name=="entity-ghost" and e.ghost_name==K then
+    -- A planned kiln has no controls. The native interface editor would
+    -- otherwise pass the ghost's slider settings on to the finished kiln.
+    local p=game.get_player(ev.player_index)
+    if p and p.opened==e then p.opened=nil end
+  elseif e.name==K or e.name==D or e.name==R then
     M.open(game.get_player(ev.player_index),e,true)
   end
 end
@@ -192,7 +239,7 @@ local function resized(ev)
 end
 M.events[V.on_player_display_resolution_changed]=resized
 M.events[V.on_player_display_scale_changed]=resized
-M.events[V.on_player_removed]=function(ev) storage.vitrea_dashboards[ev.player_index]=nil end
+M.events[V.on_player_removed]=function(ev) unwatch(ev.player_index) end
 M.events[V.on_player_left_game]=function(ev) close(game.get_player(ev.player_index)) end
 M.events[V.on_player_changed_surface]=function(ev)
   local id=storage.vitrea_dashboards[ev.player_index]
@@ -201,15 +248,19 @@ M.events[V.on_player_changed_surface]=function(ev)
   if not accessible(p,storage.vitrea_plants[id]) then close(p) end
 end
 function M.tick(ev)
-  if ev.tick%10~=0 then return end
+  local update=ev.tick%10==0
   for index,id in pairs(storage.vitrea_dashboards) do
-    local p=game.get_player(index)
     local r=storage.vitrea_plants[id]
-    local gui=p and p.gui.screen[NAME]
-    if not p then storage.vitrea_dashboards[index]=nil
-    elseif not (gui and accessible(p,r)
-        and p.opened==(r.e.name==K and gui or r.e)) then close(p)
-    else refresh(gui,r) end
+    if r and r.e.valid and r.e.name==K then sample_kiln(r,ev.tick) end
+    if update then
+      local p=game.get_player(index)
+      local gui=p and p.gui.screen[NAME]
+      if not p then unwatch(index)
+      elseif not (gui and accessible(p,r)
+          and p.opened==(r.e.name==K and gui or r.e)) then close(p)
+      elseif r.e.name==K and (not gui.main.vt_backup or not gui.main.vt_flow) then M.open(p,r.e)
+      else refresh(gui,r) end
+    end
   end
 end
 return M

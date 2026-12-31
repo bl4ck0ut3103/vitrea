@@ -1,0 +1,10 @@
+{
+  "technology": [
+    ["vitrea-prism-turret-blind-duration-1", "vitrea-archive-prism-turret-blind-duration-1-pre-wafer"],
+    ["vitrea-prism-turret-blind-duration-2", "vitrea-archive-prism-turret-blind-duration-2-pre-wafer"],
+    ["vitrea-prism-turret-blind-radius-1", "vitrea-archive-prism-turret-blind-radius-1-pre-wafer"],
+    ["vitrea-prism-turret-blind-radius-2", "vitrea-archive-prism-turret-blind-radius-2-pre-wafer"],
+    ["vitrea-prism-turret-shooting-speed-1", "vitrea-archive-prism-turret-shooting-speed-1-pre-wafer"],
+    ["vitrea-prism-turret-shooting-speed-2", "vitrea-archive-prism-turret-shooting-speed-2-pre-wafer"]
+  ]
+}

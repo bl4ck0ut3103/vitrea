@@ -92,9 +92,8 @@ for _,id in ipairs{V.on_built_entity,V.on_robot_built_entity,V.script_raised_bui
   M.events[id]=built
 end
 
--- A migrated queue can cross the new craft trigger only once the player
--- finishes a drill bit. Appending requests normal lab work with the same
--- prerequisites and costs. Cancelling research also cancels this intent.
+-- Resume saved lab work as its new triggers become available. Cancelling
+-- research also cancels the request to resume the old queue.
 local function take_queue(index)
   local queues=storage.vitrea_mining_queue
   if not queues then return end
@@ -103,15 +102,41 @@ local function take_queue(index)
   if not next(queues) then storage.vitrea_mining_queue=nil end
   return pending
 end
+local function release(index,force)
+  local holds=storage.vitrea_extraction_hold
+  if not (holds and holds[index]) then return end
+  if force then
+    for _,id in ipairs(holds[index]) do
+      if force.technologies[id] then force.technologies[id].enabled=true end
+    end
+  end
+  holds[index]=nil
+  if not next(holds) then storage.vitrea_extraction_hold=nil end
+end
 M.events[V.on_research_finished]=function(ev)
-  if not storage.vitrea_mining_queue or ev.research.name~="vitrea-crystal-excavator" then return end
+  local name=ev.research.name
+  if name~="vitrea-prismatic-extraction" and name~="holmium-processing" then return end
   local force=ev.research.force
+  if not force.technologies["vitrea-prismatic-extraction"].researched then return end
+  release(force.index,force)
   local pending=take_queue(force.index)
   if pending and force.research_enabled then
-    for _,id in ipairs(pending) do force.add_research(id) end
+    for i,id in ipairs(pending) do
+      if id=="vitrea-optical-science-pack" and not force.technologies[id].researched
+          and not force.technologies["holmium-processing"].researched then
+        -- Keep the rest in order. Factorio would reject these requests
+        -- while the Fulgora trigger is outstanding.
+        storage.vitrea_mining_queue=storage.vitrea_mining_queue or {}
+        local tail={}
+        for j=i,#pending do tail[#tail+1]=pending[j] end
+        storage.vitrea_mining_queue[force.index]=tail
+        break
+      end
+      force.add_research(id)
+    end
   end
 end
 M.events[V.on_research_cancelled]=function(ev) take_queue(ev.force.index) end
-M.events[V.on_force_reset]=function(ev) take_queue(ev.force.index) end
-M.events[V.on_forces_merged]=function(ev) take_queue(ev.source_index) end
+M.events[V.on_force_reset]=function(ev) take_queue(ev.force.index) release(ev.force.index) end
+M.events[V.on_forces_merged]=function(ev) take_queue(ev.source_index) release(ev.source_index) end
 return M

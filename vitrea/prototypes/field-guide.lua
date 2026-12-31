@@ -27,8 +27,8 @@ lesson("washing","[recipe=vitrea-sand-washing]","b",{type="change-surface",surfa
   {type="set-recipe",recipe="vitrea-sand-washing",any_quality=true,count=1})
 lesson("guides","[item=vitrea-light-guide]","c",research("vitrea-glassworks"),
   research("vitrea-optical-science-pack"))
-lesson("excavation","[item=vitrea-crystal-excavator]","d",research("vitrea-crystal-excavator"),
-  {type="build-entity",entity="vitrea-crystal-excavator",count=1})
+lesson("excavation","[item=vitrea-crystal-excavator]","d",research("vitrea-photothermal-compression"),
+  research("vitrea-prismatic-extraction"))
 lesson("warning","[entity=vitrea-brood-nest]","e",research("vitrea-optical-science-pack"),
   {type="kill",entity="vitrea-shard-runner",count=1})
 
