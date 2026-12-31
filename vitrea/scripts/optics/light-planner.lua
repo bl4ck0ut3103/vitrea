@@ -62,6 +62,23 @@ local function same_stage(a,b)
   return a==b or (a and b and a.strength==b.strength and a.output==b.output and a.input==b.input
     and a.input_side==b.input_side and a.output_count==b.output_count and a.output_mask==b.output_mask)
 end
+-- Moving a loss from one splitter to the next can leave every terminal
+-- unchanged. Compare each shared path once, including its local readouts.
+local function same_forks(a,b,seen)
+  while a~=b do
+    if not a or not b then return false end
+    if seen[a]==b then return true end
+    local x,y=a.fork,b.fork
+    if x~=y and (not x or not y or x.splitter~=y.splitter or x.guide_fork~=y.guide_fork
+      or x.split_purity~=y.split_purity or x.split_share~=y.split_share
+      or x.power~=y.power or x.nm~=y.nm or P.key(x.mark)~=P.key(y.mark)
+      or x.input_side~=y.input_side or x.output_count~=y.output_count
+      or x.output_mask~=y.output_mask) then return false end
+    seen[a]=b
+    a,b=a.parent,b.parent
+  end
+  return true
+end
 local function collect(surface,force,ghosts,cells,memo,devices)
   local all,covered={},{}
   local function push(r)
@@ -77,16 +94,19 @@ local function collect(surface,force,ghosts,cells,memo,devices)
       local planned=saved or R.collect(c,root,true)
       local same=not forced and c.plans and #c.plans==#planned
       if same then
+        local seen={}
         for i,r in ipairs(planned) do
           local old=c.plans[i]
           if (cells and R.contains(r,-1)) or old.machine~=r.machine or old.direction~=r.direction or old.reason~=r.reason
             or old.power~=r.power or old.step~=r.step or old.split_share~=r.split_share
             or old.branch~=r.branch or old.vacant~=r.vacant
             or old.blocked_span~=r.blocked_span
-            or (r.reason=="obstruction" and P.key(old.mark)~=P.key(r.mark))
+            or (r.reason=="obstruction" and (P.key(old.mark)~=P.key(r.mark)
+              or old.stop_kind~=r.stop_kind or old.stop_name~=r.stop_name or old.stop_far~=r.stop_far))
             or old.cost~=r.cost or old.span_cost~=r.span_cost or not same_stage(old.converter,r.converter)
             or not same_stage(old.amplifier,r.amplifier)
-            or old.dist~=r.dist or old.nm~=r.nm or P.key(old.p)~=P.key(r.p) then
+            or old.dist~=r.dist or old.nm~=r.nm or P.key(old.p)~=P.key(r.p)
+            or not same_forks(old.path,r.path,seen) then
             same=false break
           end
         end
@@ -220,6 +240,10 @@ local function origins(p,v,rows,point)
   return ruler.branches(p.surface,p.force,rows,scene(p.surface).ghosts,point,collect,v.held)
 end
 local function measurement(p,v,rows,choices)
+  if v.goal and v.anchor and v.anchor.at then
+    local done=ruler.completed(p.surface,p.force,rows,scene(p.surface).ghosts,v.goal,collect,v.anchor)
+    if done then v.stops=nil return done end
+  end
   local start=v.anchor and anchored(rows,v.anchor)
   if not start and v.anchor and v.anchor.guide then
     choices=choices or origins(p,v,rows,v.anchor.guide)
@@ -244,11 +268,11 @@ local function measurement(p,v,rows,choices)
     return
   end
   v.anchor=anchor(plan.start)
-  if plan.existing then
-    v.anchor={guide=plan.start.p,tile=P.key(plan.start.p)}
-  elseif start and start.choices and plan.start.vacant then
+  v.anchor.at=plan.start.mark
+  if plan.existing or (start and start.choices and plan.start.vacant) then
     v.anchor.guide=plan.start.p
     v.anchor.tile=P.key(plan.start.p)
+    if plan.existing then v.anchor.at=plan.start.p end
   end
   local a,b=plan.start.mark,plan.goal
   v.bounds={x1=math.min(a.x,b.x)-1,y1=math.min(a.y,b.y)-1,

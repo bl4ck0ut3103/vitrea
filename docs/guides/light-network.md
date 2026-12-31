@@ -97,7 +97,7 @@ Turn on **Alt mode**. An open end shows how many straight tiles you can add. A f
 
 1. **Check a different fibre grade.** Hold the guide you want to build. The **Preview** uses it for the extension and keeps the cost of the installed guides. Place ghosts or order upgrades to compare the **Plan** with your **Live** setup.
 2. **Measure a route.** Press **Shift + L** at the target to measure from the nearest open end. To plan a branch, press **Shift + L** on a lit guide first, then again at the target. Check the other outlets too, since adding a branch reduces the signal on all of them.
-3. **Follow the markers.** The green square marks the start, blue marks the goal and red marks the first problem. The ruler checks both ways around a corner and counts only the guides you still need to place. Press **Shift + L** again to clear the measurement.
+3. **Follow the markers.** The green square marks the start, blue marks the goal and red marks the first problem. The ruler checks both ways around a corner and counts only the guides you still need to place. It measures to the marked tile even if you join an existing line or keep building past it. Press **Shift + L** again to clear the measurement.
 
 Leave enough range beyond the last guide to reach the centre of the machine. On a Glassworks you can check which input is active and which are backups. The Spectrum Reactor panel shows both natural inputs and explains why a pair cannot run the reactor. Try six practice layouts in `/vitrea-lessons` without spending materials.
 
@@ -121,7 +121,9 @@ When light reaches the second tower, a laser links the two lenses. Its colour ma
 
 You can build either the bridge or the equipment underneath first. The span clears belts of every speed, underground belt entrances and exits, belt splitters, pipes, inserters, chests, combinators, display panels, lamps and flat Light guides. You can also pave the ground with concrete or refined concrete.
 
-Keep raised guide connectors, walls, rails, large machines and other bridges out of the span. Each tower and each ground guide still needs its own tile.
+Keep machine connections, walls, rails, large machines and other bridges out of the span. Each tower and each ground guide still needs its own tile.
+
+A flat guide can pass under the beam until it connects directly to a machine port. Even the flush connections on an **Amplifying splitter** or **Optical switch** block the bridge. In Alt mode, hover over either tower to see the blocked tile and its cause. The red square marks the first obstruction from the incoming side. Move the machine one tile farther from the span and extend the guide so the connection sits outside the crossing.
 
 ### Branch with Light guides
 

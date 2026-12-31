@@ -67,14 +67,22 @@ local function list(body,state,r,w)
   tablebox.style.horizontal_spacing=8
   local width=r.hub and w-124 or w
   local shown=false
+  local function row(caption,present)
+    label(tablebox,caption,width).style.width=width
+    if r.hub then label(tablebox,loc(present and "loaded" or "absent"),104,present and teal or amber,true) end
+    shown=true
+  end
   for _,present in ipairs{false,true} do
     if not (present and state.missing) then
       for _,name in ipairs(r.rows) do
+        local magazines=name=="piercing-rounds-magazine" and r.sabot_ready~=nil
         if r.aboard[name]==present then
-          local item=label(tablebox,{"","[item="..name.."]  ",prototypes.item[name].localised_name},width)
-          item.style.width=width
-          if r.hub then label(tablebox,loc(present and "loaded" or "absent"),104,present and teal or amber,true) end
-          shown=true
+          local caption=prototypes.item[name].localised_name
+          if magazines then caption=loc("sabot-defence",caption) end
+          row({"","[item="..name.."]  ",caption},present)
+        end
+        if magazines and r.sabot_ready==present then
+          row({"","[item="..name.."]  ",loc("sabot-ingredient",prototypes.item[name].localised_name)},present)
         end
       end
     end

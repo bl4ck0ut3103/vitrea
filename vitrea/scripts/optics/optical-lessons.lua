@@ -71,6 +71,19 @@ function L.choose(charge,manual)
   if charge<=80 then return 450 end
   return 400
 end
+-- The two outlets feed squares 9 and 12 on the five-column practice board.
+-- A detour can join them even when the west line stops short of the machine.
+local function sources_joined(channels)
+  if not (channels[9] and channels[12]) then return false end
+  local seen={}
+  local function visit(i)
+    if not channels[i] or seen[i] then return false end
+    if i==12 then return true end
+    seen[i]=true
+    return visit(i-5) or visit(i+5) or (i%5~=1 and visit(i-1)) or (i%5~=0 and visit(i+1))
+  end
+  return visit(9)
+end
 function L.act(p,state,a,value,e)
   local z=setup(state)
   if a=="topic" then
@@ -132,7 +145,7 @@ function L.draw(p,state,box,w,ui)
     grid.style.vertical_spacing=2
     local spots={[4]="light-collector",[14]="glassworks",[11]="light-collector"}
     local required={[9]=true,[12]=true,[13]=true}
-    local errors=0
+    local extra=false
     for i=1,15 do
       local fixed=spots[i]
       local placed=z.channels[i]
@@ -142,15 +155,19 @@ function L.draw(p,state,box,w,ui)
       b.style.width=42
       b.style.height=42
       if fixed then b.ignored_by_interaction=true
-      elseif placed and not required[i] then errors=errors+1 end
+      elseif placed and not required[i] then extra=true end
     end
     local north,west=z.channels[9],z.channels[12] and z.channels[13]
-    if north and west then line("connected",teal,spectral.signed(bands[550].bonus),spectral.signed(bands[600].bonus))
-    elseif north or west then
-      local nm=north and 550 or 600
-      line("one-connected",teal,nm,spectral.signed(spectral.bands[nm].bonus))
-    else line("gap",amber,S.percent) end
-    if errors>0 then line("stray",amber) end
+    if sources_joined(z.channels) then
+      line("source-conflict",amber)
+    else
+      if north and west then line("connected",teal,spectral.signed(bands[550].bonus),spectral.signed(bands[600].bonus))
+      elseif north or west then
+        local nm=north and 550 or 600
+        line("one-connected",teal,nm,spectral.signed(spectral.bands[nm].bonus))
+      else line("gap",amber,S.percent) end
+      if extra then line("stray",muted) end
+    end
     line("guide-note",muted)
   elseif n==2 then
     choices("nm",wavelengths.nms)

@@ -60,6 +60,11 @@ local function settle(r)
   local left=g and g.valid and g.energy or 0
   local used=offered-left
   if used>0 then
+    -- Removing a crystal from the magazine is reversible until the first
+    -- grid draw. A partly spent cell from an older save is already in use.
+    if r.used==false and r.crystal then
+      r.e.force.get_item_production_statistics(r.e.surface).on_flow({name=CELL,quality=r.crystal},-1)
+    end
     r.used=true
     r.remaining=math.max(0,r.remaining-used/(r.gain or 1))
     r.rate=(r.rate or 0)+used
@@ -260,7 +265,7 @@ local function read_inputs(r,hits)
 end
 local function filter(inv)
   local f=inv.get_filter(1)
-  if not f or f.name~=CELL or f.comparator~="≥" or f.quality~="normal" then
+  if not f or f.name~=CELL then
     inv.set_filter(1,{name=CELL,quality="normal",comparator="≥"})
   end
 end
@@ -325,7 +330,17 @@ local function attach(e)
     kiln(r)
   elseif e.name==D then
     r.limit=e.prototype.get_max_power_output(e.quality)*60/1e6
-    if not r.state then marker(r,"empty",0) end
+    if not r.state then
+      -- Fast replacement preserves the native burner. Treat its charge as
+      -- the starting reading, never as the wear of a newly inserted cell.
+      local fuel=e.burner.currently_burning
+      if fuel then
+        r.loaded,r.last=true,e.burner.remaining_burning_fuel
+        r.crystal=fuel.quality.name
+        r.capacity=fuel.name.fuel_value*quality.wear_factor(fuel.quality.level)
+      end
+      marker(r,fuel and "standby" or "empty",fuel and r.limit or 0)
+    end
   else
     r.base_mw=nil
     r.remaining=r.remaining or 0
@@ -352,7 +367,41 @@ function P.init()
     for _,e in ipairs(surface.find_entities_filtered{name={K,D,R}}) do attach(e) end
   end
 end
-local function added(ev) attach(ev.entity) end
+-- One robot mines and builds synchronously in the same tick. The engine
+-- transfers spare cells and native fuel. Only the script state needs to
+-- cross the two events, never an ordinary demolition or a later rebuild.
+local upgrades
+local function upgrading(ev,r)
+  local e=r.e
+  if ev.name~=V.on_robot_mined_entity or not e.to_be_upgraded() then return false end
+  local target,q=e.get_upgrade_target()
+  if not (target and target.name==e.name and q and q.name~=e.quality.name) then return false end
+  upgrades=upgrades or {}
+  upgrades[ev.robot.unit_number]={tick=ev.tick,name=e.name,quality=q.name,force=e.force,
+    surface=e.surface,pos=e.position,crystal=r.crystal,capacity=r.capacity,
+    remaining=r.remaining,used=r.used,last=r.last}
+  return true
+end
+local function added(ev)
+  local e=ev.entity
+  attach(e)
+  if not upgrades or ev.name~=V.on_robot_built_entity then return end
+  local id=ev.robot.unit_number
+  local old=upgrades[id]
+  if not old then return end
+  upgrades[id]=nil
+  if not (e and e.valid and ev.tick==old.tick and e.name==old.name and e.quality.name==old.quality
+      and e.force==old.force and e.surface==old.surface
+      and e.position.x==old.pos.x and e.position.y==old.pos.y) then return end
+  local r=storage.vitrea_plants[e.unit_number]
+  if e.name==R then
+    r.remaining,r.capacity,r.crystal,r.used=old.remaining,old.capacity,old.crystal,old.used
+    r.fill=r.capacity and r.remaining/r.capacity or 0
+  elseif r.loaded and r.crystal==old.crystal and old.last then
+    -- Account for the last tick of native wear before the robot arrived.
+    r.last=old.last
+  end
+end
 for _,id in ipairs{V.on_built_entity,V.on_robot_built_entity,V.on_space_platform_built_entity,
     V.script_raised_built,V.script_raised_revive,V.script_raised_teleported} do P.events[id]=added end
 local function removed(ev)
@@ -361,11 +410,13 @@ local function removed(ev)
   local s=storage.vitrea_plants
   local r=s[e.unit_number]
   if not r then return end
-  if e.name==R and (ev.name==V.on_player_mined_entity or ev.name==V.on_robot_mined_entity) then
+  if e.name==D then
+    upgrading(ev,r)
+  elseif e.name==R and (ev.name==V.on_player_mined_entity or ev.name==V.on_robot_mined_entity) then
     -- The magazine is mined by the engine. Only the single cell that has
     -- already left the magazine can be returned here. Never round up wear.
     settle(r)
-    if r.crystal and not r.used and r.remaining==r.capacity then
+    if not upgrading(ev,r) and r.crystal and not r.used and r.remaining==r.capacity then
       local cell={name=CELL,count=1,quality=r.crystal}
       if ev.buffer.insert(cell)==0 then
         e.surface.spill_item_stack{position=e.position,stack=cell,enable_looted=true,force=ev.robot and e.force}
@@ -417,6 +468,7 @@ P.events[V.on_player_flipped_entity]=changed
 P.events[V.on_marked_for_deconstruction]=changed
 P.events[V.on_cancelled_deconstruction]=changed
 function P.tick(ev)
+  upgrades=nil
   local tick=ev.tick
   local refresh=tick%10==0
   for id,r in pairs(storage.vitrea_plants) do

@@ -356,7 +356,11 @@ local function focus_on(rows,selected,point,held,covered)
   local focus,score
   if selected then
     local kind=P.kind(selected)
+    local far_view
     for _,r in ipairs(rows) do
+      -- When both sides have a source, prefer the obstruction seen from
+      -- this tower. Only an unlit far tower borrows the other end's view.
+      if r.stop_far and r.stop_far==selected.unit_number then far_view=r.far_view end
       local match,part=R.contains(r,selected.unit_number)
       if match then
         if part then return part end
@@ -366,6 +370,7 @@ local function focus_on(rows,selected,point,held,covered)
       end
     end
     if focus then return focus end
+    if far_view then return far_view end
     if kind==W or kind==PRESS or kind==T then return R.blank(selected) end
     local unlit={disconnected=true,kind=kind,name=grades.name(selected),plan=selected.name=="entity-ghost"}
     -- A planned conflict can cut a real route before it gets this far.

@@ -23,16 +23,13 @@ function P.line_grade(name)
   if row and row.splitter~=name then return row end
 end
 
+local converter_setting=require("scripts.optics.converter-setting")
 local function target(e)
   if e.name~="entity-ghost" then
     local device=storage.vitrea_converters[e.unit_number]
     return device and device.nm or 550
   end
-  -- Read the ghost's copied combinator slot without creating a section.
-  local control=e.get_control_behavior()
-  local section=control and control.sections_count>0 and control.get_section(1)
-  local v=section and section.get_slot(1)
-  return v and v.value and v.value.name=="signal-W" and F.bands[v.min] and v.min or 550
+  return converter_setting(e.get_control_behavior()) or 550
 end
 P.target=target
 local function power(e,band,strength,count)
@@ -289,7 +286,9 @@ local function regions(t)
   for i,node in pairs(t.removed) do add(unit(node.e),"d"..i) end
   for i,n in pairs(t.extra) do
     local mark=n.reason or n.gap or ""
-    if n.stop then mark=mark.."/"..key(n.stop) end
+    if n.stop then
+      mark=table.concat({mark,key(n.stop),n.stop_kind or "",n.stop_name or "",n.stop_far or ""},"/")
+    end
     if n.kind==V then mark=selected(n.e) or "off"
     elseif n.kind==X then mark=target(n.e) end
     -- Include splitter upgrades even though they never change tile cost.

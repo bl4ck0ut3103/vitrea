@@ -14,10 +14,7 @@ device.max_health=900
 device.tile_buildability_rules=nil
 device.circuit_wire_max_distance=0
 device.localised_description={"entity-description."..id,tostring(pump.standby_mw),tostring(optical.extra_outlet*100)}
-device.factoriopedia_description={"vitrea-amplifier.guide",tostring(require("shared.spectral").percent),
-  tostring(pump.amplifier(1,0,1)/1000),tostring(pump.amplifier(1,0,2)/1000),tostring(pump.amplifier(1,0,3)/1000),
-  tostring(pump.standby_mw),tostring(optical.surcharge_min_mw/1000),tostring(optical.surcharge_max_mw/1000),
-  tostring(pump.factor(2)),tostring(pump.factor(3))}
+device.factoriopedia_description=require("shared.optical-labels").amplifier_guide()
 device.factoriopedia_simulation=nil
 
 require("prototypes.optical-faces")(device,"amplifier")

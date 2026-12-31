@@ -3,9 +3,29 @@
 local budget=require("scripts.optics.light-budget")
 local spectrum=require("shared.config.wavelengths")
 local optics=require("shared.config.optics")
+local pump=require("shared.optical-power")
+local optical=require("shared.config.power").optical
 local minimum=tostring(require("shared.spectral").percent)
 local standard=optics.grades[50]
 local L={}
+
+-- A straight run of standard fibre at full strength is the common reference
+-- for all four readouts. Resolve the signal floor once per band, not per entity.
+local straight={}
+for _,band in ipairs(spectrum.list) do
+  straight[band.nm]=budget.measure(band.nm,0,0,false,0,standard.cost)
+end
+function L.ranges(nm)
+  local leg=straight[nm]
+  return leg.limit,leg.range
+end
+
+function L.amplifier_guide()
+  return {"vitrea-amplifier.guide",minimum,
+    tostring(pump.amplifier(1,0,1)/1000),tostring(pump.amplifier(1,0,2)/1000),tostring(pump.amplifier(1,0,3)/1000),
+    tostring(pump.standby_mw),tostring(optical.surcharge_min_mw/1000),tostring(optical.surcharge_max_mw/1000),
+    tostring(pump.factor(2)),tostring(pump.factor(3))}
+end
 
 local function percent(value) return string.format("%.0f",100*value) end
 local function speed(nm)
@@ -15,7 +35,7 @@ local function speed(nm)
   return whole and {"vitrea-field.decimal",whole,fraction} or signed
 end
 local function reach(nm,grade)
-  local leg=budget.measure(nm,0,0,false,0,(grade or standard).cost)
+  local leg=not grade and straight[nm] or budget.measure(nm,0,0,false,0,grade.cost)
   return tostring(leg.limit)
 end
 

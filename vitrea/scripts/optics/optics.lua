@@ -12,6 +12,7 @@ local S=require("shared.spectral")
 local planner=require("scripts.optics.light-planner")
 local iris=require("scripts.optics.glassworks-iris")
 local budget=require("scripts.optics.light-budget")
+local optical_labels=require("shared.optical-labels")
 local spectrum=require("shared.config.wavelengths")
 local bridge_version=9
 local spectral_version=3
@@ -217,9 +218,10 @@ local function report(c)
   local text={"vitrea-optics.aligned",c.valid,c.blocked,c.margin}
   if c.valid==0 and next(c.reasons) then text={"vitrea-optics."..next(c.reasons),S.percent} end
   if not c.powered then text={"vitrea-optics.passive",text} end
+  local usable,cap=optical_labels.ranges(c.band.nm)
   c.entity.custom_status={
     diode=c.valid==0 and diode.red or (not c.powered or c.blocked>0) and diode.yellow or diode.green,
-    label={"vitrea-optics.source",c.band.nm,fissures.signed(c.band.bonus),c.band.range,text}}
+    label={"vitrea-optics.source",c.band.nm,fissures.signed(c.band.bonus),cap,text,usable}}
 end
 
 local function poll_source(c)

@@ -262,6 +262,8 @@ function M.tick(r,tick,id)
   if not r.target or r.inventory.is_empty() then return end
   if r.dest then
     -- Preserve the pre-0.5 chest layouts, independent of belt research.
+    -- Keep the connection so cancelling deconstruction drains the buffer.
+    if r.target.to_be_deconstructed() then return end
     for _,stack in ipairs(r.inventory.get_contents()) do
       local n=r.dest.insert(stack)
       if n>0 then stack.count=n r.inventory.remove(stack) end

@@ -5,6 +5,7 @@ local M={events={}}
 local converter=require("scripts.optics.converter")
 local F=require("scripts.world.fissures")
 local S=require("shared.spectral")
+local optical_labels=require("shared.optical-labels")
 local pump=require("scripts.optics.converter-power")
 local nms=require("shared.config.wavelengths").nms
 local fibre=require("shared.fibre-grades")
@@ -103,7 +104,12 @@ local function update(p,m)
   else
     output(main.vt_gain,active)
   end
-  main.vt_reach.readout.caption=known and {"vitrea-tuning.distance",b.range} or "—"
+  if known then
+    local usable,cap=optical_labels.ranges(b.nm)
+    main.vt_reach.readout.caption={"vitrea-tuning.distance",cap,usable}
+  else
+    main.vt_reach.readout.caption="—"
+  end
   main.vt_speed.readout.caption=known and F.signed(b.bonus).."%" or "—"
   main.vt_speed.readout.style.font_color=not known and {.78,.78,.78} or
     (b.bonus>0 and {.48,1,.56} or b.bonus<0 and {1,.55,.37} or {1,1,1})
@@ -172,14 +178,17 @@ function M.open(p,e)
     line(main,"secondary","gain")
     line(main,"tertiary","gain")
   end
-  line(main,"reach")
+  local reach=line(main,"reach")
+  reach.tooltip={"vitrea-tuning.reach-help",S.percent}
+  main.vt_reach.children[1].tooltip=reach.tooltip
   line(main,"speed")
   line(main,"decay")
   main.add{type="line"}
   if m.amplifier then line(main,"factor","amp-factor") end
   line(main,"load")
   line(main,"reduction")
-  local hint=main.add{type="label",caption={m.amplifier and "vitrea-tuning.pair" or "vitrea-switch.converter-hint"},tooltip={m.amplifier and "vitrea-amplifier.guide" or "vitrea-switch.tuning-help",S.percent}}
+  local hint=main.add{type="label",caption={m.amplifier and "vitrea-tuning.pair" or "vitrea-switch.converter-hint"},
+    tooltip=m.amplifier and optical_labels.amplifier_guide() or {"vitrea-switch.tuning-help"}}
   hint.style.single_line=false
   hint.style.font="default-small"
   hint.style.width=335
@@ -196,6 +205,18 @@ end
 M.events[V.on_gui_opened]=function(ev)
   local e=ev.entity
   if not (e and e.valid) then return end
+  if e.name=="entity-ghost" then
+    -- Ghosts expose the underlying combinator or assembler instead of the
+    -- device panel. Close only that native window, preserving all settings.
+    local kind=fibre.kind(e.ghost_name)
+    if kind=="vitrea-light-collector" or kind=="vitrea-light-bridge" or kind=="vitrea-beam-splitter"
+        or kind=="vitrea-wavelength-converter" or kind=="vitrea-amplifying-splitter"
+        or kind=="vitrea-optical-switch" or kind=="vitrea-seismic-sensor" then
+      local p=game.get_player(ev.player_index)
+      if p.opened==e then p.opened=nil end
+    end
+    return
+  end
   if e.name=="vitrea-wavelength-converter" or e.name=="vitrea-amplifying-splitter" then
     M.open(game.get_player(ev.player_index),e)
   elseif e.name=="vitrea-light-collector" or fibre.kind(e.name)=="vitrea-light-bridge"

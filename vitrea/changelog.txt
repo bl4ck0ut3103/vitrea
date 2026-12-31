@@ -1,4 +1,20 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.2
+Date: 2026-12-31
+  Bugfixes:
+    - Wavelength converters and Optical switches keep their circuit commands when the mod configuration changes. Loaded converters keep their charge up to the new capacity.
+    - Upgrading a Spectrum Reactor or Fissure Dynamo with construction robots preserves the remaining charge of the active cell. Reactors record crystal use in production statistics and respect crystal quality filters.
+    - Ghosts of optical devices and Seismic sensors no longer open internal combinator or assembler controls.
+    - Crystal excavators hold their output while the receiving chest is marked for removal.
+    - The Light planner stops measuring at the selected tile and shows planned splitter upgrades even when the signal at the far end stays the same.
+    - Fixed the amplifier tooltip, the converter key hint, conflicting sources in the first light exercise and delayed storm readings in the Seismic sensor window.
+    - The landing guide reads the actual wavelengths of older starting fissures. The manifest checks for normal piercing rounds when planning Quartz Sabot production.
+    - Fixed stale collector sites after scripted fissure moves, nest defence after a shooter changes planets and a lost research queue when a scenario pauses research during migration.
+  Changes:
+    - Light sources and powered optics show both the distance a machine can use and the maximum reach on straight 50% fibre.
+    - The Light planner identifies blocked bridge spans. The Shotgun Turret lists its supported shells. Bridge rules and weapon damage are unchanged.
+    - Added German translations for the landing manifest and light exercises. Map settings now explain when newly generated terrain uses the new values.
+---------------------------------------------------------------------------------------------------
 Version: 1.2.1
 Date: 2026-12-31
   Changes:

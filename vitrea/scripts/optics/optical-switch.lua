@@ -83,11 +83,16 @@ local function sync(r)
   end
   select_output(r)
 end
-local function add(e)
+local function add(e,previous)
   if not (e and e.valid and e.name==S.name) then return end
   local id=e.unit_number
   if devices()[id] then clean(devices()[id]) end
   local row={id=id,entity=e,surface=e.surface.index,manual=S.manual(e),art={},pose=S.pose(e),flush=true,forwarding=false}
+  -- Keep the accepted S route and any pending first sample across a rebuild.
+  -- Construction and cloning start with the manual setting as before.
+  if previous and previous.entity==e then
+    row.command,row.sample=previous.command,previous.sample
+  end
   devices()[id]=row
   e.operable=true
   select_output(row)
@@ -172,12 +177,13 @@ function M.open(p,e)
   update(p,r)
 end
 function M.init()
-  for _,r in pairs(devices() or {}) do clean(r) end
+  local old=devices() or {}
+  for _,r in pairs(old) do clean(r) end
   storage.vitrea_switches={}
   storage.vitrea_switch_windows={}
   for _,p in pairs(game.players) do close(p) end
   for _,s in pairs(game.surfaces) do
-    for _,e in ipairs(s.find_entities_filtered{name=S.name}) do add(e) end
+    for _,e in ipairs(s.find_entities_filtered{name=S.name}) do add(e,old[e.unit_number]) end
   end
 end
 function M.tick(ev)

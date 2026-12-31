@@ -121,22 +121,58 @@ local function contact(start,cells,existing)
     end
   end
 end
+-- First trace the whole route so real conflicts and an actual junction at
+-- the destination remain visible. A gap can also lead into a longer line.
+-- In that case stop a private trace at the chosen guide, before the next
+-- bend, appliance or wavelength change. No live node is edited.
+local function at_goal(s,f,ghosts,collect,row,id,goal,cells)
+  local hit,part=R.contains(row,id)
+  if not hit then return end
+  if part and part.guide_fork and sq(part.mark,goal)==0 then return part end
+  if row.reason=="crossing" or row.reason=="loop" then return end
+  if row.flexible and row.reason=="open" and sq(row.p,goal)==0 then return row end
+  cells=cells or {}
+  cells.finish=goal
+  for _,r in ipairs(collect(s,f,ghosts,cells)) do
+    if r.id==row.id and r.flexible and r.reason=="open" and sq(r.p,goal)==0 then return r end
+  end
+end
+-- Construction can move the open end past the marker or close the line
+-- entirely. Keep the measurement only if both guides still share a path
+-- from the chosen collector. Ghost revival can change either unit number.
+function U.completed(s,f,rows,ghosts,position,collect,anchor)
+  local goal={x=math.floor(position.x)+.5,y=math.floor(position.y)+.5}
+  local existing=guide_at(s,f,ghosts)
+  local grade,_,target=existing(goal)
+  if not target then return end
+  local _,_,origin=existing(anchor.at)
+  if not origin then return end
+  for _,r in ipairs(rows) do
+    if r.source.valid and P.key(r.source.position)==anchor.source and R.contains(r,origin) then
+      local endpoint=at_goal(s,f,ghosts,collect,r,target,goal)
+      if endpoint then
+        return {start={p=anchor.at},row=endpoint,lines={},goal=goal,count=0,purity=grade.purity}
+      end
+    end
+  end
+end
 local function evaluate(s,f,ghosts,start,goal,horizontal,collect,grade,existing)
   local cells,steps,fail=path(s,f,start,goal,horizontal,grade,existing)
   local row=start
   if #cells>0 then
     local closest,reached
     local plans=collect(s,f,ghosts,cells)
+    local _,_,target=existing(goal)
     for _,candidate in ipairs(plans) do
       if candidate.id==start.id then
         -- Virtual guides are numbered -1, -2, ... . A nearby sibling of
         -- the same splitter must not take over a measurement on this leg.
         local first=R.contains(candidate,-1)
-        local last,part=R.contains(candidate,-#cells)
-        -- When filling a gap creates a junction at the goal, the ruler ends
-        -- there. None of its existing branches is the user's chosen endpoint.
-        if not fail and first and part and part.guide_fork and sq(part.mark,goal)==0 then
-          reached,row=2,part
+        local last=R.contains(candidate,-#cells)
+        local endpoint=not fail and first and last and
+          at_goal(s,f,ghosts,collect,candidate,target or -#cells,goal,cells)
+        if endpoint then
+          reached,row=2,endpoint
           break
         end
         local hit=first and (last and 2 or 1) or 0
@@ -192,11 +228,11 @@ function U.plan(s,f,rows,ghosts,position,collect,held,start)
     local pin=choices[1]
     local run,grade=continuation(rows,pin,goal,existing)
     if grade then
-      for _,r in ipairs(collect(s,f,ghosts,{finish=goal})) do
-        if r.id==pin.id and r.flexible and sq(r.p,goal)==0 then
-          return {start=pin,row=r,lines={},stops={},goal=goal,count=0,purity=grade.purity,
-            score=r.power,existing=true}
-        end
+      local _,_,target=existing(goal)
+      local r=at_goal(s,f,ghosts,collect,run,target,goal)
+      if r then
+        return {start=pin,row=r,lines={},stops={},goal=goal,count=0,purity=grade.purity,
+          score=r.power,existing=true}
       end
       return
     end

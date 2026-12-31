@@ -112,6 +112,9 @@ function B.audit(platform,stage,source,military,force)
     if not guides then put("iron-plate",true) end
   end
   if r.stage>=3 then
+    -- Defence accepts any quality. The normal Quartz Sabot recipe needs
+    -- magazines of the same quality as the locally produced sand and seeds.
+    if military then r.sabot_ready=normal["piercing-rounds-magazine"] or false end
     machine("vitrea-light-boiler")
     machine("vitrea-diamond-press")
     machine("vitrea-crystal-excavator")

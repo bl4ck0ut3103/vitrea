@@ -1,6 +1,7 @@
 -- The safe layout rotates and mirrors with the planet seed. Read the actual
 -- two vents from the generated terrain and give the player clickable GPS links.
 local planet=require("scripts.world.planet")
+local fissures=require("scripts.world.fissures")
 local manifest=require("scripts.world.landing-manifest")
 local start=require("shared.compact-start")
 local S=require("shared.spectral")
@@ -36,15 +37,24 @@ local function guide(player)
   elseif prism then player.print({"vitrea-guide.excavator",site(prism),mining.power_mw}) end
   local vents=surface.find_entities_filtered{area={{-100,-100},{100,100}},name="vitrea-light-fissure"}
   if #vents~=2 then return end
+  local function distance(e)
+    local p=e.position
+    return math.abs(p.x)+math.abs(p.y)
+  end
+  if distance(vents[1])>distance(vents[2]) then vents[1],vents[2]=vents[2],vents[1] end
+  local function wavelength(e,fallback)
+    local saved=fissures.get(e)
+    local p=e.position
+    return saved and saved.nm or start.wavelength(surface,math.floor(p.x),math.floor(p.y)) or fallback
+  end
   local a,b=vents[1].position,vents[2].position
-  if math.abs(a.x)+math.abs(a.y)>math.abs(b.x)+math.abs(b.y) then a,b=b,a end
   local g=start.glassworks_site(a,b)
   local function face(p)
     local dir=p.x==g.x and (p.y>g.y and "north" or "south") or (p.x>g.x and "west" or "east")
     return {"vitrea-guide."..dir}
   end
   player.print({"vitrea-guide.align",site(a),face(a),site(b),face(b),site(g),start.guide_count(a,b),S.percent,
-    vents_config.primary,vents_config.secondary})
+    wavelength(vents[1],vents_config.primary),wavelength(vents[2],vents_config.secondary)})
 end
 local function arrival(event)
   local player=game.get_player(event.player_index)

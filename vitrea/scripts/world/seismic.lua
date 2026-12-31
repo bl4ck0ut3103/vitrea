@@ -127,7 +127,6 @@ local function update(slot,s,active,seconds)
   end
 end
 function M.tick(ev)
-  panel.tick(ev)
   -- Only powered machinery needs a tick-accurate power transition.
   -- Factorio advances the animation itself between transitions.
   local state=storage.vitrea_seismic
@@ -139,8 +138,11 @@ function M.tick(ev)
   -- second even at the edges of a storm. A large array must not rewrite
   -- thousands of combinators in one frame when the weather changes.
   local slot=state.slots[ev.tick%60]
-  if not next(slot) then return end
-  local s=planet.surface()
-  if s then update(slot,s,M.storm(s,ev.tick)) end
+  if next(slot) then
+    local s=planet.surface()
+    if s then update(slot,s,M.storm(s,ev.tick)) end
+  end
+  -- A viewer must see the same observation as the tooltip on this tick.
+  if next(storage.vitrea_meters) then panel.tick(ev) end
 end
 return M

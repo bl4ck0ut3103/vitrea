@@ -107,15 +107,20 @@ end
 M.events[V.on_player_removed]=function(ev) storage.vitrea_meters[ev.player_index]=nil end
 M.events[V.on_player_left_game]=function(ev) close(game.get_player(ev.player_index)) end
 function M.tick(ev)
-  if ev.tick%10~=0 then return end
+  -- Refresh each display on its own sensor's sampling slot. Still close
+  -- stale panels promptly if the building or viewer disappears in between.
+  local slot,check=ev.tick%60,ev.tick%10==0
   for i,id in pairs(storage.vitrea_meters) do
-    local p=game.get_player(i)
-    local r=storage.vitrea_seismic.slots[id%60][id]
-    local gui=p and p.gui.screen[NAME]
-    if not p then storage.vitrea_meters[i]=nil
-    elseif not (gui and p.opened==gui and r and r.entity.valid and p.force==r.entity.force
-      and p.surface==r.entity.surface) then close(p)
-    else refresh(gui,r) end
+    local sampled=id%60==slot
+    if sampled or check then
+      local p=game.get_player(i)
+      local r=storage.vitrea_seismic.slots[id%60][id]
+      local gui=p and p.gui.screen[NAME]
+      if not p then storage.vitrea_meters[i]=nil
+      elseif not (gui and p.opened==gui and r and r.entity.valid and p.force==r.entity.force
+        and p.surface==r.entity.surface) then close(p)
+      elseif sampled then refresh(gui,r) end
+    end
   end
 end
 return M

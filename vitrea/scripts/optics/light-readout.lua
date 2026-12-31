@@ -91,6 +91,7 @@ function R.collect(c,root,plan)
       local info={bridge=true,nm=s.band.nm,gap=n.gap,plan=plan,reason=fault,
         mark=n.stop or n.e.position}
       if fault=="bridge-range" then info.mark=P.move(n.e.position,n.dir,B.span[info.nm]+1) end
+      if fault=="obstruction" then info.stop_kind,info.stop_name=n.stop_kind,n.stop_name end
       segment.bridges=segment.bridges or {}
       segment.bridges[n.e.unit_number]=info
       if n.mate then segment.bridges[n.mate.unit_number]=info end
@@ -166,6 +167,8 @@ function R.collect(c,root,plan)
       if not row.flexible then row.mark=P.move(s.p,s.direction,1) end
     elseif reason=="obstruction" and s.obstruction then
       row.mark=s.obstruction
+      row.stop_kind,row.stop_name,row.stop_far=s.bridge.stop_kind,s.bridge.stop_name,s.bridge.stop_far
+      if row.stop_far then row.far_view=segment.bridges[s.bridge.e.unit_number] end
     elseif reason=="bridge-range" then
       row.mark=segment.bridges[s.bridge.e.unit_number].mark
     elseif machine and s.mate and reason~="range" and (kind==X or kind==A or kind==V or reason=="weak") then
@@ -284,6 +287,12 @@ function R.alignment(r)
 end
 function R.problem(r)
   if r.reason=="bridge-range" then return B.span_error(r.nm,r.blocked_span or r.gap) end
+  if r.reason=="obstruction" and r.stop_kind then
+    local text={"vitrea-planner.bridge-"..r.stop_kind,math.floor(r.mark.x),math.floor(r.mark.y)}
+    local proto=r.stop_name and prototypes.entity[r.stop_name]
+    if r.stop_name then text[4]=proto and proto.localised_name or r.stop_name end
+    return text
+  end
   if r.reason=="weak" then return {"vitrea-optics.weak",S.percent} end
   return {"vitrea-optics."..r.reason}
 end

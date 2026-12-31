@@ -185,6 +185,39 @@ local function guide(net,n)
   if e.graphics_variation~=picture then e.graphics_variation=picture end
 end
 
+-- The first obstruction is already final. Record its cause for the planner
+-- without claiming the blocked span or pairing the towers for the solver.
+local function describe_stop(n,nodes,overlay,index,other,blocker,distance)
+  local function at(i) return overlay and overlay[i] or nodes[i] end
+  if other and other.kind==G and other.docks then
+    for _,side in ipairs(other.ways) do
+      local port=at(index+grid.steps[side])
+      if port and port.port and port.e.valid then
+        n.stop_name=grades.name(port.e)
+        n.stop_kind=(port.kind==SW or port.kind==AMP) and "flat" or "socket"
+        break
+      end
+    end
+  end
+  if not n.stop_kind then
+    local object=blocker or (other and other.kind~=G and other.e)
+    if object and object.valid then n.stop_kind,n.stop_name="entity",grades.name(object)
+    else n.stop_kind="terrain" end
+  end
+  -- The far tower can display the same problem when hovered. It is not
+  -- a mate and must never conduct, reserve airspace or light up.
+  for k=distance+1,budget.max_span do
+    index=index+grid.steps[n.dir]
+    local far=at(index)
+    if far and far.kind==B then
+      if far.e.valid and far.e.force==n.e.force and far.dir==opposite(n.dir) then
+        n.stop_far=far.e.unit_number
+      end
+      break
+    end
+  end
+end
+
 -- Pair the hardware independently of its current signal. A converter can
 -- change the usable distance without rebuilding either tower. The planner
 -- supplies an overlay and must never register a watch in the live network.
@@ -208,6 +241,7 @@ function N.pair(n,nodes,overlay,watch)
     local blocked,pending,blocker=grid.span_blocked(e.surface,p,other,overlay~=nil)
     if blocked then
       n.reason,n.stop="obstruction",p
+      describe_stop(n,nodes,overlay,i,other,blocker,k)
       if watch then n.blocker=blocker end
       -- A ghost-only span has no live watch. Track its first obstruction
       -- so cancelling a wall ghost can clear the cached prediction too.

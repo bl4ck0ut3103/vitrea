@@ -8,14 +8,13 @@ Fly in from Vulcanus or Gleba. There's no iron or copper ore on Vitrea, so expec
 
 <br clear="right">
 
-## Vitrea 1.2.1
+## Vitrea 1.2.2
 
-Connect a Light guide to the side of another to [split a beam](docs/guides/light-network.md#branch-with-light-guides). A single junction can feed three machines. If the light runs short, put a Beam splitter at the junction or use an [Amplifying splitter](docs/guides/power-and-circuits.md#restore-a-beam) to restore full strength.
+Can’t see what’s blocking a Light bridge? Turn on Alt mode and hover over either tower. The [Light Planner](docs/guides/light-network.md#plan-before-you-build) marks the tile in red and tells you what’s in the way. Press `Shift + L` to measure a new route or check how much light each branch will get after a splitter upgrade.
 
-Want shorter supply lines or quieter nights? [Vitrea's startup settings](docs/guides/settings.md) let you tune the light network, the Glass Brood and the resources you find on the planet.
+Construction robots now keep the charge left in a crystal when they upgrade a Spectrum Reactor or Fissure Dynamo. The Landing Manifest and all six light exercises are also available in German.
 
-> [!IMPORTANT]
-> **You can keep your existing save.** Check where your guides touch. T-junctions and crosses now carry light, and machines can use a signal as weak as 20%. If you're upgrading from 1.1.0 or earlier, [check your power and production lines](docs/guides/light-network.md#update-an-existing-factory) first.
+[Release notes](https://github.com/bl4ck0ut3103/vitrea/releases/tag/v1.2.2) · [Upgrading from 1.2.0 or earlier](docs/guides/light-network.md#update-an-existing-factory)
 
 ![A Light collector feeds red light into a Wavelength converter. The violet beam leaving the converter speeds up the Glassworks on the right.](docs/images/wavelength-converter.png)
 
@@ -29,7 +28,7 @@ Every **Glassworks** needs electricity and light. [One beam](docs/guides/light-n
 
 Violet light grows prism cores quickly but fades after a short run. Red light can reach a distant outpost, though you'll wait much longer for each core.
 
-Every bend weakens the beam. Purer glass fibre buys you more range. Splitters and circuit-controlled switches let several workshops share a source.
+Every bend weakens the beam. Purer glass fibre buys you more range. Connect a Light guide to the side of another to [split a beam](docs/guides/light-network.md#branch-with-light-guides). If the light runs short, use a Beam splitter or [restore it to full strength](docs/guides/power-and-circuits.md#restore-a-beam) with an Amplifying splitter.
 
 <br clear="right">
 
@@ -67,15 +66,15 @@ Bring holmium plates from Fulgora to Vitrea. A Glassworks combines them with pri
 
 ## Install
 
-Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English, with German text for the light planner and splitter controls.
+Vitrea requires Factorio 2.1 with Space Age enabled. The mod is in English, with German translations for the Light Planner, splitter controls, Landing Manifest and light exercises.
 
 In Factorio, open **Mods → Install** and search for [Vitrea • Precision optics](https://mods.factorio.com/mod/vitrea). The game downloads both graphics packs automatically.
 
 For a **manual install**, put all three matching ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
 
-- [`vitrea_1.2.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.1/vitrea_1.2.1.zip)
-- [`vitrea-graphics-1_1.2.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.1/vitrea-graphics-1_1.2.1.zip)
-- [`vitrea-graphics-2_1.2.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.1/vitrea-graphics-2_1.2.1.zip)
+- [`vitrea_1.2.2.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.2/vitrea_1.2.2.zip)
+- [`vitrea-graphics-1_1.2.2.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.2/vitrea-graphics-1_1.2.2.zip)
+- [`vitrea-graphics-2_1.2.2.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.2/vitrea-graphics-2_1.2.2.zip)
 
 <details>
 <summary>Build from source</summary>

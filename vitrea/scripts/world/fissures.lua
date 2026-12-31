@@ -4,6 +4,7 @@ local planet=require("scripts.world.planet")
 local chart=require("scripts.world.chart-markers")
 local F={events={}}
 local compact=require("shared.compact-start")
+local optical_labels=require("shared.optical-labels")
 local vent="vitrea-light-fissure"
 F.bands=require("shared.config.wavelengths").bands
 function F.signed(value)
@@ -86,7 +87,8 @@ local function show(e,previous)
   local b=saved and F.bands[saved.nm] or site(e,seed)
   local i,offset,speed=appearance(seed,p)
   e.destructible=false
-  e.custom_status={diode=defines.entity_status_diode.green,label={"vitrea-optics.deposit",b.nm,F.signed(b.bonus),b.range}}
+  local usable,cap=optical_labels.ranges(b.nm)
+  e.custom_status={diode=defines.entity_status_diode.green,label={"vitrea-optics.deposit",b.nm,F.signed(b.bonus),cap,usable}}
   -- Reuse the sprite from older saves, which have no glint handle yet.
   local sprite="vitrea-fault-"..b.key.."-"..i
   local glow=saved and saved.glow
@@ -141,9 +143,37 @@ for _,event in ipairs{events.on_built_entity,events.on_robot_built_entity,events
     events.script_raised_built,events.script_raised_revive} do
   F.events[event]=placed
 end
+-- Only touch a specific, vacated source tile. A bare source tile can also
+-- be intentional, for example in a simulation or beneath an existing build.
+local function vacated(s,p)
+  if game.simulation or not planet.is_vitrea(s) then return end
+  if not s.is_chunk_generated({math.floor(p.x/32),math.floor(p.y/32)}) then return end
+  if s.get_tile(p).name~="vt-light-fissure" then return end
+  local x,y=math.floor(p.x),math.floor(p.y)
+  -- A character, loose item or passing unit cannot reserve the site.
+  for _,e in ipairs(s.find_entities_filtered{area={{x,y},{x+1,y+1}}}) do
+    if e.name==vent or e.type=="entity-ghost" or e.type=="tile-ghost" or e.prototype.is_building then return end
+  end
+  s.set_tiles({{name="vt-light-halo",position=p}},false,"abort_on_collision",false,false)
+end
+F.events[events.script_raised_teleported]=function(ev)
+  local e=ev.entity
+  if not (e and e.valid and e.name==vent) or game.simulation then return end
+  vacated(game.surfaces[ev.old_surface_index],ev.old_position)
+  if planet.is_vitrea(e.surface) then show(e) end
+end
+F.events[events.script_raised_destroy]=function(ev)
+  local e=ev.entity
+  if not (e and e.valid and e.name==vent and planet.is_vitrea(e.surface)) or game.simulation then return end
+  -- The entity is still present here. Wait for actual removal and allow
+  -- a script to place a replacement in the same tick.
+  local r=F.get(e)
+  if r then r.removal={surface=e.surface,position=e.position} end
+end
 F.events[defines.events.on_object_destroyed]=function(ev)
   local r=storage.vitrea_fissures[ev.registration_number]
   if r then
+    if r.removal then vacated(r.removal.surface,r.removal.position) end
     clear(r)
     storage.vitrea_fissures[ev.registration_number]=nil
   end

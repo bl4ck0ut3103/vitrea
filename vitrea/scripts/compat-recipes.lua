@@ -94,13 +94,11 @@ end
 
 -- Resume saved lab work as its new triggers become available. Cancelling
 -- research also cancels the request to resume the old queue.
-local function take_queue(index)
+local function clear_queue(index)
   local queues=storage.vitrea_mining_queue
   if not queues then return end
-  local pending=queues[index]
   queues[index]=nil
   if not next(queues) then storage.vitrea_mining_queue=nil end
-  return pending
 end
 local function release(index,force)
   local holds=storage.vitrea_extraction_hold
@@ -113,30 +111,43 @@ local function release(index,force)
   holds[index]=nil
   if not next(holds) then storage.vitrea_extraction_hold=nil end
 end
+local function resume(force,pending)
+  local tech=force.technologies
+  if not force.research_enabled or not tech["vitrea-prismatic-extraction"].researched then return end
+  -- Consume only the accepted prefix. The tail stays in migration order
+  -- while Holmium processing or a temporary scenario lock is outstanding.
+  while pending[1] do
+    local id=pending[1]
+    local project=tech[id]
+    if project and not project.researched then
+      if id=="vitrea-optical-science-pack" and not tech["holmium-processing"].researched then return end
+      if not project.enabled or not force.add_research(id) then return end
+    end
+    table.remove(pending,1)
+  end
+  clear_queue(force.index)
+end
 M.events[V.on_research_finished]=function(ev)
   local name=ev.research.name
   if name~="vitrea-prismatic-extraction" and name~="holmium-processing" then return end
   local force=ev.research.force
   if not force.technologies["vitrea-prismatic-extraction"].researched then return end
   release(force.index,force)
-  local pending=take_queue(force.index)
-  if pending and force.research_enabled then
-    for i,id in ipairs(pending) do
-      if id=="vitrea-optical-science-pack" and not force.technologies[id].researched
-          and not force.technologies["holmium-processing"].researched then
-        -- Keep the rest in order. Factorio would reject these requests
-        -- while the Fulgora trigger is outstanding.
-        storage.vitrea_mining_queue=storage.vitrea_mining_queue or {}
-        local tail={}
-        for j=i,#pending do tail[#tail+1]=pending[j] end
-        storage.vitrea_mining_queue[force.index]=tail
-        break
-      end
-      force.add_research(id)
-    end
+  local queues=storage.vitrea_mining_queue
+  if queues and queues[force.index] then resume(force,queues[force.index]) end
+end
+function M.tick(ev)
+  -- Changing research_enabled raises no research event. Only saves that
+  -- still have deferred work need to retry after both triggers have fired.
+  if ev.tick%60~=0 then return end
+  local queues=storage.vitrea_mining_queue
+  if not queues then return end
+  for index,pending in pairs(queues) do
+    local force=game.forces[index]
+    if force then resume(force,pending) else clear_queue(index) end
   end
 end
-M.events[V.on_research_cancelled]=function(ev) take_queue(ev.force.index) end
-M.events[V.on_force_reset]=function(ev) take_queue(ev.force.index) release(ev.force.index) end
-M.events[V.on_forces_merged]=function(ev) take_queue(ev.source_index) release(ev.source_index) end
+M.events[V.on_research_cancelled]=function(ev) clear_queue(ev.force.index) end
+M.events[V.on_force_reset]=function(ev) clear_queue(ev.force.index) release(ev.force.index) end
+M.events[V.on_forces_merged]=function(ev) clear_queue(ev.source_index) release(ev.source_index) end
 return M

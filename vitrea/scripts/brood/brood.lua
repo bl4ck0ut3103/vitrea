@@ -314,7 +314,10 @@ function M.defend(ev)
     e.health=hp
     shell_status(nest,points)
   end
-  if not src or not src.valid or not src.health or not e.force.is_enemy(src.force) then return end
+  -- A projectile can outlive its shooter's stay on Vitrea. Apply shell
+  -- damage above, but never send guards to coordinates on another surface.
+  if not src or not src.valid or not src.health or src.surface~=e.surface
+      or not e.force.is_enemy(src.force) then return end
   local r=s.reefs[id] or s.worms[id] or (s.watch[id] and s.reefs[s.watch[id].nest])
   local c=r and s.groups[r.group]
   if not c or (c.defending or 0)>ev.tick then return end

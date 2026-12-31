@@ -110,7 +110,9 @@ On foot, keep a clear line of fire with regular or piercing shotgun shells. They
 
 Put a Shotgun Turret just behind the wall where runners crowd together. Its base range is **12 tiles** and it fires one volley every **1.5 seconds** before upgrades. Keep gun turrets on either side to reach the shard throwers behind the pack. A Prism turret can hold the front row in place for the next volley.
 
-The Shotgun Turret fits a **2 × 2** space and takes all four shell types. It can fire through your walls and past allies without hurting them, even with regular or piercing shotgun shells.
+The Shotgun Turret fits a **2 × 2** space. Load **regular shotgun shells, piercing shotgun shells, Quartz sabot shells or Crystal lance shells**. All four pass through friendly walls and past allies without hurting them when fired from this turret.
+
+Shells from other mods may fit the turret but deal no damage. If the turret spends ammunition without hurting the target, try one of the four supported shell types.
 
 With the two Vitrean loads, the turret fires 18 pellets at the [same base damage](#shoot-through-a-swarm) as a regular shotgun. Each pellet can still hit two or four targets.
 

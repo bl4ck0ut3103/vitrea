@@ -20,25 +20,33 @@ local function detach(m)
   if map then net.forget(map,m.id) end
   state()[m.id]=nil
 end
--- Keep the manual setting in its legacy blueprint slot. Never emit it on
--- either of the input wires, even after a blueprint or settings paste.
-local function section(e)
+local setting=require("scripts.optics.converter-setting")
+local function store(cb,s,nm)
+  s=s or cb.add_section()
+  if not s then return end
+  s.active=false
+  s.set_slot(1,{value={type="virtual",name="signal-W",quality="normal"},min=nm})
+end
+local function read(e,previous)
   local cb=e.get_or_create_control_behavior()
   cb.enabled=false
-  local s=cb.get_section(1) or cb.add_section()
-  if s and s.is_manual and s.group=="" then s.active=false return s end
-end
-local function read(e)
-  local s=section(e)
-  local v=s and s.get_slot(1)
-  if v and v.value and v.value.name=="signal-W" and F.bands[v.min] then return v.min end
+  local nm,s=setting(cb)
+  if nm then return nm end
+  -- Grouped converters from earlier saves could only remember a manual
+  -- choice in runtime state. Give it a private slot for the next blueprint.
+  if previous and previous.entity==e and previous.manual~=550 and F.bands[previous.manual] then
+    store(cb,s,previous.manual)
+    return previous.manual
+  end
   return 550
 end
 function M.tune(e,nm)
   local m=state()[e.unit_number]
   if not (m and not m.amplifier and F.bands[nm]) then return end
-  local s=section(e)
-  if s then s.set_slot(1,{value={type="virtual",name="signal-W",quality="normal"},min=nm}) end
+  local cb=e.get_or_create_control_behavior()
+  cb.enabled=false
+  local _,s=setting(cb)
+  store(cb,s,nm)
   m.manual=nm
   if type(m.command)=="number" then return end
   m.nm=nm
@@ -61,13 +69,20 @@ local function add(e,previous)
   if not (e and e.valid and (e.name==device or e.name==amp)) then return end
   local id=e.unit_number
   if state()[id] then display.clear(state()[id]) end
-  local m={entity=e,id=id,surface=e.surface.index,amplifier=e.name==amp,nm=e.name==device and read(e) or 550,powered=false,dir=e.direction}
+  local m={entity=e,id=id,surface=e.surface.index,amplifier=e.name==amp,nm=e.name==device and read(e,previous) or 550,powered=false,dir=e.direction}
   m.manual=m.nm
-  -- Keep the operating buffer until the network is solved again. Briefly
-  -- setting a loaded splitter to standby would discard most of its charge.
-  if m.amplifier and previous and previous.entity==e then
+  -- Restore the operating point before connect resizes the power buffer.
+  -- Transient standby would discard charge even on unrelated mod updates.
+  if previous and previous.entity==e then
     m.input,m.strength=previous.input,previous.strength
-    m.output_count=previous.output_count
+    if m.amplifier then
+      m.output_count=previous.output_count
+    else
+      -- A pending wire sample must not override the accepted N or X command.
+      m.command,m.sample=previous.command,previous.sample
+      m.disabled=m.command=="stop"
+      if type(m.command)=="number" then m.nm=m.command end
+    end
   end
   state()[id]=m
   e.operable=true
