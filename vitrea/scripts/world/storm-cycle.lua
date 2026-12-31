@@ -2,7 +2,8 @@
 -- The phase is derived, not advanced. Rebuilding registries, saving and
 -- loading or watching from several forces cannot extend a storm.
 local M={}
-local period,duration,fade=72000,5400,300
+local storm=require("shared.config.resonance").storm
+local period,duration,fade=storm.period_minutes*3600,storm.duration_seconds*60,storm.fade_seconds*60
 local function phase(surface,tick)
   local f=storage.vitrea_resonance
   if not (surface and f and f.index==surface.index and f.storm_epoch) then return end

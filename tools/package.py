@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODS = ("vitrea", "vitrea-graphics-1", "vitrea-graphics-2")
 DEFAULT = ROOT.with_name(ROOT.name + "-Packages")
 META = {"info.json", "changelog.txt", "thumbnail.png"}
-CORE = {"data.lua", "data-final-fixes.lua", "control.lua", "SOUND-CREDITS.md"}
+CORE = {"settings.lua", "data.lua", "data-final-fixes.lua", "control.lua", "SOUND-CREDITS.md"}
 SPRITES = {"brood": MODS[1], "fields": MODS[2], "strata": MODS[2], "crown-mill": MODS[2]}
 TYPES = {
     "field-guide": {".lua"}, "graphics": {".lua", ".png"}, "icons": {".png"},

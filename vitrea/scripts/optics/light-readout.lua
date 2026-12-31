@@ -12,11 +12,7 @@ local H,W="vitrea-light-boiler","vitrea-glassworks"
 local PRESS="vitrea-diamond-press"
 local reactor="vitrea-spectrum-reactor"
 local V="vitrea-optical-switch"
-local function percent(power)
-  if power<S.threshold then return pump.weak_percent(power) end
-  return string.format("%.2f",power*100)
-end
-R.percent=percent
+function R.percent(power) return S.signal_percent(power,2) end
 -- Unconnected transmitters inherit the first guide's material. Changing
 -- the cursor never changes what a completed segment has already spent.
 function R.extension(r,grade)
@@ -57,6 +53,19 @@ end
 -- Keep the measured segments, not the optical solver's temporary nodes,
 -- owner tables, network, or virtual cursor entities.
 function R.outlet(p,d) return P.key(p)..":"..d end
+-- A pinned guide starts just after the proposed split. The first new
+-- tile still has to be paid for, just as on a physical splitter.
+function R.guide_start(fork,input,side)
+  local share=(input.split_share or 1)*fork.split_share
+  local r=B.measure(input.nm,input.dist,input.bends,share,input.cost,input.step)
+  r.id,r.source,r.level=input.id,input.source,input.level
+  r.budget,r.span,r.span_cost=input.budget,input.span,input.span_cost
+  r.converter,r.amplifier=input.converter,input.amplifier
+  r.reason,r.plan,r.vacant="open",true,true
+  r.p,r.direction,r.mark=fork.mark,side,P.move(fork.mark,side,1)
+  r.branch=R.outlet(fork.mark,side)
+  return r
+end
 function R.collect(c,root,plan)
   local rows={}
   local level=pump.level(c.entity.force)
@@ -113,13 +122,16 @@ function R.collect(c,root,plan)
         local input=measure(s,span,span_cost,converter,amplifier)
         input.at_input=true
         input.power=s.power or B.power(s.band,s.cost,s.bends,s.split)
-        input.kind=s.splitter and grades.by_purity[s.split_purity].splitter or kind
+        if s.splitter then
+          local grade=grades.by_purity[s.split_purity]
+          input.kind=s.guide_fork and grade.guide or grade.splitter
+        else input.kind=kind end
         input.machine=machine
         if s.mate then input.mark=P.move(s.p,s.direction,1) end
         segment.input=input
       end
       if s.splitter then
-        segment.fork={splitter=s.splitter,mark=s.p,plan=plan,nm=s.band.nm,
+        segment.fork={id=c.id,splitter=s.splitter,guide_fork=s.guide_fork,mark=s.p,plan=plan,nm=s.band.nm,
           split_share=s.split_share,split_purity=s.split_purity,
           input_side=s.input_side,output_count=s.output_count,output_mask=P.active_mask(s),
           power=segment.input.power,outputs=s.outputs}
@@ -141,7 +153,7 @@ function R.collect(c,root,plan)
       return
     end
     local row=measure(s,span,span_cost,converter,amplifier)
-    if s.splitter then ids[#ids+1]=s.splitter end
+    if s.splitter and not s.guide_fork then ids[#ids+1]=s.splitter end
     row.branch=branch
     row.vacant=s.vacant
     row.path,row.machine,row.kind=segment,machine,kind
@@ -181,7 +193,7 @@ function R.contains(row,id)
   local seg,input=row.path
   while seg do
     input=seg.input or input
-    if seg.fork and seg.fork.splitter==id then return true,seg.fork end
+    if seg.fork and seg.fork.splitter==id then return true,seg.fork,seg.input end
     if seg.bridges and seg.bridges[id] then return true,seg.bridges[id] end
     for _,v in ipairs(seg.ids) do if v==id then return true,reading(row,input) end end
     seg=seg.parent
@@ -272,6 +284,7 @@ function R.alignment(r)
 end
 function R.problem(r)
   if r.reason=="bridge-range" then return B.span_error(r.nm,r.blocked_span or r.gap) end
+  if r.reason=="weak" then return {"vitrea-optics.weak",S.percent} end
   return {"vitrea-optics."..r.reason}
 end
 return R

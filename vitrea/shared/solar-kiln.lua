@@ -1,5 +1,6 @@
 -- The native interface and its runtime controller share one heat store.
-local K={rated_mw=300,nauvis_input_mw=80,storage_gj=5}
+local kiln=require("shared.config.power").kiln
+local K={rated_mw=kiln.rated_mw,nauvis_input_mw=kiln.nauvis_input_mw,storage_gj=kiln.storage_gj}
 
 local function peak_input(surface)
   local sun=math.max(0,surface.get_property("solar-power")/100)

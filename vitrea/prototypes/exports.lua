@@ -147,24 +147,21 @@ local bonus={type="change-recipe-productivity",recipe=V..chip,change=.1}
 require("prototypes.integration").append_once(data.raw.technology["processing-unit-productivity"],
   "effects",bonus,function(effect) return effect.type==bonus.type and effect.recipe==bonus.recipe end)
 
-local function research(key,prerequisites,unlocks,count,time,extra)
-  local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1}}
-  for _,prefix in ipairs(extra or {}) do packs[#packs+1]={prefix.."-science-pack",1} end
-  packs[#packs+1]={"space-science-pack",1}
-  packs[#packs+1]={optical,1}
+local science=require("shared.config.research")
+local function research(key,prerequisites,unlocks,unit)
   local effects={}
   for _,name in ipairs(unlocks) do effects[#effects+1]={type="unlock-recipe",recipe=V..name} end
   local picture=(key=="optical-reconnaissance" or key=="pulse-energy-storage") and art.tech(key)
     or "__vitrea__/graphics/technology/"..key..".png"
   data:extend{{type="technology",name=V..key,icon=picture,icon_size=512,
-    prerequisites=prerequisites,effects=effects,unit={count=count,time=time,ingredients=packs}}}
+    prerequisites=prerequisites,effects=effects,unit=unit}}
 end
 research("advanced-photovoltaics",{V.."concentrator-solar-panel","utility-science-pack"},
-  {panel},1000,45,{"utility"})
-research("optical-reconnaissance",{optical,"radar","processing-unit"},{radar},750,30)
+  {panel},science.unit(1000,"photovoltaics","medium"))
+research("optical-reconnaissance",{optical,"radar","processing-unit"},{radar},science.unit(750,"optical","fast"))
 research("pulse-energy-storage",{V.."fissure-dynamo","electric-energy-accumulators"},
-  {cell},1500,60,{"production","utility","metallurgic","electromagnetic"})
+  {cell},science.unit(1500,"storage"))
 research("photonic-circuitry",{optical,"processing-unit","production-science-pack"},
-  {chip},1000,45,{"production"})
+  {chip},science.unit(1000,"circuitry","medium"))
 research("crystal-reinforcement",{optical,"gate","military-science-pack"},
-  {wall,gate},750,30,{"military"})
+  {wall,gate},science.unit(750,"reinforcement","fast"))

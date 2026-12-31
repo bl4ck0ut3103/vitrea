@@ -1,3 +1,4 @@
+local refresh_ticks=require("shared.config.interface").manifest
 -- No persistent inventory mirror. The only active records are open windows.
 local budget=require("scripts.world.manifest-budget")
 local lessons=require("scripts.optics.optical-lessons")
@@ -243,7 +244,7 @@ for _,event in ipairs{V.on_player_display_resolution_changed,V.on_player_display
   end
 end
 function M.tick(ev)
-  if ev.tick%60~=0 or not next(active()) then return end
+  if ev.tick%refresh_ticks~=0 or not next(active()) then return end
   for k,state in pairs(active()) do
     local p=game.get_player(k)
     if not p or not p.gui.screen[id] then active()[k]=nil

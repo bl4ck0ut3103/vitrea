@@ -4,6 +4,8 @@ local function icon(key) return "__vitrea__/icons/" .. key .. ".png" end
 local badge = require("prototypes.recipe-icons")
 local append_once = require("prototypes.integration").append_once
 local with_portrait = require("prototypes.technology-art")
+local unit = require("shared.config.research").unit
+local combat = require("shared.config.combat")
 local glassworking = "vitrea-glassworking"
 local optical = "vitrea-optical-science-pack"
 local processes = "vitrea-processes"
@@ -198,23 +200,9 @@ local function unlock(keys)
   end
   return effects
 end
-local function unit(cost, optics, military, industry)
-  local packs = {{"automation-science-pack", 1}, {"logistic-science-pack", 1}}
-  if military then packs[#packs+1] = {"military-science-pack", 1} end
-  packs[#packs+1] = {"chemical-science-pack", 1}
-  if industry then
-    packs[#packs+1] = {"production-science-pack", 1}
-    packs[#packs+1] = {"utility-science-pack", 1}
-  end
-  packs[#packs+1] = {"space-science-pack", 1}
-  if optics then packs[#packs+1] = {optical, 1} end
-  local result = {ingredients = packs, time = 60}
-  if type(cost) == "number" then result.count = cost else result.count_formula = cost end
-  return result
-end
-local function scripted(key)
+local function scripted(key, ...)
   return {{
-    type = "nothing", effect_description = {"modifier-description.vitrea-" .. key},
+    type = "nothing", effect_description = {"modifier-description.vitrea-" .. key, ...},
     use_icon_overlay_constant = false
   }}
 end
@@ -231,57 +219,62 @@ tech(discovery, {"big-mining-drill", "space-platform-thruster", "lamp", "electri
   {type = "unlock-space-location", space_location = "vitrea", use_icon_overlay_constant = true},
   {type = "unlock-travel-to-space-platforms", modifier = true},
   {type = "unlock-recipe", recipe = "vitrea-glass"}
-}, {unit = unit(1000), essential = true})
+}, {unit = unit(1000, "starter"), essential = true})
 tech("vitrea-glassworks", {discovery}, unlock({"glassworks"}),
   {research_trigger = {type = "craft-item", item = "vitrea-glass", count = 50}})
-local function starter(cost)
-  local u = unit(cost)
-  u.time = 30
-  return {unit = u}
-end
 tech(processing, {"vitrea-glassworks"},
   unlock({"light-collector", "light-guide", "light-bridge", "mirror",
-          "sand-washing", "glass-from-quartz", "crystal-growth"}), starter(100))
+          "sand-washing", "glass-from-quartz", "crystal-growth"}), {unit = unit(100, "starter", "fast")})
 tech(optical, {"vitrea-prismatic-extraction", "holmium-processing"}, unlock({"optical-science-pack"}),
-  starter(200))
+  {unit = unit(200, "starter", "fast")})
 tech(precision, {optical, "military-science-pack"}, unlock(early),
-  {unit = unit(250, true)})
+  {unit = unit(250, "optical")})
 tech(metrology, {precision, "production-science-pack", "utility-science-pack"}, unlock(late),
-  {unit = unit(750, true, false, true)})
+  {unit = unit(750, "advanced")})
 tech("vitrea-beam-splitting", {optical}, unlock({"beam-splitter"}),
-  {unit = unit(500, true)})
+  {unit = unit(500, "optical")})
 tech("vitrea-concentrator-solar-panel", {optical, "solar-energy"},
-  unlock({"concentrator-solar-panel"}), {unit = unit(500, true)})
-tech("vitrea-prism-turret", {optical, "laser-turret"}, unlock({"prism-turret"}),
-  {unit = unit(750, true, true)})
--- Each branch starts at Prism turret. The two additive speed bonuses
--- change its native cooldown from 180 ticks to 120 and finally to 90.
+  unlock({"concentrator-solar-panel"}), {unit = unit(500, "optical")})
+
 local prism = "vitrea-prism-turret"
-local function prism_upgrades(key)
+local stats, seconds = combat.prism, combat.seconds
+tech(prism, {optical, "laser-turret"}, unlock({"prism-turret"}), {
+  unit = unit(750, "defence"),
+  localised_description = {"technology-description." .. prism,
+    seconds(stats.cooldown[1]), tostring(stats.radius[1]), seconds(stats.duration[1])}
+})
+local function prism_upgrades(key, values)
   local base = prism .. "-" .. key
   for level, cost in ipairs({750, 1500}) do
     local name = base .. "-" .. level
     local previous = level == 1 and prism or base .. "-1"
+    local from, to = values[level], values[level+1]
+    local format = key == "blind-radius" and tostring or seconds
+    from, to = format(from), format(to)
+    local description = {"technology-description." .. base, from, to}
     local effects
     if key == "shooting-speed" then
-      effects = {{type = "gun-speed", ammo_category = "vitrea-prism", modifier = 0.5}}
+      description[4] = tostring(stats.energy_mj)
+      effects = {{type = "gun-speed", ammo_category = "vitrea-prism", modifier = combat.speed_bonus(level)}}
     else
-      effects = scripted("prism-turret-" .. key .. "-" .. level)
+      effects = scripted("prism-turret-" .. key, from, to)
     end
     tech(name, {previous}, effects, {
-      unit = unit(cost, true, true), upgrade = true,
-      localised_description = {"technology-description." .. name}
+      unit = unit(cost, "defence"), upgrade = true, localised_description = description
     })
   end
 end
-prism_upgrades("blind-radius")
-prism_upgrades("shooting-speed")
-prism_upgrades("blind-duration")
+prism_upgrades("blind-radius", stats.radius)
+prism_upgrades("shooting-speed", stats.cooldown)
+prism_upgrades("blind-duration", stats.duration)
 
 tech(targeting .. "1", {"vitrea-beam-splitting", "laser-turret"},
-  scripted("two-targets"), {unit = unit(1500, true, true), upgrade = true})
+  scripted("two-targets"), {unit = unit(1500, "defence"), upgrade = true})
 tech(targeting .. "2", {targeting .. "1", metrology},
-  scripted("three-targets"), {unit = unit(3000, true, true, true), upgrade = true})
+  scripted("three-targets"), {unit = unit(3000, "advanced_defence"), upgrade = true})
 tech("vitrea-laser-turret-efficiency", {targeting .. "2"},
-  scripted("laser-efficiency"),
-  {unit = unit("1000*2^(L-1)", true, true, true), max_level = "infinite", upgrade = true})
+  scripted("laser-efficiency", tostring(100 * combat.laser_saving)), {
+    unit = unit("1000*2^(L-1)", "advanced_defence"), max_level = "infinite", upgrade = true,
+    localised_description = {"technology-description.vitrea-laser-turret-efficiency",
+      tostring(100 - combat.laser_cost(100, 1)), tostring(100 * combat.laser_saving)}
+  })

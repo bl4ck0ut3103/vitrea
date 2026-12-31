@@ -6,6 +6,7 @@ local M={events={}}
 local V=defines.events
 local resonance=require("scripts.world.resonance")
 local combat=require("scripts.brood.combat")
+local enemies=require("shared.config.enemies")
 local RUN,THROW,CARRIER="vitrea-brood-nest","vitrea-thrower-nest","vitrea-brood-carrier"
 local DIGGING="vitrea-burrowing-carrier"
 local CRYSTAL={"vitrea-prismatic-crystal","vitrea-sulfur-crystal","vitrea-carbonic-crystal"}
@@ -179,14 +180,15 @@ M.events[V.on_chunk_generated]=generate
 
 -- Default Vitrea progression, in minutes and total bodies (carriers included).
 -- Custom map values override these columns independently, just as on Nauvis.
-local waves={{30,60,10,16},{20,45,14,24},{15,30,20,36},{10,20,30,50},{5,15,40,80}}
 function M.expansion_limits(evo)
   local x=game.map_settings.enemy_expansion
-  local band=min(5,1+floor(5*evo))
-  local row=waves[band]
-  local lo,hi=row[1]*3600,row[2]*3600
-  if x.min_expansion_cooldown~=36000 or x.max_expansion_cooldown~=216000 then
-    lo,hi=x.min_expansion_cooldown,x.max_expansion_cooldown
+  local bands=enemies.expansion
+  local band=min(#bands,1+floor(#bands*evo))
+  local row=bands[band]
+  local lo,hi=x.min_expansion_cooldown,x.max_expansion_cooldown
+  if lo==36000 and hi==216000 then
+    local ticks=3600*enemies.expansion_cooldown
+    lo,hi=floor(row[1]*ticks+.5),floor(row[2]*ticks+.5)
   end
   local small,big=row[3],row[4]
   if x.settler_group_min_size~=5 or x.settler_group_max_size~=10 or x.evolution_group_size_factor~=8 then
@@ -194,7 +196,7 @@ function M.expansion_limits(evo)
     small,big=max(2,floor(x.settler_group_min_size*k)),max(2,floor(x.settler_group_max_size*k))
   end
   local far=x.max_expansion_distance==5 and 7 or x.max_expansion_distance
-  return {lo=lo,hi=max(lo,hi),small=min(100,small),big=min(100,max(small,big)),
+  return {lo=lo,hi=max(lo,hi),small=min(enemies.party_cap,small),big=min(enemies.party_cap,max(small,big)),
           carriers=band,near=32*min(x.min_expansion_distance,far),far=32*far}
 end
 local mobile={character=true,car=true,["spider-vehicle"]=true,unit=true,
@@ -272,7 +274,7 @@ local function born(s,base,name,rng)
 end
 local function dispatch(s,base,p,rule,rng,evo,tick)
   local size=rng(rule.small,rule.big)
-  local speed=1+.1*resonance.darkness(s)
+  local speed=1+enemies.night.speed*resonance.darkness(s)
   local party={origin=base,home=base.position,target=p,carriers={},escorts={},alerts={},
     stage="march",expires=tick+max(10800,rule.far*35),evo=evo}
   -- Each carrier walks to a different footprint. One group for all the
@@ -294,7 +296,7 @@ local function dispatch(s,base,p,rule,rng,evo,tick)
   if #party.carriers==0 then return end
   local group
   for i=1,size-#party.carriers do
-    local kind=i%8==0 and evo>=.35 and "heavy" or i%4==0 and "thrower" or "runner"
+    local kind=i%8==0 and evo>=enemies.thresholds.heavy[1] and "heavy" or i%4==0 and "thrower" or "runner"
     local u=combat.take_guard(base,kind) or born(s,base,combat.unit_name(kind,evo,rng()),rng)
     if u then
       u.speed=u.prototype.speed*speed
@@ -430,7 +432,7 @@ local function advance(s,state,tick,enabled)
     if not returning(a,tick,s.no_enemies_mode) then state.party=nil end
     return
   end
-  local speed=1+.1*resonance.darkness(s)
+  local speed=1+enemies.night.speed*resonance.darkness(s)
   local guards,close=0,0
   if a.stage=="march" and a.group and tick>=a.inspect then
     -- A formation may be too wide for a reef pass that individual units
@@ -530,7 +532,7 @@ function M.tick(ev)
   -- Count night a little faster without cutting below the minimum cooldown.
   if not state.wait then state.wait=state.rng(rule.lo,rule.hi) state.elapsed=0 end
   state.elapsed=state.elapsed+60
-  state.wait=state.wait-60*(1+.12*resonance.darkness(s))
+  state.wait=state.wait-60*(1+enemies.night.expansion*resonance.darkness(s))
   if state.elapsed<rule.lo or (state.wait>0 and state.elapsed<rule.hi) then return end
   state.wait=nil
   local base,p=choose(s,state.rng,rule,start)

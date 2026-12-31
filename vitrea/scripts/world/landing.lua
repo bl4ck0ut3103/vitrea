@@ -3,6 +3,9 @@
 local planet=require("scripts.world.planet")
 local manifest=require("scripts.world.landing-manifest")
 local start=require("shared.compact-start")
+local S=require("shared.spectral")
+local mining=require("shared.config.mining")
+local vents_config=require("shared.config.worldgen").start
 local M={events={}}
 local function site(p)
   return "[gps="..math.floor(p.x)..","..math.floor(p.y)..",vitrea]"
@@ -23,14 +26,14 @@ local function guide(player)
     player.print({"vitrea-guide.preflight"})
     return
   end
-  player.print({"vitrea-guide.land"})
+  player.print({"vitrea-guide.land",S.percent})
   local sulfur=nearest(surface,hand)
   if sulfur then player.print({"vitrea-guide.sulfur",site(sulfur)}) end
   local carbon=nearest(surface,"vitrea-carbonic-crystal")
   local prism=nearest(surface,"vitrea-prismatic-crystal")
-  if carbon and prism then player.print({"vitrea-guide.targets",site(carbon),site(prism)})
-  elseif carbon then player.print({"vitrea-guide.carbon",site(carbon)})
-  elseif prism then player.print({"vitrea-guide.excavator",site(prism)}) end
+  if carbon and prism then player.print({"vitrea-guide.targets",site(carbon),site(prism),mining.power_mw})
+  elseif carbon then player.print({"vitrea-guide.carbon",site(carbon),mining.batch,mining.power_mw})
+  elseif prism then player.print({"vitrea-guide.excavator",site(prism),mining.power_mw}) end
   local vents=surface.find_entities_filtered{area={{-100,-100},{100,100}},name="vitrea-light-fissure"}
   if #vents~=2 then return end
   local a,b=vents[1].position,vents[2].position
@@ -40,7 +43,8 @@ local function guide(player)
     local dir=p.x==g.x and (p.y>g.y and "north" or "south") or (p.x>g.x and "west" or "east")
     return {"vitrea-guide."..dir}
   end
-  player.print({"vitrea-guide.align",site(a),face(a),site(b),face(b),site(g),start.guide_count(a,b)})
+  player.print({"vitrea-guide.align",site(a),face(a),site(b),face(b),site(g),start.guide_count(a,b),S.percent,
+    vents_config.primary,vents_config.secondary})
 end
 local function arrival(event)
   local player=game.get_player(event.player_index)

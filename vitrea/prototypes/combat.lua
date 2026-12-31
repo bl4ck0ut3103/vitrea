@@ -1,8 +1,14 @@
 -- Leave the stock turret available for other mods to clone until final fixes.
+local combat = require("shared.config.combat")
+local prism, seconds = combat.prism, combat.seconds
 local gun = table.deepcopy(data.raw["electric-turret"]["laser-turret"])
 -- A separate category keeps laser speed/damage technologies from changing the
 -- prism cycle. The surrounding flash deals no damage.
 gun.name = "vitrea-prism-turret"
+gun.localised_description = {"vitrea-prism.description", tostring(prism.damage), tostring(prism.energy_mj),
+  tostring(prism.radius[1]), tostring(prism.radius[3]), seconds(prism.duration[1]), seconds(prism.duration[3]),
+  seconds(prism.cooldown[1]), seconds(prism.cooldown[3])}
+data.raw.item[gun.name].localised_description = table.deepcopy(gun.localised_description)
 gun.icon = "__vitrea__/icons/prism-turret.png"
 gun.icons, gun.icon_size = nil, 64
 gun.minable = {mining_time=0.5,result=gun.name}
@@ -13,8 +19,8 @@ gun.collision_box = table.deepcopy(standard.collision_box)
 gun.selection_box = table.deepcopy(standard.selection_box)
 gun.rotation_speed = 0.015
 gun.energy_source = {
-  type="electric", buffer_capacity="3.1MJ", input_flow_limit="2.4MW",
-  drain="50kW", usage_priority="primary-input"
+  type="electric", buffer_capacity=prism.buffer_mj.."MJ", input_flow_limit=prism.input_mw.."MW",
+  drain=prism.drain_kw.."kW", usage_priority="primary-input"
 }
 -- Exact Gun turret mount, including its native colour mask and shifts.
 gun.graphics_set = {base_visualisation=table.deepcopy(standard.graphics_set.base_visualisation)}
@@ -112,11 +118,11 @@ gun.start_attacking_only_when_can_shoot = true
 gun.allow_turning_when_starting_attack = true
 gun.can_retarget_while_starting_attack = false
 gun.attack_parameters = {
-  type="projectile",cooldown=180, range=36, ammo_category="vitrea-prism",
+  type="projectile",cooldown=prism.cooldown[1], range=prism.range, ammo_category="vitrea-prism",
   projectile_creation_distance=0, projectile_center={0,-0.75},
   health_penalty=-5, range_mode="center-to-bounding-box",
   sound=prism_sound("Pulse",.23,5,.53,2),
-  ammo_type={energy_consumption="3MJ",target_type="entity",
+  ammo_type={energy_consumption=prism.energy_mj.."MJ",target_type="entity",
     action={type="direct",action_delivery={type="instant",
       target_effects={{type="script",effect_id="vitrea-prism-flash"}}}}}
 }

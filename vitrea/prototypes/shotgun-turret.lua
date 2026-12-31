@@ -1,4 +1,7 @@
 local art=require("graphics.shotgun-turret.animation")
+local combat=require("shared.config.combat")
+local science=require("shared.config.research")
+local params=combat.shotgun
 local sounds=require("__base__.prototypes.item_sounds")
 local name="vitrea-shotgun-turret"
 local icon="__vitrea__/icons/shotgun-turret.png"
@@ -49,7 +52,7 @@ local marker={type="optimized-particle",name="vitrea-shotgun-pulse",life_time=5,
       speed_from_center_deviation=.03,offset_deviation={{-.05,-.05},{.05,.05}}}
   }}
 turret.attack_parameters={
-  type="projectile",ammo_category="shotgun-shell",cooldown=90,range=12,
+  type="projectile",ammo_category="shotgun-shell",cooldown=params.cooldown,range=params.range,
   -- The original shot is inert. The turret's own pellets carry the damage.
   damage_modifier=0,
   projectile_creation_distance=.12,projectile_center={0,0},
@@ -64,12 +67,15 @@ local function shell(order,id,amount)
     value=amount,show_in_tooltip=false,show_in_factoriopedia=true}
 end
 turret.factoriopedia_description={"vitrea-shotgun.guide"}
+local function piercing(kind)
+  return params.pellets.." × "..table.concat(combat.damage["vitrea-pellet-"..kind]," / ")
+end
 turret.custom_tooltip_fields={
   {order=1,name={"vitrea-shotgun.damage"},value={"vitrea-shotgun.full"}},
   shell(2,"shotgun-shell","12 × 8"),
   shell(3,"piercing-shotgun-shell","18 × 12"),
-  shell(4,"vitrea-quartz-sabot-shells","18 × 12 / 6"),
-  shell(5,"vitrea-crystal-lance-shells","18 × 14 / 8 / 4 / 2")
+  shell(4,"vitrea-quartz-sabot-shells",piercing("sabot")),
+  shell(5,"vitrea-crystal-lance-shells",piercing("lance"))
 }
 
 -- Only this turret's replacement pellets may pass through allied structures.
@@ -100,8 +106,5 @@ data:extend{
   {type="technology",name=name,icon="__vitrea__/graphics/technology/shotgun-turret.png",icon_size=512,
     prerequisites={"gun-turret","vitrea-quartz-sabot-shells","vitrea-optical-science-pack"},
     effects={{type="unlock-recipe",recipe=name}},
-    unit={count=300,time=30,ingredients={
-      {"automation-science-pack",1},{"logistic-science-pack",1},{"military-science-pack",1},
-      {"chemical-science-pack",1},{"space-science-pack",1},{"vitrea-optical-science-pack",1}
-    }}}
+    unit=science.unit(300,"defence","fast")}
 }

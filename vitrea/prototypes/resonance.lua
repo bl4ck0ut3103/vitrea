@@ -61,18 +61,17 @@ local recipe={type="recipe",name=id,enabled=false,energy_required=10,
 
 local first="vitrea-seismic-insulation"
 local optical="vitrea-optical-science-pack"
-local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
-  {"production-science-pack",1},{"utility-science-pack",1},{"space-science-pack",1},{optical,1}}
+local science=require("shared.config.research")
 local insulation={type="technology",name=first,
   icons=badged_icons(data.raw.technology.concrete,tech_tint,
     {icon="__vitrea__/icons/industrial-diamond.png",icon_size=64,scale=1,shift={-32,-32}}),
   prerequisites={optical,"vitrea-prismatic-extraction","concrete","production-science-pack","utility-science-pack"},
-  effects={{type="unlock-recipe",recipe=id}},unit={count=750,time=60,ingredients=packs}}
+  effects={{type="unlock-recipe",recipe=id}},unit=science.unit(750,"advanced")}
 local drill=data.raw.technology["vitrea-crystal-excavator"]
 local suppression={type="technology",name="vitrea-resonance-suppression",
   icons={{icon=drill.icon,icon_size=drill.icon_size,tint=tech_tint},
          {icon=icon,icon_size=64,scale=1,shift={-32,-32}}},
   prerequisites={first},upgrade=true,max_level="infinite",
   effects={{type="nothing",effect_description={"vitrea-resonance.effect"},icon=drill.icon,icon_size=drill.icon_size}},
-  unit={count_formula="1000*2^(L-1)",time=60,ingredients=table.deepcopy(packs)}}
+  unit=science.unit("1000*2^(L-1)","advanced")}
 data:extend{floor,item,recipe,insulation,suppression}

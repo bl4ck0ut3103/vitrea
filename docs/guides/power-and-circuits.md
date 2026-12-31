@@ -11,7 +11,7 @@ A Light collector keeps sending light through a blackout. Its scanner goes silen
   <img src="../images/spectrum-reactor.png" width="30%" alt="Spectrum Reactor with violet and red beams meeting at the crystal">
 </p>
 
-Build all three plants in a powered Glassworks on Vitrea. **One beam of any wavelength at 30% strength or higher** covers every step, including [Resonance Chambers](#build-resonance-chambers) and the Spectrum Reactor itself. You can ship finished Solar Kilns and Fissure Dynamos to other planets.
+Build all three plants in a powered Glassworks on Vitrea. **One beam of any wavelength at 20% strength or higher** covers every step, including [Resonance Chambers](#build-resonance-chambers) and the Spectrum Reactor itself. You can ship finished Solar Kilns and Fissure Dynamos to other planets.
 
 To **run** a Spectrum Reactor, you'll need two natural light sources. [Choose a site](#get-full-power-from-a-spectrum-reactor) before you start building.
 
@@ -70,7 +70,7 @@ With a 550 nm beam at the final Glassworks too, each chamber craft takes **16 se
 
 ## Keep crystals in stock
 
-You can switch the same Glassworks from chambers to Resonance Crystals. Any wavelength works. To increase output, [use a shorter wavelength](light-network.md#choose-a-wavelength) and check that the signal still reaches 30%.
+You can switch the same Glassworks from chambers to Resonance Crystals. Any wavelength works. To increase output, [use a shorter wavelength](light-network.md#choose-a-wavelength) and check that the signal still reaches 20%.
 
 Each craft takes 2 prismatic crystals, 4 prism cores, 1 industrial diamond and 8 glass. Feed the finished crystals into a Dynamo or Reactor by inserter.
 
@@ -85,8 +85,8 @@ Machine quality raises peak output. Crystal quality determines how much energy o
 The finished reactor can run on **any two different natural wavelengths**. The starter fissures at 550 and 600 nm work together, though they give less power than a violet and red pair.
 
 1. Pick two fissures of **different wavelengths**. The wider the gap, the more power you can generate. Keep the reactor close to the shorter wavelength.
-2. Rotate the reactor so its two **opposite** sockets face the incoming guides. Connect each line to the middle of its side. Leave Beam splitters, Amplifying splitters and Wavelength converters off both lines.
-3. Insert a crystal and check the two readings on the power panel. Below 30% on either input, generation stops. The weaker beam limits output until both reach **Full gain per input**.
+2. Rotate the reactor so its two **opposite** sockets face the incoming guides. Connect each line to the middle of its side. Keep both lines free of guide junctions, splitters and Wavelength converters.
+3. Insert a crystal and check the two readings on the power panel. Below 20% on either input, generation stops. The weaker beam limits output until both reach **Full gain per input**.
 
 **Rated output** is the most the reactor can generate with 400 nm and 700 nm beams. It has no power reserve. **Available power** follows the two beams and the active crystal. **Power delivered** shows how much the grid actually uses.
 
@@ -108,7 +108,7 @@ Open the switch to choose its manual setting. A uses two tiles of range inside t
 
 Follow the glowing groove on the lid to see which outlet is carrying light. The other branch stays dark. If both are dark, check the power and the input first. A **blocked** outlet means light reached the switch but could not enter the first guide on that branch.
 
-For up to three simultaneous outputs, a passive [Beam splitter](light-network.md#cross-or-split-a-line) passes part of the incoming signal to each branch. The loss depends on the splitter's fibre grade and whether you connect a third output.
+For short branches, [join the guides directly](light-network.md#branch-with-light-guides). For longer runs, a passive [Beam splitter](light-network.md#cross-or-split-a-line) passes part of the incoming signal to each branch. The loss depends on the splitter's fibre grade and whether you connect a third output.
 
 ## Restore a beam
 
@@ -134,9 +134,9 @@ An Amplifying splitter draws **100 MW** in standby without an input or without a
 | 2 | 150% | 1.5 GW | 1.875 GW | 3 GW |
 | 3 | 200% | 2 GW | 2.5 GW | 4 GW |
 
-A Wavelength converter on standby draws **100 MW**. Keeping or increasing the wavelength starts at 100 MW. Every 50 nm step towards violet doubles that figure. Before research, divide by the arriving signal fraction for inputs at 30% or higher. For example, converting 550 nm to 450 nm at 80% input costs 100 × 2 × 2 ÷ 0.8 = **500 MW**.
+A Wavelength converter on standby draws **100 MW**. Keeping or increasing the wavelength starts at 100 MW. Every 50 nm step towards violet doubles that figure. Before research, divide by the arriving signal fraction for inputs at 20% or higher. For example, converting 550 nm to 450 nm at 80% input costs 100 × 2 × 2 ÷ 0.8 = **500 MW**.
 
-**Below 30%**, a converter or a single-output amplifier adds a **10–40 GW** surcharge. Converter efficiency research reduces ordinary demand above 100 MW and leaves the surcharge intact. For an Amplifying splitter, multiply the resulting total by the power factor in the table. With three outputs, the surcharge alone can reach **80 GW**. Try the amplifier in exercise 5 of `/vitrea-lessons` to see the effect with your current research.
+**Below 20%**, the base cost stays at the 20% rate and a converter or single-output amplifier adds a **10–40 GW** surcharge. Exactly 20% carries no surcharge. Converter efficiency research reduces ordinary demand above 100 MW and leaves the surcharge intact. For an Amplifying splitter, multiply the resulting total by the power factor in the table. With three outputs, the surcharge alone can reach **80 GW**. Try the amplifier in exercise 5 of `/vitrea-lessons` to see the effect with your current research.
 
 ## Read the circuit signals
 
@@ -145,7 +145,7 @@ A Light collector needs 150 kW to report its readings. With the scanner off, all
 | Collector | Reading |
 |---|---|
 | `V` / `B` | Valid paths / blocked paths |
-| `M` | Lowest signal margin above 30%, in whole percentage points |
+| `M` | Lowest signal margin above 20%, in whole percentage points |
 | `A` | Highest brood alert within 160 tiles |
 | `W` | Seconds until the next announced pack leaves |
 | `R` / `L` | Local vibration / artificial light after dusk |
@@ -171,7 +171,7 @@ A Resonance Storm lasts 90 seconds every 20 minutes. Nests become 50% more sensi
 To pause crystal growth and make steam during those 90 seconds, share a single beam between a Glassworks and a Light Boiler.
 
 1. Set an Optical switch to **A**. Run A to the Glassworks. Disconnect any other live inputs, since Crystal growth can continue on a single beam.
-2. Run B to a side socket on the Light Boiler. Supply 1 MW, feed water at the rear and pipe steam out at the front. Select each outlet by hand and check that its beam delivers at least 30%. Leave the switch on A.
+2. Run B to a side socket on the Light Boiler. Supply 1 MW, feed water at the rear and pipe steam out at the front. Select each outlet by hand and check that its beam delivers at least 20%. Leave the switch on A.
 3. Connect a Seismic sensor to the switch with red or green wire. During a storm the sensor sends `S = 1`, selecting B. When the signal drops to zero, A takes over and growth resumes.
 
 | Device | Circuit command |

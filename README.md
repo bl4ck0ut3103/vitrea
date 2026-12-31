@@ -8,12 +8,14 @@ Fly in from Vulcanus or Gleba. There's no iron or copper ore on Vitrea, so expec
 
 <br clear="right">
 
-## Vitrea 1.2.0
+## Vitrea 1.2.1
 
-Open the map in Alt mode to find a violet crystal and read the wavelength of each nearby fissure. Your first cut unlocks [Crystal Wafers](docs/guides/crystal-mining.md#split-the-crystal-supply). One [Beam splitter](docs/guides/light-network.md#cross-or-split-a-line) can feed three Glassworks. For longer runs, an [Amplifying splitter](docs/guides/power-and-circuits.md#restore-a-beam) gives every branch a fresh start at full strength.
+Connect a Light guide to the side of another to [split a beam](docs/guides/light-network.md#branch-with-light-guides). A single junction can feed three machines. If the light runs short, put a Beam splitter at the junction or use an [Amplifying splitter](docs/guides/power-and-circuits.md#restore-a-beam) to restore full strength.
 
-> [!WARNING]
-> **Breaking changes for existing saves.** Save a copy first. Check the guides around your splitters. A second output now raises an Amplifying splitter's power draw by 50%. Solar Kilns store less heat, Diamond Presses need steam at 500 °C or hotter, and optical science needs Crystal Wafers and holmium plates. [Check your factory before updating](docs/guides/light-network.md#update-an-existing-factory).
+Want shorter supply lines or quieter nights? [Vitrea's startup settings](docs/guides/settings.md) let you tune the light network, the Glass Brood and the resources you find on the planet.
+
+> [!IMPORTANT]
+> **You can keep your existing save.** Check where your guides touch. T-junctions and crosses now carry light, and machines can use a signal as weak as 20%. If you're upgrading from 1.1.0 or earlier, [check your power and production lines](docs/guides/light-network.md#update-an-existing-factory) first.
 
 ![A Light collector feeds red light into a Wavelength converter. The violet beam leaving the converter speeds up the Glassworks on the right.](docs/images/wavelength-converter.png)
 
@@ -61,7 +63,7 @@ Bring holmium plates from Fulgora to Vitrea. A Glassworks combines them with pri
 ## Guides
 
 [First landing](docs/guides/first-landing.md) · [Light network](docs/guides/light-network.md) · [Mining](docs/guides/crystal-mining.md)<br>
-[Defence](docs/guides/brood-and-defence.md) · [Power](docs/guides/power-and-circuits.md) · [Science and exports](docs/guides/science-and-exports.md)
+[Defence](docs/guides/brood-and-defence.md) · [Power](docs/guides/power-and-circuits.md) · [Science and exports](docs/guides/science-and-exports.md) · [Mod settings](docs/guides/settings.md)
 
 ## Install
 
@@ -71,9 +73,9 @@ In Factorio, open **Mods → Install** and search for [Vitrea • Precision opti
 
 For a **manual install**, put all three matching ZIPs in your Factorio `mods` folder without unpacking them. Enable all three under **Mods** and restart when prompted.
 
-- [`vitrea_1.2.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.0/vitrea_1.2.0.zip)
-- [`vitrea-graphics-1_1.2.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.0/vitrea-graphics-1_1.2.0.zip)
-- [`vitrea-graphics-2_1.2.0.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.0/vitrea-graphics-2_1.2.0.zip)
+- [`vitrea_1.2.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.1/vitrea_1.2.1.zip)
+- [`vitrea-graphics-1_1.2.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.1/vitrea-graphics-1_1.2.1.zip)
+- [`vitrea-graphics-2_1.2.1.zip`](https://github.com/bl4ck0ut3103/vitrea/releases/download/v1.2.1/vitrea-graphics-2_1.2.1.zip)
 
 <details>
 <summary>Build from source</summary>

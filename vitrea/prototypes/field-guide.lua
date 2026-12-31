@@ -1,10 +1,16 @@
 -- Discovery and building actions unlock the same lessons used in the
 -- Factoriopedia. Simulations run on their own map with Vitrea's real scripts.
+local mining=require("shared.config.mining")
 local function simulation(topic,compact)
+  local update=('vitrea_lesson("%s",%s)'):format(topic,tostring(compact))
+  if topic=="excavation" then
+    update=('vitrea_lesson("excavation",%s,nil,%g,%g,%g)'):format(tostring(compact),
+      mining.power_mw,mining.batch,mining.batch/mining.prismatic_rate)
+  end
   return {
     mods={"vitrea"},planet="vitrea",checkboard=true,
     init_file="__vitrea__/field-guide/scenes.lua",
-    update=('vitrea_lesson("%s",%s)'):format(topic,tostring(compact)),
+    update=update,
     init_update_count=2,volume_modifier=.28,hide_health_bars=true,
     hide_factoriopedia_gradient=true
   }
@@ -32,9 +38,20 @@ lesson("excavation","[item=vitrea-crystal-excavator]","d",research("vitrea-photo
 lesson("warning","[entity=vitrea-brood-nest]","e",research("vitrea-optical-science-pack"),
   {type="kill",entity="vitrea-shard-runner",count=1})
 
+local S=require("shared.spectral")
+local labels=require("shared.optical-labels")
+local quality=require("shared.config.quality")
+data.raw["tips-and-tricks-item"]["vitrea-excavation"].localised_description={
+  "tips-and-tricks-item-description.vitrea-excavation",tostring(S.percent),tostring(mining.power_mw)}
+local bit_life=mining.bit_energy_mj/mining.power_mw
+local legendary=data.raw.quality.legendary
+local drill_help={"vitrea-field.drill",tostring(mining.power_mw),tostring(mining.buffer_slots),
+  tostring(mining.batch),tostring(mining.bulk_rate),tostring(mining.prismatic_rate),tostring(mining.output_limit)}
+local bit_help={"vitrea-field.bits",tostring(bit_life),tostring(bit_life*quality.wear_per_level),
+  tostring(bit_life*quality.wear_factor(legendary and legendary.level or 5))}
 local function help(kind,name,key,topic)
   local p=assert(data.raw[kind][name])
-  p.factoriopedia_description={"vitrea-field."..key}
+  p.factoriopedia_description=key=="drill" and drill_help or key=="bits" and bit_help or labels.field(key)
   if topic then p.factoriopedia_simulation=simulation(topic,true) end
 end
 help("planet","vitrea","landing")

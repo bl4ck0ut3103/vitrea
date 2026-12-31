@@ -1,3 +1,4 @@
+local refresh_ticks=require("shared.config.interface").planner
 -- The solver publishes immutable terminal measurements on topology changes.
 -- Ghost routing is demand-driven and shared by viewers on the same force.
 -- Cursor contents, rulers, selected paths and GUI objects are player-local.
@@ -215,8 +216,22 @@ local function anchored(rows,a)
       and r.branch==a.branch then return r end
   end
 end
-local function measurement(p,v,rows)
+local function origins(p,v,rows,point)
+  return ruler.branches(p.surface,p.force,rows,scene(p.surface).ghosts,point,collect,v.held)
+end
+local function measurement(p,v,rows,choices)
   local start=v.anchor and anchored(rows,v.anchor)
+  if not start and v.anchor and v.anchor.guide then
+    choices=choices or origins(p,v,rows,v.anchor.guide)
+    if choices then
+      if not v.goal then
+        local pin=choices[1]
+        pin.mark=pin.p
+        return nil,pin
+      end
+      start={choices=choices}
+    end
+  end
   if v.anchor and not start then release(v) return end
   if not v.goal then
     if start then v.anchor=anchor(start) end
@@ -229,6 +244,12 @@ local function measurement(p,v,rows)
     return
   end
   v.anchor=anchor(plan.start)
+  if plan.existing then
+    v.anchor={guide=plan.start.p,tile=P.key(plan.start.p)}
+  elseif start and start.choices and plan.start.vacant then
+    v.anchor.guide=plan.start.p
+    v.anchor.tile=P.key(plan.start.p)
+  end
   local a,b=plan.start.mark,plan.goal
   v.bounds={x1=math.min(a.x,b.x)-1,y1=math.min(a.y,b.y)-1,
     x2=math.max(a.x,b.x)+1,y2=math.max(a.y,b.y)+1}
@@ -242,7 +263,7 @@ local function measurement(p,v,rows)
   end
   return plan
 end
-local function refresh(p,immediate)
+local function refresh(p,immediate,choices)
   local index=p.index
   local v=state().views[index]
   if v and (v.surface~=p.surface or v.force~=p.force) then clear(index) v=nil end
@@ -268,9 +289,9 @@ local function refresh(p,immediate)
     if v.art then view.clear(p,v) end
     return
   end
-  local rows=M.query(p.surface,p.force)
-  local plan,pinned=measurement(p,v,rows)
-  view.draw(p,v,rows,plan,selected,pinned)
+  local rows,covered=M.query(p.surface,p.force)
+  local plan,pinned=measurement(p,v,rows,choices)
+  view.draw(p,v,rows,plan,selected,pinned,covered)
 end
 M.refresh=refresh
 
@@ -385,16 +406,22 @@ M.events["vitrea-plan-light"]=function(ev)
   scene(p.surface)
   v.held=holding(p)
   local tile=P.key(ev.cursor_position)
+  local choices
   if v.goal or v.anchor and v.anchor.tile==tile then release(v)
   elseif v.anchor then v.goal=ev.cursor_position
   else
-    for _,r in ipairs(M.query(p.surface,p.force)) do
+    local rows=M.query(p.surface,p.force)
+    for _,r in ipairs(rows) do
       if r.reason=="open" and r.source.valid and P.key(r.mark)==tile
          and ruler.available(p.surface,p.force,r,v.held) then v.anchor=anchor(r) break end
     end
-    if not v.anchor then v.goal=ev.cursor_position end
+    if not v.anchor then
+      choices=origins(p,v,rows,ev.cursor_position)
+      if choices then v.anchor={guide=choices[1].p,tile=tile}
+      else v.goal=ev.cursor_position end
+    end
   end
-  refresh(p,true)
+  refresh(p,true,choices)
 end
 local function reset(ev)
   local t=state().maps[ev.surface_index]
@@ -444,7 +471,7 @@ end
 function M.tick(ev)
   if not state() then return end
   if not state().local_labels then M.init() end
-  if ev.tick%6~=0 then return end
+  if ev.tick%refresh_ticks~=0 then return end
   for _,p in pairs(game.connected_players) do
     controls(state().maps[p.surface.index],ev.tick)
     refresh(p,false)

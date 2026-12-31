@@ -1,6 +1,7 @@
 -- Native cliffs preserve the grid, corner collision, pathfinding,
 -- deconstruction and projectile handling of Cliff Explosives. Their
 -- geology and all 20 joins are unique to Vitrea.
+local config=require("shared.config.worldgen").cliffs
 local id="vitrea-crystal-cliff"
 local wall=table.deepcopy(data.raw.cliff.cliff)
 wall.name=id
@@ -27,7 +28,8 @@ end
 data:extend{wall}
 
 local mg=data.raw.planet.vitrea.map_gen_settings
-mg.cliff_settings={name=id,cliff_elevation_0=10,cliff_elevation_interval=90,cliff_smoothing=.36,richness=1}
+mg.cliff_settings={name=id,cliff_elevation_0=10,cliff_elevation_interval=config.interval,
+  cliff_smoothing=config.smoothing,richness=config.richness}
 local function field(key,expression)
   local name="vt_"..key
   data:extend{{type="noise-expression",name=name,expression=expression}}
@@ -42,6 +44,6 @@ mg.property_expression_names.cliff_elevation=field("cliff_elevation","10 + 16*(v
 field("cliff_pass","min(abs(sin(x/32 + .75*vt_wind)),abs(sin(y/37 + .62*vt_fold)))")
 field("cliff_coal","(vt_carbon_probability>vt_carbon_roll)*(vt_carbon_r<vt_carbon_radius+9)")
 mg.property_expression_names.cliffiness=field("cliffiness",
-  "10*(distance>max(196,1.22*starting_area_radius+12))*(vt_optics>11)*(1-vt_starter_optics)"..
+  "10*(distance>max("..config.safe_radius..",1.22*starting_area_radius+12))*(vt_optics>11)*(1-vt_starter_optics)"..
   "*(vt_nest>22)*(vt_oasis < -.17)*(1-vt_cliff_coal)*(vt_prism_score < -.13)*(vt_stone_score < -.12)"..
   "*(vt_cliff_pass>.16)*(vt_rim<.24)")

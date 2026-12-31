@@ -46,9 +46,9 @@ local function icon(t,sprite,x,y)
   rendering.draw_sprite{sprite=sprite,target=at(t,x,y),surface=t.s,x_scale=.76,y_scale=.76,
     render_layer="light-effect"}
 end
-local function label(t,key,value)
+local function label(t,key,...)
   if not t.caption then return end
-  t.caption.text={"vitrea-field."..key,value}
+  t.caption.text={"vitrea-field."..key,...}
 end
 local function inserter(t,x,y,direction,filter)
   local e=build(t,"bulk-inserter",x,y,direction)
@@ -170,7 +170,7 @@ function start.excavation(t)
 end
 function step.excavation(t)
   if t.age==75 then t.input.insert{name=bit,count=5} end
-  if t.age==120 then label(t,"drill-cut") end
+  if t.age==120 and t.batch then label(t,"drill-cut",t.mw,t.batch,t.seconds) end
   if t.age%5==0 then
     local n=t.output.get_item_count(ore)
     if n>0 and n~=t.last then
@@ -178,7 +178,7 @@ function step.excavation(t)
       label(t,"drill-output",n)
     end
     -- The demonstration runs continuously. Drain the chest after three complete batches.
-    if n>=60 then t.output.clear_items_inside() end
+    if n>=3*(t.batch or 20) then t.output.clear_items_inside() end
     if t.age>120 and t.input.get_item_count(bit)==0 then t.input.insert{name=bit,count=5} end
   end
 end
@@ -398,8 +398,9 @@ function M.update(t)
 end
 if game and game.simulation then
   local active
-  function vitrea_lesson(topic,compact,splitter)
+  function vitrea_lesson(topic,compact,splitter,mw,batch,seconds)
     active=active or M.open(topic,game.surfaces[1],0,0,compact,splitter)
+    if batch then active.mw,active.batch,active.seconds=mw,batch,seconds end
     M.update(active)
   end
 end

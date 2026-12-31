@@ -3,12 +3,13 @@ local planet=require("scripts.world.planet")
 local M={events={}}
 local V=defines.events
 local env=require("scripts.world.resonance")
+local enemies=require("shared.config.enemies")
+local night,host=enemies.night,enemies.host
 local NEST,THROW="vitrea-brood-nest","vitrea-thrower-nest"
 local HOST="vitrea-crystal-swarmhost"
 local tiers={"","medium-","big-","behemoth-"}
 local slugs={runner="shard-runner",thrower="shard-thrower",heavy="mirrorback",worm="crystal-worm"}
-local threshold={runner={0,.15,.50,.90},thrower={0,.25,.60,.95},
-                 heavy={.35,.60,.80,.98},worm={0,.25,.70,.98}}
+local threshold=enemies.thresholds
 local kinds={[NEST]="nest",[THROW]="nest",[HOST]="swarmhost",
              ["vitrea-brood-carrier"]="carrier",["vitrea-burrowing-carrier"]="carrier"}
 local scan={NEST,THROW}
@@ -30,29 +31,28 @@ function M.unit_name(kind,evo,roll)
   if not t or evo<t[1] then return end
   -- Overlapping generations, with a small residual population of young adults.
   for i=4,2,-1 do
-    local share=({0,.98,.79,.43})[i]
+    local share=enemies.tier_share[i]
     local p=share*min(1,.14+.86*(evo-t[i])/min(.21,1-t[i]))
     if evo>=t[i] and roll<p then return ident(kind,i) end
   end
   return ident(kind,1)
 end
-local waves={{.15,24,48,40,72},{.35,40,72,64,110},{.60,64,110,96,160},
-             {.85,96,150,140,220},{1.01,128,180,180,256}}
+local raid_limits=enemies.raid
 function M.wave_size(evo,dark,roll)
-  for _,w in ipairs(waves) do
+  for _,w in ipairs(enemies.waves) do
     if evo<w[1] then
       local lo=w[2]+(w[4]-w[2])*dark
       local hi=w[3]+(w[5]-w[3])*dark
-      return floor(lo+roll*(hi-lo)+.5)
+      return min(raid_limits.colony_cap,floor(lo+roll*(hi-lo)+.5))
     end
   end
 end
-local mix={{10,0},{20,0},{22,3},{25,5},{28,7}}
+local mix=enemies.mix
 local function composition(evo)
   local i=min(4,floor(4*evo)+1)
   local f=evo*4-i+1
   local a,b=mix[i],mix[i+1]
-  return (a[1]+(b[1]-a[1])*f)/100,evo<.35 and 0 or (a[2]+(b[2]-a[2])*f)/100
+  return (a[1]+(b[1]-a[1])*f)/100,evo<threshold.heavy[1] and 0 or (a[2]+(b[2]-a[2])*f)/100
 end
 local function releasing(unit)
   local hosts=storage.vitrea_swarmhosts
@@ -60,7 +60,7 @@ local function releasing(unit)
 end
 local function adjust_speed(unit,dark)
   if releasing(unit) then return end
-  local speed=unit.prototype.speed*(1+.1*dark)
+  local speed=unit.prototype.speed*(1+night.speed*dark)
   if math.abs(unit.speed-speed)>.0001 then unit.speed=speed end
 end
 local function display_nest(r,active,tick)
@@ -194,7 +194,7 @@ local function detach(s,key)
   s.sentries[record.surface]=s.sentries[record.surface]-1
   return record.unit
 end
-local MAX_GUARDS=1024
+local MAX_GUARDS=enemies.guard_cap
 function M.adopt_guard(nest,unit)
   if not eligible(unit) or not eligible(nest) or unit.surface~=nest.surface then return false end
   local s=state()
@@ -270,7 +270,7 @@ local function remove_fixed(s,f)
       if eligible(unit) then
         local n=c.nests[c.leader]
         if n and eligible(n.entity) then M.adopt_guard(n.entity,unit)
-        elseif (s.population[unit.surface.index] or 0)<1024 then track(s,unit,nil,game.tick)
+        elseif (s.population[unit.surface.index] or 0)<raid_limits.surface_cap then track(s,unit,nil,game.tick)
         else unit.destroy() end
       end
     end
@@ -468,7 +468,7 @@ local function guards(s,c,r,tick,evo,dark)
   cap=min(cap,r.limit or cap)
   if n>=cap then r.brooding,r.birth=0,nil return end
   local interval=r.ranged and 20-12*evo or 12-8*evo
-  r.brooding=(r.brooding or 1)+(1+.75*dark)*(1+.5*r.alert/180)/interval
+  r.brooding=(r.brooding or 1)+(1+night.guard_rate*dark)*(1+.5*r.alert/180)/interval*enemies.guard_rate
   if not r.birth and r.brooding<1 then return end
   if not r.birth and not r.open and not r.release then
     r.birth=tick+60
@@ -477,22 +477,23 @@ local function guards(s,c,r,tick,evo,dark)
     return
   end
   r.birth=nil
-  local kind=r.ranged and "thrower" or (evo>=.35 and s.rng()<.08 and "heavy" or "runner")
+  local kind=r.ranged and "thrower" or (evo>=threshold.heavy[1] and s.rng()<.08 and "heavy" or "runner")
   local name=M.unit_name(kind,evo,s.rng())
   local u=emerge(r,name,s.rng(1,6))
   if u and M.adopt_guard(base,u) then r.brooding=r.brooding-1
   elseif u then u.destroy() end
 end
 
-local PACK,INTERVAL,LOCAL_CAP,SURFACE_CAP=8,12,256,1024
-local HOST_RADIUS,HOST_COOLDOWN=192,5*3600
+local PACK,INTERVAL=raid_limits.pack,raid_limits.interval
+local LOCAL_CAP,SURFACE_CAP=raid_limits.colony_cap,raid_limits.surface_cap
+local HOST_RADIUS,HOST_COOLDOWN=host.radius,host.cooldown
 function M.swarmhost_chance(evo)
-  if evo<.70 then return 0 end
-  return .03+.05*min(1,(evo-.70)/.30)
+  if evo<host.threshold then return 0 end
+  return host.initial+host.increase*min(1,(evo-host.threshold)/host.span)
 end
 local function hatch_host(s,nest,i,tick)
   local surface=nest.entity.surface
-  if not planet.is_vitrea(surface) or env.evolution(surface)<.70 then return end
+  if not planet.is_vitrea(surface) or env.evolution(surface)<host.threshold then return end
   local pos=outlet(nest,HOST,i)
   if not pos then return end
   -- Keep the birthplace protected even if the host moves away or dies.
@@ -675,7 +676,7 @@ local function update_attack(c,r,tick,base,surface,dark,optics)
   local exposure,origin,delta,target,optic=sense(c,r,base,surface,optics)
   -- Light enters exposure only after dusk. Increased sensitivity also
   -- affects the continuously active seismic and crystal-growth senses.
-  local gain=(delta+exposure*(1+.25*dark)-1)*(1+.60*dark)
+  local gain=(delta+exposure*(1+night.exposure*dark)-1)*(1+night.alert*dark)
   r.alert=min(180,max(0,r.alert+max(gain,-1)))
   if r.alert<36 then r.scouted=nil end
   if r.alert<144 then return end

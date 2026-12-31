@@ -1,7 +1,7 @@
 -- Physical light guides. One ground node per tile, one elevated span per
 -- air tile. End fittings are visuals on the last guide, never extra items.
 local N={}
-local F=require("scripts.world.fissures")
+local bands=require("shared.config.wavelengths").bands
 local pump=require("scripts.optics.converter-power")
 local display=require("scripts.optics.converter-display")
 local paint=require("scripts.paint")
@@ -10,7 +10,7 @@ local planner=require("scripts.optics.light-planner")
 local grades=require("shared.fibre-grades")
 local grid=require("scripts.optics.light-grid")
 local budget=require("scripts.optics.light-budget")
-local threshold=require("shared.spectral").threshold
+local spectral=require("shared.spectral")
 local hardware=require("scripts.optics.fibre-hardware")
 local SW=switch.name
 local REACTOR="vitrea-spectrum-reactor"
@@ -365,7 +365,9 @@ local function outlets(net,leg,e,d,amp)
   for _,turn in ipairs(turns) do
     local side=(d+turn)%4
     local node=neighbor(net,amp and shift(p,side,1) or p,side,force)
-    if node and (node.kind==G or not amp and node.kind==S) then
+    -- A guide itself satisfies the last-guide requirement of a socket
+    -- or bridge. A splitter needs a guide before either of these.
+    if node and (leg.guide_fork or node.kind==G or not amp and node.kind==S) then
       connected[#connected+1]=side
       mask=mask+bits[side]
     else
@@ -401,34 +403,36 @@ end
 -- error. After a fork each child inherits distance and the source identity.
 local function trace(net,c,owners,preview,waiting)
   local source=c.entity
-  local walk
-  local function fork(leg,sides,p,dist,bends,parts,split,visited,band,converted,amplified,cost,step,feed,grade)
+  local single=not waiting
+  waiting=waiting or {}
+  local walk,overlap
+  local function fork(leg,sides,p,dist,bends,parts,split,band,converted,amplified,cost,step,feed,grade)
     local count=leg.output_count
     local retained,prospective=false,false
     if grade then
-      leg.split_share,leg.split_purity=grades.split_share(grade,count),grade.purity
+      local share=leg.guide_fork and grades.guide_share or grades.split_share
+      leg.split_share,leg.split_purity=share(grade.purity,count),grade.purity
       retained=(split or 1)*leg.split_share
-      prospective=(split or 1)*grades.split_share(grade,count+1)
+      if count<3 then prospective=(split or 1)*share(grade.purity,count+1) end
     end
     leg.children={}
     for i,side in ipairs(sides) do
-      -- Only connected branches can extend the visited set. Let the last
-      -- one reuse the trunk, keeping a long unbranched chain linear.
-      local path,seen=parts,visited
+      -- Only connected branches can append devices to a route.
+      local path=parts
       if i<count then
-        path,seen={},{}
+        path={}
         for j,v in ipairs(parts) do path[j]=v end
-        for id in pairs(visited) do seen[id]=true end
       end
       local origin=grade and p or shift(p,side,1)
-      local child=walk(origin,side,dist,bends,path,i>count and prospective or retained,seen,
+      local child=walk(origin,side,dist,bends,path,i>count and prospective or retained,
         band,converted,amplified,i>count,cost,step,feed,leg)
       if i>count then child.vacant=true end
       leg.children[i]=child
     end
   end
-  walk=function(p,d,dist,bends,parts,split,visited,band,converted,amplified,needs_guide,cost,step,feed,parent)
+  walk=function(p,d,dist,bends,parts,split,band,converted,amplified,needs_guide,cost,step,feed,parent)
     local leg={tiles={},p=p,band=band,entry=d,needs_guide=needs_guide,feed=feed,
+      last_guide=parent and parent.guide_fork and not needs_guide,
       source=source,parent=parent,depth=parent and parent.depth+1 or 0}
     -- Only sources and active restoration start a fresh measurement. Shell
     -- tiles inside a machine use the fibre fitted to the adjoining port.
@@ -443,10 +447,32 @@ local function trace(net,c,owners,preview,waiting)
       leg.cost,leg.step,leg.purity,leg.pending=cost,step,grades.purity(step),pending
       return leg
     end
-    local function loop(id)
+    -- Each visited tile already has an owner. Check ancestry only on
+    -- contact, instead of copying every upstream tile at every junction.
+    local function ancestor(owner)
+      if owner.source~=source then return false end
+      local path=leg
+      while path.depth>owner.depth do path=path.parent end
+      return path==owner
+    end
+    local function claim(id)
       local owner=owners[id]
-      if owner and owner~=leg then conflict(owner,leg) end
-      return stop("loop")
+      if not owner then owners[id]=leg return end
+      if owner.source~=source then
+        -- Even a contested beam may reach another source further along
+        -- the same passive line. Trace its full reach in either order.
+        -- Only disputed tiles need a separate owner for local loop checks.
+        overlap=overlap or {}
+        if not overlap[id] then
+          overlap[id]=leg
+          conflict(owner,leg)
+          return
+        end
+        owner=overlap[id]
+      end
+      if owner==leg then return "loop" end
+      conflict(owner,leg)
+      return ancestor(owner) and "loop" or "crossing"
     end
     -- If a guide exhausts the budget exactly, inspect the next tile before
     -- stopping. A red range marker belongs on the first *unreachable* tile.
@@ -464,13 +490,8 @@ local function trace(net,c,owners,preview,waiting)
         if not leg.last_guide then return stop("socket") end
         if not n.input then return stop("backward") end
         local id=e.unit_number
-        if visited[id] then return loop(id) end
-        visited[id]=true
-        if owners[id] then
-          conflict(owners[id],leg)
-          return stop("crossing")
-        end
-        owners[id]=leg
+        local collision=claim(id)
+        if collision then return stop(collision) end
         local ports=preview and preview.ports and preview.ports(e) or switch.ports(e)
         local selected
         if preview then selected=preview.switch(e) else selected=switch.selected(e) end
@@ -492,7 +513,7 @@ local function trace(net,c,owners,preview,waiting)
         leg.branch=selected
         d=output.dir
         local exit={x=output.x,y=output.y}
-        leg.children={walk(exit,d,dist,bends,parts,split,visited,band,converted,amplified,true,cost,step,nil,leg)}
+        leg.children={walk(exit,d,dist,bends,parts,split,band,converted,amplified,true,cost,step,nil,leg)}
         return stop(nil,exit)
       end
       if n.kind==W or n.kind==PRESS or n.kind==XFORM or n.kind==AMP or n.kind==REACTOR or n.kind==BOILER then
@@ -509,9 +530,9 @@ local function trace(net,c,owners,preview,waiting)
           -- Natural routes cannot multiply output by branching or refreshing a beam.
           if split or converted or amplified then return stop("direct") end
           -- Keep a weak physical connection visible to the reactor meter.
-          -- read_inputs gates electrical generation at the same 30% limit.
+          -- The reactor checks the shared threshold for the pair.
         end
-        if power<threshold and (n.kind==W or n.kind==PRESS or n.kind==BOILER) then return stop("weak") end
+        if power<spectral.threshold and (n.kind==W or n.kind==PRESS or n.kind==BOILER) then return stop("weak") end
         if n.kind==XFORM or n.kind==AMP then
           local function start(sides)
             local machine
@@ -528,35 +549,30 @@ local function trace(net,c,owners,preview,waiting)
             -- Restore each output separately. A downstream collision
             -- cannot turn a valid amplifier inlet into a second source.
             if sides then
-              fork(leg,sides,e.position,1,0,parts,false,visited,band,converted,true)
+              fork(leg,sides,e.position,1,0,parts,false,band,converted,true)
             else
-              local output=F.bands[machine.nm]
-              leg.children={walk(shift(e.position,d,2),d,2,0,parts,false,visited,output,true,amplified,true,nil,nil,nil,leg)}
+              local output=bands[machine.nm]
+              leg.children={walk(shift(e.position,d,2),d,2,0,parts,false,output,true,amplified,true,nil,nil,nil,leg)}
             end
             return stop()
           end
           if n.kind==AMP then
             local id=e.unit_number
-            if visited[id] then return loop(id) end
-            if amplified then return stop("amplified") end
-            -- A second input at the pump invalidates the pump, not the
-            -- independent siblings of the two supply lines. A loop from
-            -- the same tree still blocks both arms back to their fork.
-            local prior=owners[id]
-            if prior then
-              if prior.source==source then conflict(prior,leg)
-              else prior.conflict,leg.conflict=true,true end
-              return stop("crossing")
+            if amplified then
+              local prior=owners[id]
+              if not prior or not ancestor(prior) then return stop("amplified") end
+              conflict(prior,leg)
+              return stop("loop")
             end
-            visited[id],owners[id]=true,leg
-            local sides=outlets(net,leg,e,d,true)
-            if not waiting then return start(sides) end
-            waiting[#waiting+1]={leg=leg,start=start,sides=sides}
+            waiting[#waiting+1]={leg=leg,start=start,id=id,owners=owners,sides=outlets(net,leg,e,d,true)}
             return stop()
           end
           if not n.input then return stop("backward") end
           if converted then return stop("cascade") end
-          return start()
+          local queue=waiting.converters or {}
+          waiting.converters=queue
+          queue[#queue+1]={leg=leg,start=start}
+          return stop()
         end
         leg.hit={id=source.unit_number,machine=e,dir=d,power=power,parts=parts,
           nm=band.nm,bonus=band.bonus,length=dist,cost=cost,step=step,purity=grades.purity(step)}
@@ -579,20 +595,23 @@ local function trace(net,c,owners,preview,waiting)
       p=e.position
       leg.p=p
       local id=e.unit_number
-      if visited[id] then return loop(id) end
-      visited[id]=true
-      if n.kind==G and #n.ways>2 then return stop("junction") end
-      if owners[id] and owners[id]~=leg then
-        conflict(owners[id],leg)
-        return stop("crossing")
-      end
-      owners[id]=leg
+      local collision=claim(id)
+      if collision then return stop(collision) end
       if n.kind==G then
         if n.busy then return stop("socket") end
         leg.tiles[#leg.tiles+1]=n
         leg.last_guide,leg.needs_guide=true,false
         local from=opposite(d)
         if #n.ways<2 then return stop("open") end
+        if #n.ways>2 then
+          -- Charge this guide exactly once, in its own material. A
+          -- branched socket can feed a machine on the adjacent tile.
+          leg.guide_fork,leg.splitter=true,id
+          local sides=outlets(net,leg,e,d,false)
+          local grade=grades.by_name[grades.name(e)]
+          fork(leg,sides,p,dist,bends,parts,split,band,converted,amplified,cost,step,feed or leg,grade)
+          return stop()
+        end
         local out=n.ways[1]==from and n.ways[2] or n.ways[1]
         if d~=out then bends=bends+1 end
         d=out
@@ -610,9 +629,8 @@ local function trace(net,c,owners,preview,waiting)
           return stop("range",shift(p,d,beyond))
         end
         local far=n.mate
-        if visited[far.unit_number] then return loop(far.unit_number) end
-        visited[far.unit_number]=true
-        owners[far.unit_number]=leg
+        local far_contact=claim(far.unit_number)
+        if far_contact then return stop(far_contact) end
         leg.bridge=nil
         leg.tiles[#leg.tiles+1]=n
         parts[#parts+1]=e
@@ -627,30 +645,79 @@ local function trace(net,c,owners,preview,waiting)
         leg.splitter=e.unit_number
         local grade=grades.by_name[grades.name(e)]
         parts[#parts+1]=e
-        fork(leg,sides,p,dist,bends,parts,split,visited,band,converted,amplified,cost,step,feed or leg,grade)
+        fork(leg,sides,p,dist,bends,parts,split,band,converted,amplified,cost,step,feed or leg,grade)
         return stop()
       end
     end
     return stop("range")
   end
-  return walk(shift(source.position,c.direction,1),c.direction,1,0,{},false,{},c.band,false)
+  local root=walk(shift(source.position,c.direction,1),c.direction,1,0,{},false,c.band,false)
+  if single then N.energize(waiting) end
+  return root
 end
 
--- Finish discovering every source before any amplifier can back-feed a
--- competing inlet. A second amplifier is never allowed on a restored path,
--- so this pass cannot queue another stage. The planner uses the same order.
+local function connected(leg)
+  while leg and not leg.conflict do leg=leg.parent end
+  return not leg
+end
+-- A contested inlet must never create a fresh beam behind a converter.
+-- Snapshot every valid feed in the stage before tracing its outputs.
+local function convert(waiting)
+  local queue=waiting.converters
+  if not queue then return end
+  waiting.converters=nil
+  for _,job in ipairs(queue) do job.live=connected(job.leg) end
+  for _,job in ipairs(queue) do if job.live then job.start() end end
+end
+-- Resolve passive conflicts first. An inlet cut off upstream must not
+-- reserve an amplifier against a different, still connected collector.
 function N.energize(waiting)
+  convert(waiting)
+  if not waiting[1] then return end
+  local first={}
   for _,job in ipairs(waiting) do
-    local leg=job.leg
-    while leg and not leg.conflict do leg=leg.parent end
-    if not leg then job.start(job.sides) end
+    job.live=connected(job.leg)
   end
+  for _,job in ipairs(waiting) do
+    if job.live then
+      local prior=first[job.id]
+      if not prior then
+        first[job.id]=job
+      else
+        -- Different sources only cancel the pump. Rejoining arms of the
+        -- same source also form a loop back to their last shared fork,
+        -- even when a third inlet was discovered before either arm.
+        local a,b=prior.leg,job.leg
+        a.conflict,b.conflict=true,true
+        prior.feeds=prior.feeds or {[a.source.unit_number]=a}
+        local sibling=prior.feeds[b.source.unit_number]
+        if sibling then conflict(sibling,b)
+        else prior.feeds[b.source.unit_number]=b end
+      end
+    end
+  end
+  -- Reserve all viable inlets before tracing any powered outlet. As a
+  -- second amplifier is forbidden, this pass cannot queue another job.
+  for _,job in ipairs(waiting) do
+    job.live=job.live and connected(job.leg)
+    if job.live then job.owners[job.id]=job.leg end
+  end
+  for _,job in ipairs(waiting) do
+    if job.live then job.start(job.sides) end
+  end
+  -- The only other legal order is amplifier followed by converter.
+  convert(waiting)
 end
 
 -- A break further down the route leaves the first guide lit. An empty
 -- socket, exhausted range or a conflicting leg cannot carry the beam.
 local function carries(leg)
-  return not leg.conflict and (leg.tiles[1]~=nil or leg.splitter~=nil)
+  if leg.conflict or leg.vacant then return false end
+  if leg.tiles[1] or leg.splitter then return true end
+  -- The fork itself can serve as the terminal guide. Include the port
+  -- when light reaches it even if the machine cannot use that signal.
+  return leg.mate~=nil and leg.reason~="range" and leg.reason~="backward"
+    and leg.reason~="crossing" and leg.reason~="socket" and leg.reason~="loop"
 end
 -- Both the planner and live rendering use the resolved branches. The
 -- physical count still sets the load if a connected line is obstructed.
@@ -737,13 +804,17 @@ local function present(c,root,net)
       if parent then
         coupling(c,s.tiles[1],parent,opposite(s.entry),hue)
       end
-      if s.splitter then
+      local terminal=s.tiles[#s.tiles]
+      if not terminal and s.parent and s.parent.guide_fork then
+        terminal=s.parent.tiles[#s.parent.tiles]
+      end
+      if s.splitter and not s.guide_fork then
         local splitter=net.members[s.splitter]
         if #s.tiles==0 and parent and grades.kind(parent.name)==S then
           splitter_glow(c,parent,s.entry,hue)
           splitter_glow(c,splitter,opposite(s.entry),hue)
         else
-          coupling(c,s.tiles[#s.tiles],splitter,s.direction,hue)
+          coupling(c,terminal,splitter,s.direction,hue)
         end
         -- The diagonal etched in the lid is cosmetic. Face the single
         -- reflected ray when there is one, only on the built machine.
@@ -757,7 +828,9 @@ local function present(c,root,net)
           end
         end
       elseif s.mate and s.mate.kind~=C and s.mate.input~=false then
-        coupling(c,s.tiles[#s.tiles],s.machine,opposite(s.mate.dir),hue)
+        if terminal and (#s.tiles>0 or carries(s)) then
+          coupling(c,terminal,s.machine,opposite(s.mate.dir),hue)
+        end
       end
       for _,tile in ipairs(s.tiles) do
         if tile.kind==G then
@@ -768,7 +841,12 @@ local function present(c,root,net)
             -- A flush socket exposes the live fibre under the casting's
             -- shadow. A shared, raised terminal still covers its own feed.
             local layer=tile.flush and "object-under" or "floor"
-            sprite(c.graphics,e,"guide-glow-"..tile.floor_mask,tile.e,layer,hue)
+            local mask=tile.floor_mask
+            if s.guide_fork and tile==terminal then
+              local active=N.active_mask(s)
+              mask=bit32.band(mask,bits[s.input_side]+active)
+            end
+            if mask~=0 then sprite(c.graphics,e,"guide-glow-"..mask,tile.e,layer,hue) end
           end
         elseif tile.kind==B and tile.coupled then
           span(c.graphics,tile,hue)
@@ -809,7 +887,7 @@ local function present(c,root,net)
     end
   end
   visit(root)
-  c.margin=minimum<1 and math.floor(100*minimum-30) or 0
+  c.margin=minimum<1 and math.floor(100*minimum-spectral.percent) or 0
 end
 
 function N.solve(net,sources)

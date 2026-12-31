@@ -4,6 +4,7 @@ local index=require("scripts.optics.guide-index")
 local paint=require("scripts.paint")
 local wires=require("scripts.optics.optical-control")
 local F=require("scripts.world.fissures")
+local bend_percent=math.floor(require("shared.config.optics").bend_loss*100+.5)
 local V=defines.events
 local gui_name="vitrea_optical_switch"
 local diode=defines.entity_status_diode
@@ -158,7 +159,7 @@ function M.open(p,e)
   local pick=main.add{type="flow",direction="horizontal",name="pick"}
   for _,arm in ipairs{"a","b"} do
     pick.add{type="button",name="vt_switch_"..arm,caption={"vitrea-switch."..arm},
-      tooltip={"vitrea-switch."..arm.."-tip"}}.style.width=166
+      tooltip={"vitrea-switch."..arm.."-tip",bend_percent}}.style.width=166
   end
   local help=main.add{type="label",caption={"vitrea-switch.hint"}}
   help.style.width=335

@@ -1,7 +1,10 @@
 -- Power machinery is finished on Vitrea. Off-world operation is independent
 -- of the crafting restriction, except for the dual-input Spectrum Reactor.
 local K,D,R="vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor"
-local kiln=require("shared.solar-kiln")
+local power=require("shared.config.power")
+local quality=require("shared.config.quality")
+local science=require("shared.config.research")
+local kiln,dynamo,reactor=power.kiln,power.dynamo,power.reactor
 local CELL,COIL,MATRIX="vitrea-resonance-crystal","vitrea-induction-coil","vitrea-thermal-matrix"
 local RECEIVER,BANK,CHAMBER="vitrea-solar-receiver","vitrea-capacitor-bank","vitrea-resonance-chamber"
 local CORE="vitrea-thermal-storage-core"
@@ -18,7 +21,12 @@ local function product(id,step,duration,parts,stack,kg_each,building)
     inventory_move_sound=sound.metal_large_inventory_move,pick_sound=sound.metal_large_inventory_pickup,
     drop_sound=sound.metal_large_inventory_move,auto_recycle=false}
   if building then item.place_result=id end
-  if id==CELL then item.fuel_categories={"vitrea-resonance"} item.fuel_value="66GJ" end
+  if id==CELL then
+    item.fuel_categories={"vitrea-resonance"}
+    item.fuel_value=dynamo.cell_gj.."GJ"
+    item.localised_description={"item-description."..id,tostring(require("shared.spectral").percent),
+      tostring(quality.wear_per_level*100)}
+  end
   local tint={primary={1,1,1,1},secondary={0,0,0,0}}
   if id==CELL then tint.primary,tint.secondary=tint.secondary,tint.primary end
   -- The new subassemblies add an extra productivity step. Keep all module
@@ -62,14 +70,8 @@ product(R,"f",120,{part(CHAMBER,2),part(BANK,24),part("tungsten-plate",300),part
 local function research(name,folder,pre,unlocks,count)
   local effects={}
   for _,id in ipairs(unlocks) do effects[#effects+1]={type="unlock-recipe",recipe=id} end
-  local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
-    {"production-science-pack",1},{"utility-science-pack",1},{"space-science-pack",1},{"vitrea-optical-science-pack",1}}
-  if name~=K then
-    packs[#packs+1]={"metallurgic-science-pack",1}
-    packs[#packs+1]={"electromagnetic-science-pack",1}
-  end
   data:extend{{type="technology",name=name,icon=assets..folder.."/tech.png",icon_size=512,
-    prerequisites=pre,effects=effects,unit={count=count,time=60,ingredients=packs}}}
+    prerequisites=pre,effects=effects,unit=science.unit(count,name==K and "advanced" or "energy")}}
 end
 research(K,"kiln",{"vitrea-concentrator-solar-panel","production-science-pack","utility-science-pack"},{RECEIVER,CORE,K},1000)
 research(D,"dynamo",{K,"vitrea-prismatic-extraction","metallurgic-science-pack","electromagnetic-science-pack"},{COIL,CELL,BANK,D},1800)
@@ -108,6 +110,7 @@ local function build(id,folder,size,kind,hp)
     end
   end
   if id==K then
+    p.localised_description={"entity-description."..id,tostring(kiln.rated_mw),tostring(kiln.storage_gj)}
     p.pictures=images
     p.gui_mode="all"
     -- Dynamic dispatch honours the individual kiln's output limit.
@@ -115,14 +118,18 @@ local function build(id,folder,size,kind,hp)
       buffer_capacity=kiln.storage_gj.."GJ",input_flow_limit="0W",output_flow_limit=kiln.rated_mw.."MW",drain="0W"}
     p.energy_production,p.energy_usage="0W","0W"
   elseif id==D then
+    p.localised_description={"entity-description."..id,tostring(dynamo.rated_mw)}
     p.animation=images
     p.energy_source={type="electric",usage_priority="secondary-output"}
-    p.max_power_output="550MW"
+    p.max_power_output=dynamo.rated_mw.."MW"
     p.burner={type="burner",fuel_categories={"vitrea-resonance"},burner_usage="vitrea-resonance",
       fuel_inventory_size=1,effectivity=1}
     p.working_sound={sound={filename="__vitrea__/sound/WorksDisc.ogg",volume=.22},
       fade_in_ticks=18,fade_out_ticks=30,max_sounds_per_prototype=3}
   else
+    local legendary=data.raw.quality.legendary.level
+    p.localised_description={"entity-description."..id,tostring(reactor.rated_mw/1000),
+      tostring(reactor.rated_mw*quality.machine_factor(legendary)/1000),tostring((reactor.storm_gain-1)*100)}
     p.picture=images
     p.direction_count=4
     p.inventory_type="with_filters_and_bar"
@@ -141,8 +148,8 @@ local gen=table.deepcopy(data.raw["electric-energy-interface"]["vitrea-collector
 gen.name,gen.icon,gen.icon_size="vitrea-spectrum-output",icon(R),128
 gen.collision_box={{-3.32,-3.32},{3.32,3.32}}
 gen.energy_source={type="electric",usage_priority="dynamic",render_no_power_icon=false,
-  render_no_network_icon=false,buffer_capacity="25MJ",
-  input_flow_limit="0W",output_flow_limit="1500MW",drain="0W"}
+  render_no_network_icon=false,buffer_capacity=(reactor.peak_mw/60).."MJ",
+  input_flow_limit="0W",output_flow_limit=reactor.peak_mw.."MW",drain="0W"}
 gen.energy_production,gen.energy_usage="0W","0W"
 gen.working_sound=nil
 data:extend{gen}

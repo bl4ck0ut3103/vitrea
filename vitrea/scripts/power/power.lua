@@ -2,6 +2,11 @@
 -- stores actual electrical output, and a crystal wears only under load.
 local inputs=require("scripts.power.spectrum-inputs")
 local solar=require("shared.solar-kiln")
+local S=require("shared.spectral")
+local power=require("shared.config.power")
+local quality=require("shared.config.quality")
+local nms=require("shared.config.wavelengths").nms
+local spectral_span=nms[#nms]-nms[1]
 local core_capacity=solar.storage_gj*1e9
 local P={events={}}
 local storms=require("scripts.world.storm-cycle")
@@ -22,7 +27,7 @@ local function marker(r,state,mw)
       or state=="discharging" or state=="charging"
     local waiting=state=="standby" or state=="paused" or state=="paused-heat" or state=="paused-drain"
     r.e.custom_status={diode=ready and diode.green or waiting and diode.yellow or diode.red,
-      label={delivered and "vitrea-power.delivered" or "vitrea-power.status",{"vitrea-power."..state},number}}
+      label={delivered and "vitrea-power.delivered" or "vitrea-power.status",{"vitrea-power."..state,S.percent},number}}
   end
   r.mw=mw
 end
@@ -111,7 +116,7 @@ local function kiln(r)
   -- Old ghosts could carry editable interface settings into construction.
   -- Also repair existing kilns once when loading a same-version test save.
   if kiln_needs_setup(r) then
-    r.scale=1+.3*e.quality.level
+    r.scale=quality.machine_factor(e.quality.level)
     r.capacity=core_capacity*r.scale
     r.limit=solar.rated_mw*r.scale
     local stored=math.min(e.energy,r.capacity)
@@ -175,21 +180,20 @@ local function dynamo(r,tick)
   if changed then
     local energy=fuel.name.fuel_value
     spent=math.max(0,prev+energy-charge)
-    r.capacity=energy*(1+.2*q.level)
+    r.capacity=energy*quality.wear_factor(q.level)
     r.crystal=q.name
     cellmotion(r,tick,r.loaded and 0 or 12,23)
   elseif not fuel and r.loaded then
     cellmotion(r,tick,0,11)
     r.crystal=nil
   end
-  -- The native fuel gauge clamps to the normal energy of one item. Give
-  -- the lifetime bonus progressively. Leave the final 1% at normal drain
-  -- so a last tick that switches slots can never lose the quality credit.
-  local nominal=fuel and fuel.name.fuel_value or 66e9
+  -- The native gauge clamps to one item. Apply the same progressive
+  -- quality credit as the drill bit, including the final wear reserve.
+  local nominal=fuel and fuel.name.fuel_value or power.dynamo.cell_gj*1e9
   if fuel and q.level>0 then
     local before=changed and nominal or prev
     local used=math.max(0,before-charge)
-    local credit=math.max(0,math.min(used*q.level/(4.95+q.level),(before-.01*nominal)*q.level/4.95))
+    local credit=quality.wear_credit(used,before,nominal,q.level)
     if credit>0 then
       b.remaining_burning_fuel=charge+credit
       charge=b.remaining_burning_fuel
@@ -197,7 +201,7 @@ local function dynamo(r,tick)
   end
   r.loaded=fuel~=nil
   r.last=charge
-  local available=charge+(q and math.max(0,charge-.01*nominal)*q.level/4.95 or 0)
+  local available=q and quality.remaining_charge(charge,nominal,q.level) or charge
   r.fill=fuel and math.min(1,available/(r.capacity or nominal)) or 0
   if spent>.01 then r.last_use=tick end
   r.rate=(r.rate or 0)+spent
@@ -251,7 +255,7 @@ local function read_inputs(r,hits)
   local weakest=math.min(a.power,b.power)
   local gain=math.min(1,weakest/inputs.full_gain(e.quality.level))
   -- The 400–700 nm pair spans the full spectrum at every quality.
-  local span=math.abs(a.nm-b.nm)/300
+  local span=math.abs(a.nm-b.nm)/spectral_span
   return r.base_mw*(1+2*span)/3*gain
 end
 local function filter(inv)
@@ -265,7 +269,7 @@ local function refill(r)
   if not slot.valid_for_read or slot.name~=CELL then return false end
   local q=slot.quality
   r.crystal=q.name
-  r.capacity=144e9*(1+.2*q.level)
+  r.capacity=power.reactor.cell_gj*1e9*quality.wear_factor(q.level)
   slot.count=slot.count-1
   r.remaining=r.capacity
   r.used=false

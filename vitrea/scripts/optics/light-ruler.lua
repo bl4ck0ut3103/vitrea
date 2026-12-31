@@ -45,15 +45,50 @@ function U.available(s,f,r,held,existing)
   if existing then old,removed=existing(r.mark) end
   return can_build(s,f,r.mark,grade,old,removed)
 end
+-- Only an explicit pin on a through guide can divert a working line.
+-- Probe the empty neighbours in the same private graph as a blueprint.
+-- This also removes a former corner's bend loss when it becomes a tee.
+function U.branches(s,f,rows,ghosts,position,collect,held)
+  local p={x=math.floor(position.x)+.5,y=math.floor(position.y)+.5}
+  local existing=guide_at(s,f,ghosts)
+  local material,_,id=existing(p)
+  if not id then return end
+  local source
+  for _,row in ipairs(rows) do
+    if row.source.valid and R.contains(row,id) then source=row.id break end
+  end
+  if not source then return end
+  local grade=P.line_grade(held) or material
+  local choices={}
+  for side=0,3 do
+    local q=P.move(p,side,1)
+    local old,removed=existing(q)
+    if not old and can_build(s,f,q,grade,nil,removed) then
+      local probe=collect(s,f,ghosts,{q,guide=grade.guide})
+      for _,row in ipairs(probe) do
+        if row.id==source and R.contains(row,-1) then
+          local _,fork,input=R.contains(row,id)
+          if fork and fork.guide_fork and bit32.btest(fork.output_mask,2^side) then
+            choices[#choices+1]=R.guide_start(fork,input,side)
+            break
+          end
+        end
+      end
+    end
+  end
+  if choices[1] then return choices end
+end
 local function path(s,f,r,goal,horizontal,grade,existing)
   local p,dir=r.p,r.direction
   local new,steps={guide=grade.guide},{}
   local cost=R.extension(r,grade).cost
   local function line(d,n)
     if n==0 then return end
+    if d==(dir+2)%4 and (#steps==0 or #steps==1 and not r.flexible) then
+      return {at=steps[1] and steps[1].at or P.move(p,d,1),reason="obstacle"}
+    end
     for i=1,n do
       local step=P.move(p,d,1)
-      if #steps==0 and d==(dir+2)%4 then return {at=step,reason="obstacle"} end
       local old,removed=existing(step)
       cost=cost+(old or grade).cost
       if cost>r.budget then return {at=step,reason="range"} end
@@ -75,7 +110,7 @@ local function path(s,f,r,goal,horizontal,grade,existing)
   end
   return new,steps,fail
 end
--- Folding back beside the input creates a junction on the *old* line.
+-- Folding back beside the input can create a loop on the existing line.
 -- Mark the first new guide that would connect there, not the old guide.
 local function contact(start,cells,existing)
   for _,p in ipairs(cells) do
@@ -96,7 +131,15 @@ local function evaluate(s,f,ghosts,start,goal,horizontal,collect,grade,existing)
       if candidate.id==start.id then
         -- Virtual guides are numbered -1, -2, ... . A nearby sibling of
         -- the same splitter must not take over a measurement on this leg.
-        local hit=R.contains(candidate,-#cells) and 2 or R.contains(candidate,-1) and 1 or 0
+        local first=R.contains(candidate,-1)
+        local last,part=R.contains(candidate,-#cells)
+        -- When filling a gap creates a junction at the goal, the ruler ends
+        -- there. None of its existing branches is the user's chosen endpoint.
+        if not fail and first and part and part.guide_fork and sq(part.mark,goal)==0 then
+          reached,row=2,part
+          break
+        end
+        local hit=first and (last and 2 or 1) or 0
         local distance=sq(candidate.p,hit==0 and cells[1] or goal)
         if not reached or hit>reached or (hit==reached and distance<closest) then
           reached,closest,row=hit,distance,candidate
@@ -104,12 +147,12 @@ local function evaluate(s,f,ghosts,start,goal,horizontal,collect,grade,existing)
       end
     end
     if row.reason and row.reason~="open" then
-      local side=row.reason=="junction" and reached==0 and contact(start,cells,existing)
+      local side=(row.reason=="crossing" or row.reason=="loop") and reached==0 and contact(start,cells,existing)
       fail={at=side or row.mark,reason=row.reason}
     elseif not fail and reached~=2 then fail={at=row.mark,reason="blocked"} end
   end
   -- The solver can stop before the physical obstacle, for instance at a
-  -- newly created T junction. Trim both the drawing and the bill of materials.
+  -- newly created loop. Trim both the drawing and the bill of materials.
   local lines,dir,point,count,travel={},nil,start.p,0,0
   for i,step in ipairs(steps) do
     if fail and sq(step.at,fail.at)==0 then break end
@@ -121,18 +164,48 @@ local function evaluate(s,f,ghosts,start,goal,horizontal,collect,grade,existing)
     goal=goal,count=count,purity=grade.purity}
   -- Prefer completed paths, then usable strength. When neither can reach
   -- the target, show the obstruction on the longer clear approach.
-  result.score=fail and (travel-1e6) or row.power
+  result.score=fail and (travel-1e6) or row.power*(row.guide_fork and row.split_share or 1)
   return result
+end
+-- Prefer a continuation of the actual run to an invented side branch.
+-- Match both ends to the same optical path, including bends and ghosts.
+local function continuation(rows,pin,goal,existing)
+  local _,_,id=existing(pin.p)
+  local grade,_,target=existing(goal)
+  local extension
+  for _,r in ipairs(rows) do
+    if r.id==pin.id and R.contains(r,id) then
+      if target and R.contains(r,target) then return r,grade end
+      if r.flexible and r.reason=="open" and (r.p.x==goal.x or r.p.y==goal.y)
+        and sq(P.move(r.p,r.direction,1),goal)<sq(r.p,goal) then extension=r end
+    end
+  end
+  return extension
 end
 function U.plan(s,f,rows,ghosts,position,collect,held,start)
   local goal={x=math.floor(position.x)+.5,y=math.floor(position.y)+.5}
-  if start and start.reason=="open" then rows={start} end
   local nearest,best
   local stops={}
   local existing=guide_at(s,f,ghosts)
+  local choices=start and start.choices
+  if choices then
+    local pin=choices[1]
+    local run,grade=continuation(rows,pin,goal,existing)
+    if grade then
+      for _,r in ipairs(collect(s,f,ghosts,{finish=goal})) do
+        if r.id==pin.id and r.flexible and sq(r.p,goal)==0 then
+          return {start=pin,row=r,lines={},stops={},goal=goal,count=0,purity=grade.purity,
+            score=r.power,existing=true}
+        end
+      end
+      return
+    end
+    if run then choices=nil start=run end
+  end
+  if start then rows=choices or {start} end
   local candidates={}
   for _,r in ipairs(rows) do
-    if r.reason=="open" and r.source.valid then
+    if r.reason=="open" and r.source.valid and (not choices or sq(r.mark,goal)<sq(r.p,goal)) then
       local distance=sq(r.mark,goal)
       if (not nearest or distance<=nearest) and (start or U.available(s,f,r,held,existing)) then
         if distance~=nearest then candidates={} end

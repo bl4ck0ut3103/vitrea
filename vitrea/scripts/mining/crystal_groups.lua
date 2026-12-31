@@ -1,6 +1,7 @@
 -- One connected pocket per marked chunk. Natural candidates come from
 -- reef noise. A private RNG keeps discovery order out of the layout.
 local sizes=require("scripts.mining.crystal_sizes")
+local config=require("shared.config.worldgen").crystals
 local start=require("shared.compact-start")
 local carbonic=require("scripts.mining.carbonic")
 local sulfur="vitrea-sulfur-crystal"
@@ -95,7 +96,7 @@ local function plan(s,bx,by,markers,random,cfg,map,outer)
   else
     if not outer then return end
     -- Reef noise controls frequency. One in three eligible pockets is sulfur.
-    if random(1,3)==1 then kind=sulfur end
+    if random(1,config.sulfur_one_in)==1 then kind=sulfur end
     table.sort(markers,function(a,b)
       local p,q=a.position,b.position
       return p.y<q.y or (p.y==q.y and p.x<q.x)
@@ -110,7 +111,7 @@ local function plan(s,bx,by,markers,random,cfg,map,outer)
     end
   end
   if #points==0 then return end
-  local limit=kind==sulfur and 4 or 5
+  local limit=kind==sulfur and config.sulfur_max or config.prism_max
   local wanted=home and 2 or random(2,limit)
   if not home and group_size~=1 then
     local weight=math.max(1/6,math.min(6,group_size))
@@ -130,20 +131,21 @@ local function plan(s,bx,by,markers,random,cfg,map,outer)
   if #points<2 then return end
   for _,p in ipairs(points) do
     local size=home and sizes.starter or sizes.pick(random)
-    p.amount=random(size.low,size.high)*sizes.reserve(kind)
+    p.amount=sizes.amount(random,size,kind,home)
+    p.size=size
   end
   return points,kind
 end
 
 local function landing_sulfur(s,bx,by,map,rng)
-  local normal=start.layout(map)==start.layouts[1]
-  local x,y=orient(map,normal and -80 or -9,normal and -70 or 9)
+  local pair=start.layout(map).sulfur
+  local x,y=orient(map,pair[1][1],pair[1][2])
   if x<bx or x>=bx+32 or y<by or y>=by+32 then return end
-  local u,v=orient(map,normal and -87 or -21,normal and -80 or 7)
+  local u,v=orient(map,pair[2][1],pair[2][2])
   if free(s,x,y,true) and free(s,u,v,true) then
     local function site(x,y)
       local size=sizes.starter
-      return {x=x,y=y,amount=rng(size.low,size.high)*sizes.reserve(sulfur)}
+      return {x=x,y=y,amount=sizes.amount(rng,size,sulfur,true),size=size}
     end
     return {site(x,y),site(u,v)}
   end
@@ -232,7 +234,7 @@ return function(s,bx,by,show,legacy)
     left,top=math.min(left,x),math.min(top,y)
     right,bottom=math.max(right,x),math.max(bottom,y)
     s.destroy_decoratives{area={{bx+x-3,by+y-3},{bx+x+4,by+y+4}}}
-    show(e,(first+3*i)%10+1)
+    show(e,(first+3*i)%10+1,points[i].size)
   end
   s.destroy_decoratives{name="vitrea-crystal-cluster",
     area={{bx+left-4,by+top-4},{bx+right+5,by+bottom+5}}}

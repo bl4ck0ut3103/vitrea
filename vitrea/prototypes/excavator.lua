@@ -1,6 +1,7 @@
 -- The native drill handles targeting, quality, ore depletion, module rolls,
 -- circuits and output. A tool slot meters wear while a separate motor draws
 -- electricity, following the same load model as Vitrea's Light collector.
+local config=require("shared.config.mining")
 local id="vitrea-crystal-excavator"
 require("prototypes.cutting-dust")
 require("prototypes.mill-signals")
@@ -118,6 +119,8 @@ end
 local reference=data.raw["mining-drill"]["electric-mining-drill"]
 local drill={
   type="mining-drill",name=id,icon=icon,icon_size=64,
+  localised_description={"entity-description."..id,tostring(config.batch),tostring(config.prismatic_rate),
+    tostring(config.bulk_rate),tostring(config.output_limit),tostring(config.buffer_slots)},
   additional_pastable_entities={"requester-chest"},
   flags={"placeable-player","player-creation"},max_health=1500,
   build_sound=table.deepcopy(data.raw["utility-sounds"].default.build_huge),
@@ -127,18 +130,17 @@ local drill={
   surface_conditions={{property="vitrea",min=1,max=1}},
   energy_source={type="burner",fuel_categories={"vitrea-drill-bit"},fuel_inventory_size=1,
     burner_usage="vitrea-cutting",effectivity=1,hide_from_stats=true},
-  energy_usage="1MW",
+  energy_usage=config.power_mw.."MW",
   resource_categories={"vitrea-reef"},require_resources_to_place=true,
   resource_searching_radius=.49,resource_drain_rate_percent=100,
   quality_affects_mining_radius=false,quality_affects_module_slots=false,
-  -- The native 20-item batches take 300 ticks on prismatic formations
-  -- and 80 ticks on carbonic and sulfur formations.
-  mining_speed=.4,vector_to_place_result={0,0},module_slots=8,
+  mining_speed=config.mining_speed,vector_to_place_result={0,0},module_slots=config.module_slots,
   -- The feed governor meters research before the engine advances. Keep
   -- even a same-tick module or beacon change below a single native cycle
   -- (6/80 regular, 12/80 bonus). Never queue uncapped research output.
   uses_force_mining_productivity_bonus=false,
-  effect_receiver={speed_limits={low=-.8,high=5},productivity_limits={low=-.8,high=2}},
+  effect_receiver={speed_limits={low=config.min_effect,high=config.max_speed_bonus},
+    productivity_limits={low=config.min_effect,high=config.max_productivity_bonus}},
   allowed_effects={"quality","speed","productivity","pollution","consumption"},
   circuit_wire_max_distance=12,circuit_connector=table.deepcopy(reference.circuit_connector),
   placeable_position_visualization=table.deepcopy(data.raw["mining-drill"].pumpjack.placeable_position_visualization),
@@ -172,7 +174,7 @@ local buffer={
   localised_name={"vitrea-buffer.title"},flags=table.deepcopy(motor.flags),
   hidden=true,hidden_in_factoriopedia=true,selectable_in_game=false,
   collision_box={{-.4,-.4},{.4,.4}},collision_mask={layers={}},
-  allow_copy_paste=false,inventory_size=48,quality_affects_inventory_size=false,
+  allow_copy_paste=false,inventory_size=config.buffer_slots,quality_affects_inventory_size=false,
   picture={filename="__core__/graphics/empty.png",size=1}
 }
 data:extend{drill,motor,buffer}

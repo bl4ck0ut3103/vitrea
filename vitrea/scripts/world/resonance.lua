@@ -7,33 +7,23 @@ local BEACON="vitrea-resonance-beacon"
 local V,S=defines.events,defines.entity_status
 local floor,sqrt,min,max=math.floor,math.sqrt,math.min,math.max
 local FIELD="vitrea-seismic-resonance"
-local FOUNDATION="vitrea-resonance-dampening-foundation"
 local SUPPRESSION="vitrea-resonance-suppression"
 local MILL,COL,GLASS="vitrea-crystal-excavator","vitrea-light-collector","vitrea-glassworks"
 local AMP,CONV="vitrea-amplifying-splitter","vitrea-wavelength-converter"
 local BOILER,PRESS="vitrea-light-boiler","vitrea-diamond-press"
 local K,D,R="vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor"
 
--- Mechanical units per minute at full load, then nocturnal light at 550 nm.
-local rates={
-  [BEACON]={900,0},
-  [MILL]={120,0},[COL]={2,5},[GLASS]={35,15},[AMP]={75,40},[CONV]={60,30},
-  [BOILER]={16,10},[PRESS]={65,0},
-  [K]={80,20},[D]={180,35},[R]={400,100},["chemical-plant"]={8,0},
-  ["big-mining-drill"]={35,0},["assembling-machine"]={5,0},["mining-drill"]={10,0},
-  furnace={4,0},generator={12,0},inserter={.1,0},lamp={0,1},radar={0,2}
-}
-local coupling={
-  ["vt-crystal-ridge"]=1.5,["vt-crystal-reef"]=1.3,["vt-glass-crest"]=1.2,
-  ["vt-mica-shale"]=1.1,["vt-quartz-dust"]=.75,["vt-dune"]=.5,["vt-dune-crest"]=.5,
-  water=.2,deepwater=.2,["out-of-map"]=0,[FOUNDATION]=.25
-}
-local spectrum={[400]=2.5,[450]=2,[500]=1.5,[550]=1,[600]=.8,[650]=.6,[700]=.4}
-local function color(nm) return spectrum[nm] or 1 end
+local field=require("shared.config.resonance")
+local rates,coupling=field.rates,field.coupling
+local sensitivity=field.sensitivity
+local bands=require("shared.config.wavelengths").bands
+local enemies=require("shared.config.enemies")
+local pressure=enemies.pressure
+local function color(nm) return bands[nm] and bands[nm].resonance or 1 end
 -- One full stroke needs a sustained feed. Do not bait a pack from
 -- residual vibration after the grid goes dark.
 function M.running(e)
-  return e.active and not e.to_be_deconstructed() and e.energy>=25e6/60-1
+  return e.active and not e.to_be_deconstructed() and e.energy>=enemies.beacon_mw*1e6/60-1
 end
 local function active(r)
   local e,id,name=r.entity,r.id,r.name
@@ -86,10 +76,12 @@ local function coords(k)
 end
 local adjacent={1,-1,STEP,-STEP}
 local rays={}
-for x=-6,6 do
-  for y=-6,6 do
+local radius=field.light_radius
+local extent,falloff=radius*radius,field.light_falloff*field.light_falloff
+for x=-radius,radius do
+  for y=-radius,radius do
     local d=x*x+y*y
-    if d<36 then rays[x*STEP+y]=(1-d/36)/(1+d/6.25) end
+    if d<extent then rays[x*STEP+y]=(1-d/extent)/(1+d/falloff) end
   end
 end
 local function state(s)
@@ -161,7 +153,8 @@ function M.agitation(s,p)
   local r,l=M.sample(s,p)
   -- The storm changes how strongly nests react, not the physical field,
   -- pollution accounting or the light detector.
-  return min(10,(storms.active(s) and 4.95 or 3.3)*sqrt(r)+1.65*sqrt(l))
+  local ground=storms.active(s) and sensitivity.storm or sensitivity.ground
+  return min(sensitivity.limit,ground*sqrt(r)+sensitivity.light*sqrt(l))
 end
 function M.target(s,p,enemy,preferred,rng)
   local f=state(s)
@@ -179,7 +172,7 @@ function M.target(s,p,enemy,preferred,rng)
         if r.entity.valid and (r.vibration>0 or r.light*night>0) then
           local d=((r.x-px)^2+(r.y-py)^2)/1024
           local score=r.vibration/(1+d/5)^2
-          if d<36 then score=score+6*night*r.light*(1-d/36)/(1+d/6.25) end
+          if d<extent then score=score+6*night*r.light*(1-d/extent)/(1+d/falloff) end
           if d<=256 and (not enemy or enemy.is_enemy(r.entity.force)) then
             if r.name==BEACON then
               if score>lure and M.running(r.entity) then lure,beacon=score,r.entity end
@@ -260,7 +253,7 @@ local function sample_slot(s,f,slot)
       if not factors[i] then
         local tech=force.technologies[SUPPRESSION]
         local n=tech and (tech.level-(tech.researched and 0 or 1)) or 0
-        factors[i]=1-.5*n/(n+5)
+        factors[i]=1-field.suppression_limit*n/(n+field.suppression_scale)
       end
       if not r.contact then r.contact=contact(s,e) end
       local rate,hue=active(r)
@@ -319,7 +312,7 @@ local function ground(s,f,k)
   for i=4,28,8 do
     for j=4,28,8 do sum=sum+(coupling[s.get_tile(x*32+i,y*32+j).name] or 1) end
   end
-  ground={position={x*32+16,y*32+16},spread=min(.9,.6*sum/16)}
+  ground={position={x*32+16,y*32+16},spread=min(field.max_spread,field.spread*sum/16)}
   f.terrain[k]=ground
   return ground
 end
@@ -344,15 +337,15 @@ local function advance(s,f,night)
     local bed=ground(s,f,k)
     if bed then
       local moved=q*bed.spread
-      front[k]=(front[k] or 0)+(q-moved)*.979
+      front[k]=(front[k] or 0)+(q-moved)*field.retained
       for _,delta in ipairs(adjacent) do
         local n=k+delta
-        front[n]=(front[n] or 0)+moved*.979/4
+        front[n]=(front[n] or 0)+moved*field.retained/4
       end
     end
   end
   for k,q in pairs(front) do
-    if q<.005 or not ground(s,f,k) then front[k]=nil end
+    if q<field.cutoff or not ground(s,f,k) then front[k]=nil end
   end
   f.field,f.light=front,light
   return total,brightness
@@ -422,7 +415,7 @@ end
 -- (1-evolution)^2. Respect map sliders without inheriting Nauvis's playtime.
 local function evolve(s,f,amount)
   if game.map_settings.enemy_evolution.enabled then
-    f.pressure=f.pressure+amount
+    f.pressure=f.pressure+amount*enemies.evolution_rate
     f.evolution=f.pressure/(1+f.pressure)
   else
     f.evolution=0
@@ -433,7 +426,7 @@ function M.kill(s)
   local f=state(s)
   if f then
     f.settled=true
-    evolve(s,f,.25*game.map_settings.enemy_evolution.destroy_factor)
+    evolve(s,f,pressure.destroy*game.map_settings.enemy_evolution.destroy_factor)
   end
 end
 
@@ -492,7 +485,7 @@ function M.tick(ev)
     local mechanical,light=advance(s,f,M.darkness(s))
     local settings=game.map_settings.enemy_evolution
     local time=f.settled and settings.time_factor or 0
-    evolve(s,f,.15*time+settings.pollution_factor*(.50*mechanical+.10*light))
+    evolve(s,f,pressure.time*time+settings.pollution_factor*(pressure.vibration*mechanical+pressure.light*light))
   end
   paint(s,f,ev.tick)
 end

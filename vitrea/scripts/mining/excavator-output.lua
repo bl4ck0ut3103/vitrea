@@ -1,5 +1,8 @@
+local refresh_ticks=require("shared.config.interface").hopper
 -- The native drill targets a private hopper. A single tile of matching
 -- belt extends under the machine. Only this first tile is ever scripted.
+local config=require("shared.config.mining")
+local quality=require("shared.config.quality")
 local M={}
 local drill,hopper="vitrea-crystal-excavator","vitrea-excavator-buffer"
 local belts={"vitrea-excavator-transport-belt","vitrea-excavator-fast-transport-belt",
@@ -269,6 +272,7 @@ end
 local panel="vitrea_excavator_buffer"
 local forecast=require("scripts.mining.mill-forecast")
 local labels={"stock","live","bit","reserve","autonomy","depletion"}
+local help_values={stock=config.batch,bit=100*quality.wear_per_level,depletion=config.output_limit}
 local function display_time(seconds)
   local d=math.floor(seconds/86400)
   return (d>0 and d.."d " or "")..string.format("%02d:%02d:%02d",
@@ -304,7 +308,7 @@ local function draw(p,r)
   end
   window.info.caption={"vitrea-buffer.mode",1+r.machine.force.belt_stack_size_bonus}
   local reading=forecast.read(r)
-  window.rate.caption={"vitrea-buffer.rate",string.format("%.2f",reading.rated)}
+  window.rate.caption={"vitrea-buffer.rate",string.format("%.2f",reading.rated),config.output_limit}
   window.bonus.caption={"vitrea-buffer.bonus",string.format("%.1f",reading.productivity)}
   local t=window.telemetry
   t.stock.caption={"vitrea-forecast.stock-value",pretty(reading.stock),string.format("%.1f",reading.drain)}
@@ -328,16 +332,16 @@ local function open(p,r)
     caption={"vitrea-buffer.title"},anchor={gui=defines.relative_gui_type.mining_drill_gui,
       position=defines.relative_gui_position.right,name=drill}}
   local grid=frame.add{type="table",name="grid",column_count=8,style="slot_table"}
-  for i=1,48 do grid.add{type="sprite-button",style="slot_button",tags={vitrea_hopper_slot=i}} end
+  for i=1,#r.inventory do grid.add{type="sprite-button",style="slot_button",tags={vitrea_hopper_slot=i}} end
   frame.add{type="label",name="info"}
-  frame.add{type="label",name="rate",tooltip={"vitrea-buffer.rate-help"}}
-  frame.add{type="label",name="bonus",tooltip={"vitrea-buffer.rate-help"}}
+  frame.add{type="label",name="rate",tooltip={"vitrea-buffer.rate-help",config.batch}}
+  frame.add{type="label",name="bonus",tooltip={"vitrea-buffer.rate-help",config.batch}}
   frame.add{type="line"}
   local t=frame.add{type="table",column_count=2,name="telemetry"}
   t.style.horizontal_spacing=12
   t.style.vertical_spacing=0
   for _,name in ipairs(labels) do
-    local help={"vitrea-forecast."..name.."-help"}
+    local help={"vitrea-forecast."..name.."-help",help_values[name]}
     t.add{type="label",caption={"vitrea-forecast."..name},tooltip=help,style="semibold_label"}
     t.add{type="label",name=name,tooltip=help}
   end
@@ -366,7 +370,7 @@ function M.clicked(ev)
   draw(p,r)
 end
 function M.refresh(tick)
-  if tick%12~=0 then return end
+  if tick%refresh_ticks~=0 then return end
   for index in pairs(storage.vitrea_excavator_viewers) do
     local p=game.get_player(index)
     if not p then storage.vitrea_excavator_viewers[index]=nil

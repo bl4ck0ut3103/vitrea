@@ -1,6 +1,7 @@
 -- Every fibre grade has an independent item, upgrade target and health pool.
 -- Keep the original identities intact, including their placement and graphics.
 local grades=require("shared.fibre-grades").list
+local labels=require("shared.optical-labels")
 local function collar(base,sheet,grade)
   return {filename="__vitrea__/graphics/fibre/"..sheet.."-"..grade.purity..".png",
     x=base.x,y=base.y,width=base.width,height=base.height,scale=base.scale,shift=base.shift}
@@ -11,7 +12,11 @@ local function sleeve(grade,body,i)
     local name=body..variant..i
     local metal=table.deepcopy(data.raw.sprite["vitrea-"..name])
     metal.type,metal.name=nil,nil
-    data:extend{{type="sprite",name=grade.prefix..name,layers={metal,collar(metal,sheet,grade)}}}
+    -- Elbows can include a separate quartz channel. Register the grade
+    -- collar against the full casting, retaining the channel underneath.
+    local layers=metal.layers or {metal}
+    layers[#layers+1]=collar(layers[1],sheet,grade)
+    data:extend{{type="sprite",name=grade.prefix..name,layers=layers}}
   end
 end
 local function mark(e,grade,field)
@@ -52,6 +57,8 @@ local function register(kind,field,hp)
     local e=n==1 and base or table.deepcopy(base)
     local item=assert(data.raw.item[name],"Missing optical hardware item "..name)
     e.name=name
+    e.localised_description=labels.hardware(grade,field)
+    item.localised_description=e.localised_description
     e.minable.result=name
     e.fast_replaceable_group=grades[1][field]
     e.next_upgrade=grades[n+1] and grades[n+1][field] or nil
@@ -59,7 +66,7 @@ local function register(kind,field,hp)
     if n>1 then
       e.icon,e.icon_size,e.icons=item.icon,item.icon_size,item.icons
       -- Retain the shared live demonstration, but describe this grade.
-      local description={"",{"entity-description."..name}}
+      local description={"",e.localised_description}
       if field=="splitter" then
         e.factoriopedia_simulation.update=('vitrea_lesson("divert",true,"%s")'):format(name)
       else

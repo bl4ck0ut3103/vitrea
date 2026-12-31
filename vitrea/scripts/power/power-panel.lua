@@ -1,3 +1,4 @@
+local refresh_ticks=require("shared.config.interface").panel
 -- Read-only plant telemetry. The kiln replaces the generic electric-interface
 -- editor. Crystal machines retain their native inventory and normal hotkeys.
 local M={events={}}
@@ -6,6 +7,7 @@ local K,D,R="vitrea-solar-kiln","vitrea-fissure-dynamo","vitrea-spectrum-reactor
 local NAME,CLOSE="vitrea_plant_dashboard","vitrea_plant_dashboard_close"
 local bands=require("scripts.world.fissures").bands
 local inputs=require("scripts.power.spectrum-inputs")
+local S=require("shared.spectral")
 local sides={"north","east","south","west"}
 local green,amber,red,gray,blue={.44,.94,.53},{1,.73,.32},{1,.48,.32},{.82,.82,.82},{.48,.8,1}
 local function loc(key,...) return {"vitrea-dashboard."..key,...} end
@@ -73,7 +75,7 @@ local function sample_kiln(r,tick)
     local charged=math.min(r.capacity,meter.heat+meter.input)
     meter.joules=meter.joules+math.max(0,charged-heat)
     meter.count=meter.count+1
-    if tick%10==0 then
+    if tick%refresh_ticks==0 then
       r.flow=math.min(r.limit,meter.joules*60/1e6/meter.count)
       meter.joules,meter.count=0,0
     end
@@ -90,14 +92,14 @@ local function link(main,key,side,hit)
   local hue={.27+.73*rgb[1],.27+.73*rgb[2],.27+.73*rgb[3]}
   local strength=hit.power
   local pct=percent(strength)
-  if strength<.3 and strength>=.2995 then pct="<30%" end
+  if strength<S.threshold and strength>=S.threshold-.0005 then pct="<"..S.percent.."%" end
   metric(main,key,loc("signal",hit.nm,hit.length,pct),strength,hue)
-  if strength<.30 then main[key].readout.style.font_color=red end
+  if strength<S.threshold then main[key].readout.style.font_color=red end
 end
 local function refresh(gui,r)
   local main,e=gui.main,r.e
   local limit=math.max(.001,r.limit or 0)
-  main.condition.caption={"vitrea-power."..r.state}
+  main.condition.caption={"vitrea-power."..r.state,S.percent}
   local waiting=r.state=="standby" or r.state=="paused" or r.state=="paused-heat" or r.state=="paused-drain"
   main.condition.style.font_color=waiting and amber or (r.mw>0 and green or red)
   value(main.vt_machine,e.quality.localised_name,e.quality.name=="normal" and gray or e.quality.color)
@@ -248,7 +250,7 @@ M.events[V.on_player_changed_surface]=function(ev)
   if not accessible(p,storage.vitrea_plants[id]) then close(p) end
 end
 function M.tick(ev)
-  local update=ev.tick%10==0
+  local update=ev.tick%refresh_ticks==0
   for index,id in pairs(storage.vitrea_dashboards) do
     local r=storage.vitrea_plants[id]
     if r and r.e.valid and r.e.name==K then sample_kiln(r,ev.tick) end

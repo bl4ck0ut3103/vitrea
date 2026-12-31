@@ -8,15 +8,15 @@ local drill="vitrea-crystal-excavator"
 
 local function replace(s,tile,rng,show,variant,grade)
   local p=tile.position
-  grade=grade or sizes.pick(rng)
-  local amount=rng(grade.low,grade.high)*sizes.reserve(ore)
+  local size=grade or sizes.pick(rng)
+  local amount=sizes.amount(rng,size,ore,grade~=nil)
   local previous=tile.amount
   tile.destroy()
   local e=s.create_entity{name=ore,position=p,amount=amount,force="neutral"}
   if e and s.can_place_entity{name=drill,position=p,force="player",
       build_check_type=defines.build_check_type.manual} then
     s.destroy_decoratives{area={{p.x-3.5,p.y-3.5},{p.x+3.5,p.y+3.5}}}
-    show(e,variant)
+    show(e,variant,size)
     return true
   end
   if e then e.destroy() end
@@ -57,11 +57,8 @@ return function(s,bx,by,area,map,orient,blocked,seed,show,outer)
   local rng=game.create_random_generator((seed+73531)%4294967296)
   local v=rng(1,10)
   if not outer then
-    local layout=start.layout(map)
-    local x,y
-    if layout==start.layouts[1] then x,y=orient(map,-70,15)
-    elseif layout==start.layouts[2] then x,y=orient(map,-27,-37)
-    else x,y=orient(map,-20,-24) end
+    local site=start.layout(map).carbon
+    local x,y=orient(map,site[1],site[2])
     if x<bx or x>=bx+32 or y<by or y>=by+32 then return end
     local coal=s.find_entity("coal",{x+.5,y+.5})
     if coal then return replace(s,coal,rng,show,v,sizes.starter) end

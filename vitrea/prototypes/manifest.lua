@@ -6,11 +6,12 @@ data:extend{{
   localised_name={"vitrea-manifest.title"}
 }}
 -- Keep existing descriptions, including support added by other prototype modules.
+local labels=require("shared.optical-labels")
 local function add(kind,name,topic,entry)
   local e=data.raw[kind] and data.raw[kind][name]
   if not e then return end
   e.factoriopedia_description={"",e.factoriopedia_description or "",e.factoriopedia_description and "\n" or "",
-    entry and {"vitrea-manifest."..entry} or {"recipe-description."..name},{"vitrea-manifest.practice"}}
+    entry and labels.manifest(entry) or {"recipe-description."..name},{"vitrea-manifest.practice"}}
   if topic then
     e.factoriopedia_simulation={mods={"vitrea"},planet="vitrea",checkboard=true,
       init_file="__vitrea__/field-guide/scenes.lua",update=('vitrea_lesson("%s",true)'):format(topic),

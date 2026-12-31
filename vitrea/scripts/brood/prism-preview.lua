@@ -1,6 +1,7 @@
 -- Personal range graphics. The engine moves and snaps the build-cursor
 -- target. No cursor-position requests, polling or world entities are needed.
 local M={}
+local seconds=require("shared.config.combat").seconds
 local gun="vitrea-prism-turret"
 local V=defines.events
 local function aim(p)
@@ -52,7 +53,7 @@ function M.show(s,player,quality,e,radius,duration)
   if not e then title.offset[1]=.55 end
   title.offset[2]=title.offset[2]-.55
   add(rendering.draw_text{surface=s,players=users,target=title,render_mode=mode,
-    text={"vitrea-prism-preview.label",value,radius,string.format("%.1f",duration/60)},
+    text={"vitrea-prism-preview.label",value,radius,seconds(duration)},
     font="default-bold",scale=.85,color={1,.95,.8,1},alignment="center",vertical_alignment="middle"})
   return row
 end

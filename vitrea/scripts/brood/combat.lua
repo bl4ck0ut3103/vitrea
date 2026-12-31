@@ -7,6 +7,8 @@ local V = defines.events
 local HEAVY = "vitrea-mirrorback"
 local brood=require("scripts.brood.brood")
 local preview=require("scripts.brood.prism-preview")
+local combat=require("shared.config.combat")
+local prism=combat.prism
 local BROOD=brood.kinds
 for _,k in ipairs{"unit_name","wave_size","register_nest","register_worm","adopt_guard","take_guard"} do
   M[k]=brood[k]
@@ -200,7 +202,7 @@ local function prepare_volley(t,tick)
   local research=tech["vitrea-laser-turret-efficiency"]
   local level=math.max(0,research.level-(research.researched and 0 or 1))
   local cost=settings.cost
-  local price=cost*.75+cost/(level+4)
+  local price=combat.laser_cost(cost,level)
   if price>0 then extra=math.max(0,math.min(extra,math.floor(t.energy/price)-1)) end
   shots[t.unit_number]={tick=tick,price=price,credit=cost-price,
     extra=extra,target=t.shooting_target}
@@ -243,11 +245,11 @@ end
 -- Resolve upgrades on impact for the firing force, including existing turrets.
 function M.flash_settings(force)
   local tech = force.technologies
-  local radius = tech[GUN.."-blind-radius-2"].researched and 4
-              or tech[GUN.."-blind-radius-1"].researched and 3 or 2
-  local duration = tech[GUN.."-blind-duration-2"].researched and 36
-                or tech[GUN.."-blind-duration-1"].researched and 30 or 18
-  return radius, duration
+  local radius = tech[GUN.."-blind-radius-2"].researched and 3
+              or tech[GUN.."-blind-radius-1"].researched and 2 or 1
+  local duration = tech[GUN.."-blind-duration-2"].researched and 3
+                or tech[GUN.."-blind-duration-1"].researched and 2 or 1
+  return prism.radius[radius], prism.duration[duration]
 end
 preview.register(M.events,M.flash_settings)
 
@@ -283,7 +285,7 @@ local function flash(t,e,tick)
   rendering.draw_animation{animation="vitrea-flash-ring",surface=surface,target=at,
     animation_frame=0,x_scale=radius,y_scale=radius,time_to_live=16,render_layer="light-effect"}
   -- Keep the impact point even if this hit kills the primary target.
-  e.damage(60,force,BROOD[e.name] and "vitrea-prism" or "laser",t,t)
+  e.damage(prism.damage,force,BROOD[e.name] and "vitrea-prism" or "laser",t,t)
   local s=state()
   for _,unit in ipairs(surface.find_entities_filtered{position=at,radius=radius,type={"unit","spider-unit"}}) do
     if unit.valid and unit.health>0 and force.is_enemy(unit.force) and

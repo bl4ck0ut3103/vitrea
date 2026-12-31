@@ -1,5 +1,6 @@
 -- Large outcrops are converted into finite resources on chunk generation.
 -- Their old decorative name also lets us convert previously explored reefs.
+local crystal=require("shared.config.worldgen").crystals
 return function(mg,noise)
   local function jitter(axis,seed)
     -- Keep centres inside each chunk so the entire 7x7 footprint is
@@ -49,7 +50,7 @@ return function(mg,noise)
       "0.009+0.070*clamp(vt_grit+vt_dust*0.49,0,1)^2+0.027*(vt_oasis> -0.22)"))
   formation("spire","large",384,1.25,1.58,slopes,
     "max(vt_starter_reef<0.5,(vt_starter_reef>9)*vt_shelf*vt_outcrop*(vt_reef<0.025*max(0,vt_crystal_rate-1))*"..
-      scatter(883,"min(1,vt_crystal_rate*(0.16+0.60*vt_exposed))")..")")
+      scatter(883,"min(1,vt_crystal_rate*("..crystal.exposure_base.."+"..crystal.exposure_bonus.."*vt_exposed))")..")")
   formation("cluster","medium",192,.625,.87,slopes,
     "vt_shelf*(1-vt_outcrop)*"..scatter(884,"0.0014+0.042*vt_exposed^3"))
   formation("shards","small",96,.3125,.38,slopes,

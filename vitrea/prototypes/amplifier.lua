@@ -2,6 +2,9 @@
 -- The four floor-level ports can each receive a beam or send one out.
 local id="vitrea-amplifying-splitter"
 local converter="vitrea-wavelength-converter"
+local pump=require("shared.optical-power")
+local optical=require("shared.config.power").optical
+local science=require("shared.config.research")
 local icon="__vitrea__/icons/amplifying-splitter.png"
 local art="__vitrea__/graphics/amplifier/"
 local device=table.deepcopy(data.raw["constant-combinator"]["vitrea-light-collector"])
@@ -10,7 +13,11 @@ device.minable={mining_time=.5,result=id}
 device.max_health=900
 device.tile_buildability_rules=nil
 device.circuit_wire_max_distance=0
-device.factoriopedia_description={"vitrea-amplifier.guide"}
+device.localised_description={"entity-description."..id,tostring(pump.standby_mw),tostring(optical.extra_outlet*100)}
+device.factoriopedia_description={"vitrea-amplifier.guide",tostring(require("shared.spectral").percent),
+  tostring(pump.amplifier(1,0,1)/1000),tostring(pump.amplifier(1,0,2)/1000),tostring(pump.amplifier(1,0,3)/1000),
+  tostring(pump.standby_mw),tostring(optical.surcharge_min_mw/1000),tostring(optical.surcharge_max_mw/1000),
+  tostring(pump.factor(2)),tostring(pump.factor(3))}
 device.factoriopedia_simulation=nil
 
 require("prototypes.optical-faces")(device,"amplifier")
@@ -21,12 +28,13 @@ local pulse={
 }
 
 -- Size the prototype for the peak demand including the weak-input penalty.
+local limits=pump.amplifier_limits
 local load=table.deepcopy(data.raw["electric-energy-interface"]["vitrea-converter-load"])
 load.name,load.icon="vitrea-amplifier-load",icon
 load.collision_box={{-1.34,-1.34},{1.34,1.34}}
-load.energy_source.buffer_capacity="26001MJ"
-load.energy_source.input_flow_limit="110GW"
-load.energy_usage="100MW"
+load.energy_source.buffer_capacity=limits.buffer_mj.."MJ"
+load.energy_source.input_flow_limit=limits.flow_gw.."GW"
+load.energy_usage=pump.standby_mw.."MW"
 
 -- Keep the converter's one-per-rocket logistics and Vitrea-only assembly.
 local item=table.deepcopy(data.raw.item[converter])
@@ -48,7 +56,6 @@ local technology={
   type="technology",name=id,icon=art.."tech.png",icon_size=512,
   prerequisites={converter,"vitrea-beam-splitting"},
   effects={{type="unlock-recipe",recipe=id}},
-  unit=table.deepcopy(data.raw.technology[converter].unit)
+  unit=science.unit(2000,"cryogenic")
 }
-technology.unit.count=2000
 data:extend{device,load,pulse,item,recipe,technology}

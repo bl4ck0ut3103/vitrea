@@ -4,6 +4,7 @@ local sound=require("__base__.prototypes.item_sounds")
 local sensor,beacon="seismic-sensor","resonance-beacon"
 local home={{property="vitrea",min=1,max=1}}
 local optical="vitrea-optical-science-pack"
+local science=require("shared.config.research")
 local function part(name,amount)
   return {type="item",name=name,amount=amount}
 end
@@ -20,9 +21,7 @@ local function station(key,size,hp,weight,seconds,ingredients,cost,prerequisites
     results={part(id,1)},allow_quality=true,allow_productivity=false,maximum_productivity=0}
   local tech={type="technology",name=id,icon=art.tech(key),icon_size=512,
     prerequisites=prerequisites,effects={{type="unlock-recipe",recipe=id}},
-    unit={count=cost,time=60,ingredients={{"automation-science-pack",1},{"logistic-science-pack",1},
-      {"chemical-science-pack",1},{"production-science-pack",1},{"utility-science-pack",1},
-      {"space-science-pack",1},{optical,1}}}}
+    unit=science.unit(cost,"advanced")}
   data:extend{item,recipe,tech}
   return {name=id,icon=item.icon,icon_size=64,surface_conditions=home,
     flags={"placeable-player","player-creation","hide-alt-info"},
@@ -68,7 +67,10 @@ local cast={type="animation",name="vitrea-resonance-cast",
   width=128,height=64,line_length=10,frame_count=60,animation_speed=1,
   draw_as_shadow=true,scale=.5,shift={2.5,.75}}
 b.gui_mode="none"
-b.energy_source={type="electric",usage_priority="secondary-input",buffer_capacity="2.5MJ",
-                 input_flow_limit="50MW",output_flow_limit="0W",drain="0W"}
-b.energy_usage,b.energy_production="25MW","0W"
+local demand=require("shared.config.enemies").beacon_mw
+s.localised_description=require("shared.config.resonance").storm_text("entity-description."..s.name)
+b.localised_description={"entity-description."..b.name,tostring(demand)}
+b.energy_source={type="electric",usage_priority="secondary-input",buffer_capacity=(demand/10).."MJ",
+                 input_flow_limit=(demand*2).."MW",output_flow_limit="0W",drain="0W"}
+b.energy_usage,b.energy_production=demand.."MW","0W"
 data:extend{s,b,drive,cast}

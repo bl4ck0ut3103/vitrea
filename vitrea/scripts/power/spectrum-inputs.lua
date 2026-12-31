@@ -1,14 +1,16 @@
 -- The reactor and its preview accept the same pair of natural beams.
 local planet=require("scripts.world.planet")
 local threshold=require("shared.spectral").threshold
-local M={storm_gain=1.25}
+local reactor=require("shared.config.power").reactor
+local quality=require("shared.config.quality")
+local M={storm_gain=reactor.storm_gain}
 
 function M.rated_mw(level)
-  return 1200*(1+.3*level)
+  return reactor.rated_mw*quality.machine_factor(level)
 end
 
 function M.full_gain(level)
-  return math.max(threshold,.8-.03*level)
+  return math.max(threshold,reactor.full_signal-reactor.signal_discount_per_level*level)
 end
 
 function M.pair(direction,hits)

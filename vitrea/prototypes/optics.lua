@@ -331,6 +331,57 @@ local function terminal_shadow(name,i,cols)
   sh.type,sh.name="sprite","vitrea-"..name.."-shadow-"..i
   data:extend{sh}
 end
+-- The cast elbow is darker than a buried guide. Carry the guide's own
+-- quartz and soft beam right up to the ferrule, including the one pixel
+-- of overlap at the seam. Coordinates here are at 64 px per tile.
+local function guide_mouth(piece,i,suffix)
+  -- The rear feed is hidden by the head. Enamel stays on the casting.
+  if i==7 or suffix=="-mask" then return piece end
+  local glow=suffix=="-glow"
+  local half=glow and 10 or 6
+  local channel=sprite(glow and "light-guide-glow" or "light-guide",2*half,0)
+  channel.draw_as_glow=glow
+  local layers={piece,channel}
+  -- The glow target sorts one pixel in front of the metal. Cancel that
+  -- offset for the glass too. Trim the old emission to avoid a double core.
+  local trim=glow and 1 or 0
+  if i==1 then
+    -- Vertical straight (mask 5), from the pressure collar to the south edge.
+    channel.x,channel.y,channel.height=192-half,192,32
+    channel.shift={0,(17-trim)/64}
+    if glow then
+      piece.height=136
+      piece.shift={0,piece.shift[2]-(192-piece.height)/128}
+    end
+  else
+    -- Horizontal straight (mask 10). The last eight pixels run straight
+    -- before the glass curves up into the housing.
+    local side=i%3==0 and 1 or -1
+    channel.x,channel.y,channel.width=316+28*side,320-half,8
+    channel.shift={29*side/64,-trim/64}
+    if glow then
+      -- Keep the bend up to 25 px from the centre. Both crops have
+      -- even dimensions so the two layers stay on the same pixel grid.
+      piece.width=120
+      piece.x=piece.x+36-35*side
+      piece.shift={-35*side/64,piece.shift[2]}
+    end
+    -- Fade the flat glass into the rising bend over the next six pixels.
+    -- The fibres turn upwards in screen space on both sides of the head.
+    for j=1,3 do
+      local facet=table.deepcopy(channel)
+      local x=(26-2*j)*side
+      local alpha=1-j/4
+      facet.x,facet.width=319+x,2
+      facet.shift={x/64,(-math.floor(j/2)-trim)/64}
+      facet.tint={alpha,alpha,alpha,alpha}
+      layers[#layers+1]=facet
+    end
+  end
+  local name=piece.name
+  piece.name,piece.type=nil,nil
+  return {type="sprite",name=name,layers=layers}
+end
 -- Only north and south select a raised elbow, with three possible feeds
 -- per face. East and west use the compact transverse riser instead.
 for _,i in ipairs{0,1,2,6,7,8} do
@@ -346,7 +397,7 @@ for _,i in ipairs{0,1,2,6,7,8} do
       -- fitting, behind any bridge tower closer to the camera.
       piece.shift={0,-.625-1/64}
     end
-    data:extend{piece}
+    data:extend{guide_mouth(piece,i,suffix)}
   end
 end
 for dir=0,3 do

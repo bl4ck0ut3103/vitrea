@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.1
+Date: 2026-12-31
+  Changes:
+    - Vitrea's new startup settings use the existing balance by default. World generation changes apply to new terrain. Changing light settings recalculates existing connections.
+    - Existing saves work. Check where Light guides touch. A T or cross that used to block the beam now feeds every connected branch. Remove unused stubs and use Light bridges to cross independent lines.
+    - The minimum signal for receivers is now 20%. A Diamond Press runs at base speed below that point. Wavelength converters and Amplifying splitters can still restore weaker signals within range, with a steep power surcharge below 20%.
+    - The Light planner, machine panels and the collector's signal M use the same threshold. Maximum distances and speed bonuses are unchanged.
+    - The glass and glow now continue smoothly into raised Light guide connections, including side entries.
+  Features:
+    - In Settings > Mod settings > Startup, tune the seven wavelength ranges, light losses, bridge spans and minimum signal. You can also adjust the Glass Brood and the frequency and richness of deposits.
+    - Split a beam directly with Light guides. At 50%, 75%, 95% or 100% fibre purity, two outputs each lose 50%, 47%, 44% or 40% of the incoming signal. With three outputs each loses 60%, 57%, 54% or 50%. Losses compound at successive junctions.
+    - Use a Beam splitter to keep more light on each branch. Compare both options and the Amplifying splitter in exercise 5 of /vitrea-lessons.
+---------------------------------------------------------------------------------------------------
 Version: 1.2.0
 Date: 2026-12-31
   Breaking changes:

@@ -5,40 +5,23 @@ local chart=require("scripts.world.chart-markers")
 local F={events={}}
 local compact=require("shared.compact-start")
 local vent="vitrea-light-fissure"
-F.bands={}
--- Colours are display approximations. Violet and deep red are brightened
--- so the ends of the spectrum are visible against Vitrea's stone.
--- Per-tile loss compounds. A powered output restarts the distance and
--- efficiency count with the new band. Growth speed is fixed within reach.
-for _,band in ipairs{
-  {nm=400,key="violet", hue={.71,.19,1,1},    range=12,  bonus=25,   loss=.025},
-  {nm=450,key="blue",   hue={.13,.53,1,1},    range=16,  bonus=20,   loss=.020},
-  {nm=500,key="aqua",   hue={.035,1,.75,1},   range=32,  bonus=12.5, loss=.0125},
-  {nm=550,key="lime",   hue={.64,1,.07,1},    range=48,  bonus=0,    loss=.010},
-  {nm=600,key="orange", hue={1,.45,.025,1},   range=96,  bonus=-20,  loss=.0075},
-  {nm=650,key="scarlet",hue={1,.17,.03,1},    range=192, bonus=-45,  loss=.004},
-  {nm=700,key="red",    hue={1,.025,.10,1},   range=512, bonus=-90,  loss=.002}
-} do F.bands[band.nm]=band end
+F.bands=require("shared.config.wavelengths").bands
 function F.signed(value)
   return value>0 and "+"..value or tostring(value)
 end
--- A fresh pair can always use two straight guides. The negative-p
+local pairs_config=require("shared.config.worldgen").fissures
+-- With default ranges a fresh pair can use two straight guides. The negative-p
 -- collector spans a+b (up to 94 regular or 147 wide) to a Glassworks
 -- at (b,0), beside the reef. The other spans h (at most 20 tiles).
 -- Roll independently at each end, even if its partner is unexplored.
 function F.natural(seed,x,y,p,is_compact,is_wide)
   local h=(seed*65537+73856093*x+19349663*y)%4294967296
   local roll=game.create_random_generator(h)(1,100)
-  if is_compact then return roll<=38 and 400 or 450 end
-  if p<0 then
-    if is_wide then return roll<=66 and 650 or 700 end
-    if roll<=39 then return 600 end
-    return roll<=80 and 650 or 700
+  local pool=is_compact and pairs_config.compact or p>=0 and pairs_config.near
+    or is_wide and pairs_config.wide or pairs_config.far
+  for _,entry in ipairs(pool) do
+    if roll<=entry[1] then return entry[2] end
   end
-  if roll<=20 then return 500 end
-  if roll<=49 then return 550 end
-  if roll<=76 then return 600 end
-  return roll<=92 and 650 or 700
 end
 local fields={"vt_p","vt_compact","vt_wide","vt_cx","vt_cy"}
 local function site(e,seed)
@@ -47,18 +30,14 @@ local function site(e,seed)
   if not planet.is_vitrea(e.surface) then return F.bands[550] end
   local starter=compact.wavelength(e.surface,x,y)
   if starter then return F.bands[starter] end
-  -- Fold the eight possible starter orientations back onto the same pair.
-  local dx,dy=math.min(math.abs(x),math.abs(y)),math.max(math.abs(x),math.abs(y))
-  if dx==40 and dy==50 then return F.bands[550]
-  elseif dx==64 and dy==90 then return F.bands[600] end
-  if dx==64 and dy==78 then return F.bands[700] end
   local f=e.surface.calculate_tile_properties(fields,{p})
   -- Reserve the first outpost along the starter's positive u axis.
   -- Its regular layout keeps the long arm within 94 tiles and the short
   -- one within 20, exactly blue's range with 75% fibre. The map generator
   -- still decides whether both sources fit inside the map.
-  if f.vt_cx[1]==1 and f.vt_cy[1]==0 then
-    return F.bands[f.vt_p[1]<0 and 650 or 450]
+  local outpost=pairs_config.outpost
+  if f.vt_cx[1]==outpost.x and f.vt_cy[1]==outpost.y then
+    return F.bands[f.vt_p[1]<0 and outpost.far or outpost.near]
   end
   local nm=F.natural(seed or e.surface.map_gen_settings.seed,x,y,f.vt_p[1],f.vt_compact[1]==1,f.vt_wide[1]==1)
   return F.bands[nm]

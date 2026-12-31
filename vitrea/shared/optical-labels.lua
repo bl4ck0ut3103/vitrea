@@ -1,0 +1,61 @@
+-- Data-stage LocalisedStrings only accept string or nested string arguments.
+-- Let the route calculator resolve both the signal floor and the hard cap.
+local budget=require("scripts.optics.light-budget")
+local spectrum=require("shared.config.wavelengths")
+local optics=require("shared.config.optics")
+local minimum=tostring(require("shared.spectral").percent)
+local standard=optics.grades[50]
+local L={}
+
+local function percent(value) return string.format("%.0f",100*value) end
+local function speed(nm)
+  local bonus=spectrum.bands[nm].bonus
+  local signed=(bonus>0 and "+" or "")..tostring(bonus)
+  local whole,fraction=signed:match("^([%+%-]?%d+)%.(%d+)$")
+  return whole and {"vitrea-field.decimal",whole,fraction} or signed
+end
+local function reach(nm,grade)
+  local leg=budget.measure(nm,0,0,false,0,(grade or standard).cost)
+  return tostring(leg.limit)
+end
+
+function L.hardware(grade,field)
+  local key="entity-description."..grade[field]
+  if field=="guide" then
+    return {key,percent(grade.tee_share),percent(grade.cross_share),reach(550,grade),tostring(grade.cost)}
+  elseif field=="splitter" then
+    return {key,percent(grade.split_share),percent(grade.triple_share)}
+  end
+  return {key,tostring(budget.span[400]),tostring(budget.span[700]),tostring(grade.cost)}
+end
+
+function L.research(grade)
+  return {"technology-description."..grade.splitter_research,minimum,
+    percent(grade.split_share),percent(grade.triple_share)}
+end
+
+function L.field(key)
+  local id="vitrea-field."..key
+  if key=="growth" or key=="bridge" then
+    local rows={""}
+    for _,band in ipairs(spectrum.list) do
+      local nm=band.nm
+      rows[#rows+1]=key=="growth" and {"vitrea-field.band",tostring(nm),speed(nm),reach(nm)}
+        or {"vitrea-field.span",tostring(nm),tostring(band.bridge)}
+    end
+    return {id,key=="growth" and minimum or tostring(budget.min_span),rows}
+  elseif key=="guide" then
+    return {id,reach(400),reach(700),percent(optics.bend_loss),percent(standard.tee_share),percent(standard.cross_share)}
+  elseif key=="splitter" then
+    return {id,percent(standard.split_share),percent(standard.triple_share),percent(standard.split_share^2)}
+  end
+  return {id,minimum}
+end
+
+function L.manifest(key)
+  local id="vitrea-manifest."..key
+  if key=="range-help" then return {id,reach(400),speed(400),reach(700),speed(700)} end
+  if key=="bridge-help" then return {id,tostring(standard.cost)} end
+  return {id,minimum}
+end
+return L

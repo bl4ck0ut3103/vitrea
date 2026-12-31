@@ -1,10 +1,10 @@
--- Limit extraction itself, not the belt. Each native finish rolls quality
--- and produces 20 products. At most one finish in any five ticks permits
--- precisely twelve batches in any rolling second, regardless of inventory.
+-- Limit extraction at the native finish, before a batch reaches the belt.
+local config=require("shared.config.mining")
 local M={}
 local S=defines.entity_status
-local batch,limit=20,240
-local gap=60*batch/limit
+local batch,gap=config.batch,config.finish_gap
+local native_speed=1+config.max_speed_bonus
+local native_bonus=native_speed*config.max_productivity_bonus
 -- The native gauges are protected against same-tick equipment changes.
 -- Beyond the native 6x safety limit, include the actual quality-adjusted
 -- module and beacon effects for all three deposits.
@@ -38,7 +38,7 @@ end
 local function rate(e,m)
   local prod=e.productivity_bonus+e.force.mining_drill_productivity_bonus
   local speed=1+e.speed_bonus
-  if speed>=6 and speed*(1+prod)<m.ticks/gap then speed=effective_speed(e,speed) end
+  if speed>=native_speed and speed*(1+prod)<m.ticks/gap then speed=effective_speed(e,speed) end
   return math.min(speed*(1+prod)/m.ticks,1/gap),prod
 end
 -- The native preview cannot see the separately metered force bonus. Expose
@@ -62,9 +62,9 @@ function M.attach(r,old)
   local previous=old and old.ore==r.ore and old.governor
   local m=previous or {next_tick=game.tick+gap}
   m.period=r.ore.prototype.mineable_properties.mining_time
-  m.ticks=math.floor(m.period*60/.4+.5)
+  m.ticks=math.floor(m.period*60/config.mining_speed+.5)
   -- Allow one tick of rounding tolerance beyond the native maxima.
-  m.base_safe,m.bonus_safe=1-7/m.ticks,1-13/m.ticks
+  m.base_safe,m.bonus_safe=1-(native_speed+1)/m.ticks,1-(native_bonus+1)/m.ticks
   if not previous then
     -- Teleports preserve native gauges in seconds. A partially cut prismatic
     -- crystal must not turn into several faster sulfur or carbon batches.

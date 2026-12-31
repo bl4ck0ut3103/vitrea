@@ -1,5 +1,7 @@
 -- Native weapons handle aim, reloads and consumption. The script handles
 -- successive contacts for each round or pellet, including its first hit.
+local combat=require("shared.config.combat")
+local science=require("shared.config.research")
 local quartz="vitrea-quartz-sabot-magazine"
 local crystal="vitrea-crystal-lance-magazine"
 local extraction="vitrea-prismatic-extraction"
@@ -9,6 +11,11 @@ local function item(name,amount)
 end
 local function register(round,trace,key,scale,ingredients,count,seconds,progress)
   local id=round.name
+  local hits=combat.damage[trace]
+  local description={"vitrea-ammo."..id}
+  for _,amount in ipairs(hits) do description[#description+1]=tostring(amount) end
+  if hits.pellet then description[#description+1]=tostring(combat.shotgun.pellets) end
+  round.localised_description=description
   round.default_import_location="vitrea"
   progress.type="technology"
   progress.name=id
@@ -55,18 +62,14 @@ magazine(quartz,"sabot",{
     item(red,1),item("vitrea-quartz-sand",24),item("vitrea-seed-crystal",3)
   },1,3,{
     prerequisites={"military-2",extraction},
-    unit={count=100,time=30,ingredients={
-      {"automation-science-pack",1},{"logistic-science-pack",1},
-      {"chemical-science-pack",1},{"space-science-pack",1}}}
+    unit=science.unit(100,"starter","fast")
   })
 magazine(crystal,"lance",{
     item(quartz,10),item("vitrea-prismatic-crystal",1),
     item("vitrea-quartz-sand",80),item("vitrea-seed-crystal",10),item("steel-plate",2)
   },10,10,{
     prerequisites={quartz,extraction,"military-science-pack"},
-    unit={count=250,time=30,ingredients={
-      {"automation-science-pack",1},{"logistic-science-pack",1},{"military-science-pack",1},
-      {"chemical-science-pack",1},{"space-science-pack",1}}}
+    unit=science.unit(250,"military","fast")
   })
 
 local sabot="vitrea-quartz-sabot-shells"
@@ -98,7 +101,7 @@ local function shells(id,key,ingredients,count,seconds,prerequisites,cost)
       source_effects={{type="create-explosion",entity_name="explosion-gunshot",
         offsets={{0,-1}},rotate_offsets=true}},
       target_effects={type="nested-result",action={
-        type="area",target_entities=false,radius=2.5,repeat_count=18,
+        type="area",target_entities=false,radius=combat.shotgun.spread,repeat_count=combat.shotgun.pellets,
         action_delivery={type="instant",target_effects={type="script",effect_id=trace}}
       }}
     }}}
@@ -109,9 +112,7 @@ local function shells(id,key,ingredients,count,seconds,prerequisites,cost)
             scale=.78,shift={-37,37},draw_background=true}
   register(shell,trace,key,.25,ingredients,count,seconds,{
     icons=icons,prerequisites=prerequisites,
-    unit={count=cost,time=30,ingredients={
-      {"automation-science-pack",1},{"logistic-science-pack",1},{"military-science-pack",1},
-      {"chemical-science-pack",1},{"space-science-pack",1}}}
+    unit=science.unit(cost,"military","fast")
   })
 end
 shells(sabot,"sabot",{

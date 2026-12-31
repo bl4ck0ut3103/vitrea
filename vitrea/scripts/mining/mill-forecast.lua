@@ -1,5 +1,7 @@
 -- Read-only instruments. The native drill, governor and outlet remain the
 -- only sources of work, tool wear, item production and inventory changes.
+local config=require("shared.config.mining")
+local quality=require("shared.config.quality")
 local M={}
 local governor=require("scripts.mining.excavator-governor")
 local fields=require("shared.mill-signals")
@@ -10,9 +12,7 @@ local function rank(q) return q and (grades[q.name] or q.level+1) or 0 end
 local function round(n) return math.floor(n+.5) end
 local function seconds(t) return math.max(0,math.ceil(t-1e-8)) end
 
--- A quality bit lasts 20% longer per quality level. wear() in excavator.lua
--- refunds only the first 99% of its gauge and samples every three ticks.
--- Recover the pending refund as well, even in the middle of a sample.
+-- Include pending wear credit between drive samples.
 local function tools(e,r)
   local b=e.burner
   local installed=b.currently_burning
@@ -22,15 +22,15 @@ local function tools(e,r)
     local full=installed.name.fuel_value
     local prev=r.last and r.last>=raw and r.last or full
     grade=installed.quality
-    remain=raw+math.max(0,prev-full*.01)*grade.level/4.95
-    health=100*remain/(full*(1+grade.level*.2))
+    remain=quality.remaining_charge(raw,full,grade.level,prev)
+    health=100*remain/(full*quality.wear_factor(grade.level))
   end
   local reserve,spares=0
   for _,stack in ipairs(e.get_fuel_inventory().get_contents()) do
     local q=prototypes.quality[stack.quality]
     spares=spares or q
     reserve=reserve+stack.count
-    remain=remain+stack.count*prototypes.item[stack.name].fuel_value*(1+q.level*.2)
+    remain=remain+stack.count*prototypes.item[stack.name].fuel_value*quality.wear_factor(q.level)
   end
   return remain,health,grade,reserve,spares
 end
@@ -45,10 +45,10 @@ function M.read(r)
   local depletion=0
   if capacity>0 and drain>0 then
     -- One primary finish rolls the drill's drain chance. Productivity
-    -- adds separate 20-item finishes and consumes no extra ore. Subtract
+    -- adds separate finishes and consumes no extra ore. Subtract
     -- the primary fraction already cut, including governor-held progress.
     local work=math.max(0,stock/drain-(r.governor.primary or 0))
-    depletion=seconds(work*20*(1+prod)/capacity)
+    depletion=seconds(work*config.batch*(1+prod)/capacity)
   end
   local avg=r.history
   return {

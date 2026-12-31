@@ -6,12 +6,8 @@ local M={events={}}
 local brood_kinds=require("scripts.brood.brood").kinds
 local shotgun=require("graphics.shotgun-turret.animation")
 local shells=require("scripts.brood.shotgun")
-local damage={
-  ["vitrea-round-sabot"]={10,5},
-  ["vitrea-round-lance"]={14,8,4,2},
-  ["vitrea-pellet-sabot"]={12,6,pellet=true},
-  ["vitrea-pellet-lance"]={14,8,4,2,pellet=true}
-}
+local combat=require("shared.config.combat")
+local damage,fade=combat.damage,combat.fade_tiles
 local pi2=2*math.pi
 local min,max,abs=math.min,math.max,math.abs
 local function launchers(e)
@@ -55,7 +51,7 @@ end
 
 -- Alpha and emissive RGB are premultiplied. This never changes the damage.
 local function opacity(distance_left)
-  local t=min(1,max(0,distance_left*.5))
+  local t=min(1,max(0,distance_left/fade))
   return t*t*(3-2*t)
 end
 local function position(b,d,scale)
@@ -223,9 +219,9 @@ local function next_head(b)
   local stop=b.stop or b.range
   -- Four samples over the fading tip. Work starts at the weapon centre, even
   -- for a unit already touching the muzzle when the round leaves the barrel.
-  if stop-b.head<=2 then return min(b.head+.5,stop) end
+  if stop-b.head<=fade then return min(b.head+fade/4,stop) end
   local speed=damage[b.kind].pellet and 1.2 or 1.25
-  return min(max(b.muzzle,b.head+speed),stop-2)
+  return min(max(b.muzzle,b.head+speed),stop-fade)
 end
 
 -- A shell's native area trigger launches its pellets together. Query the
@@ -314,7 +310,7 @@ local function advance(b,candidates)
       if b.head==0 then b.tracer.color={1,1,1,1} end
     end
     b.tracer.target=position(b,finish,scale)
-    if stop-finish<2 then
+    if stop-finish<fade then
       local a=opacity(stop-finish)
       b.tracer.color={a,a,a,a}
     end

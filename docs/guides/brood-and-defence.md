@@ -2,7 +2,7 @@
 
 [Vitrea](../../README.md) · [All guides](../../README.md#guides)
 
-Bring gun turrets on your first trip. They can hold the wall while you clear a path to the nests. The entire Glass Brood is immune to lasers and fire.
+Bring gun turrets on your first trip. They can hold the wall while you clear a path to the nests. The entire Glass Brood is immune to lasers and fire. You can [adjust raids, expansion and evolution](settings.md#the-glass-brood) for Vitrea independently.
 
 ![A Prism turret fires at the tall Thrower nest. Below it, a gun turret fires at the swarm against the wall. The low Runner nest is on the left.](../images/brood.jpg)
 
@@ -22,7 +22,7 @@ These weapons work against the entire Glass Brood, including both nests, burrowi
 ## Defend the first Glassworks
 
 1. **Start at the sand patch.** Cover the Big mining drill, its power poles and the belt back to the furnaces with overlapping gun turret ranges. Load the guns before you start the drill. A break in this belt starves both glass production and sand washing.
-2. **Follow the light path.** Check the Glassworks, the Light collector and every guide between them. Place guns along any exposed stretch. If you have a spare collector, a second line delivering at least 30% signal can keep the Glassworks running during repairs.
+2. **Follow the light path.** Check the Glassworks, the Light collector and every guide between them. Place guns along any exposed stretch. If you have a spare collector, a second line delivering at least 20% signal can keep the Glassworks running during repairs.
 3. **Check the approaches.** Open the map's pollution layer to see **Seismic Resonance**. With live radar coverage, a gold pulse marks a nest the vibration has reached. Put walls across likely approaches and make sure the guns reach well beyond them. Shard throwers can fire over walls.
 4. **Keep the guns fed.** Run an ammunition belt behind the guns and feed them with inserters. If the mine is far from the workshop, leave a chest of piercing rounds there for local resupply. Check the last turret on the belt before dusk. A full chest at the workshop tells you little about the guns at the far end.
 5. **Watch the first night.** Lamps and active optics can attract the Brood even where the vibration overlay looks clear. In full darkness the attackers also move 10% faster. After a wave, repair the wall and check that sand is moving and the Glassworks still receives light.

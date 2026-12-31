@@ -1,6 +1,10 @@
 -- Carbon and Tungsten plates are already available from the Vulcanus chain.
 -- Do not gate starter tools on deposits that require those tools to mine.
 local sounds = require("__base__.prototypes.item_sounds")
+local mill = require("shared.config.mining")
+local quality = require("shared.config.quality")
+local lifetime = mill.bit_energy_mj / mill.power_mw
+local legendary = data.raw.quality.legendary
 local badge = require("prototypes.recipe-icons")
 local with_portrait = require("prototypes.technology-art")
 local function icon(key) return "__vitrea__/icons/" .. key .. ".png" end
@@ -44,11 +48,14 @@ data:extend({
   item(bit, "metal_small", 50, 5, {
     subgroup = "vitrea-processes", order = "h[diamond-drill-bit]",
     default_import_location = "vitrea",
+    localised_description = {"item-description." .. bit, tostring(lifetime),
+      tostring(quality.wear_per_level * 100), tostring(lifetime * quality.wear_factor(legendary and legendary.level or 5))},
     -- The dedicated burner slot tracks cutter wear. Motors draw grid power.
-    fuel_categories = {"vitrea-drill-bit"}, fuel_value = "60MJ"
+    fuel_categories = {"vitrea-drill-bit"}, fuel_value = mill.bit_energy_mj .. "MJ"
   }),
   item(drill, "drill", 5, 200, {
     subgroup = "extraction-machine", order = "a[items]-d[crystal-excavator]",
+    localised_description = {"item-description." .. drill, tostring(mill.power_mw)},
     default_import_location = "vitrea", place_result = drill
   })
 })
@@ -118,13 +125,7 @@ local compression = "vitrea-photothermal-compression"
 data:extend({with_portrait{
   type = "technology", name = compression,
   prerequisites = {"vitrea-optical-processing", "tungsten-steel"}, effects = tools,
-  unit = {
-    count = 400, time = 60,
-    ingredients = {
-      {"automation-science-pack", 1}, {"logistic-science-pack", 1},
-      {"chemical-science-pack", 1}, {"space-science-pack", 1}
-    }
-  }
+  unit = require("shared.config.research").unit(400, "starter")
 },with_portrait{
   type = "technology", name = drill,
   prerequisites = {compression}, effects = mining,
@@ -136,4 +137,5 @@ data:extend({with_portrait{
   research_trigger = {type = "mine-entity", entities = {"vitrea-prismatic-crystal"}}
 }})
 
+data.raw.technology[drill].localised_description = {"technology-description." .. drill, tostring(mill.power_mw)}
 require("prototypes.diamond-works")

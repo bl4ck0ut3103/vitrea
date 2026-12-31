@@ -58,7 +58,7 @@ Before dusk, [check the firing line](brood-and-defence.md#defend-the-first-glass
 
 1. In a regular assembler on Vitrea, draw **Glass fibre (50%)**. One glass makes one roll. Switch to **Light guide** and combine one roll with two iron plates for every five guides.
 2. Centre the collector on the 550 nm fissure and point its arrow towards the Glassworks. Lay a continuous line of guides to the middle socket on the facing side. The last guide rises automatically.
-3. Power the Glassworks. In Alt mode, check that the beam arrives at **30% signal or higher**. Every recipe accepts any wavelength. At 550 nm the Glassworks runs at normal speed.
+3. Power the Glassworks. In Alt mode, check that the beam arrives at **20% signal or higher**. Every recipe accepts any wavelength. At 550 nm the Glassworks runs at normal speed.
 
 Use the guide count from `/vitrea-guide`. The table assumes no imported optics or productivity bonuses. The last column shows what's left of your first 50 glass after both buildings and all the guides.
 
@@ -95,7 +95,7 @@ Two science crafts give 12 packs with the built-in bonus. See [the first shipmen
 | Symptom | Check |
 | --- | --- |
 | No Glass fibre recipe | Finish Optical processing and select the 50% grade in an assembler on Vitrea. |
-| Crystal growth won't start | Check electricity, the collector arrow and the middle socket. One beam of any wavelength at 30% or higher is enough. |
+| Crystal growth won't start | Check electricity, the collector arrow and the middle socket. One beam of any wavelength at 20% or higher is enough. |
 | Optical science pack is locked | Check both Prismatic extraction on Vitrea and Holmium processing on Fulgora. Only a cut on a violet Prismatic crystal counts towards Prismatic extraction. Research Optical science pack in a lab once you have both. |
 | The Glassworks is waiting for ingredients | Sand washing produces two items. Check the seed crystal reached the machine along with the quartz sand. |
 

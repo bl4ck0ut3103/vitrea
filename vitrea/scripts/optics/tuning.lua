@@ -1,9 +1,12 @@
+local refresh_ticks=require("shared.config.interface").panel
 -- Native Factorio screen. Each player owns one window. Only their chosen
 -- output is written back. All optical and electrical measurements are read-only.
 local M={events={}}
 local converter=require("scripts.optics.converter")
 local F=require("scripts.world.fissures")
+local S=require("shared.spectral")
 local pump=require("scripts.optics.converter-power")
+local nms=require("shared.config.wavelengths").nms
 local fibre=require("shared.fibre-grades")
 local V=defines.events
 local name="vitrea_tuning"
@@ -73,11 +76,11 @@ local function update(p,m)
   local removing=m.amplifier and m.entity.to_be_deconstructed()
   local active=not removing and m.input and m.powered
   local count=m.amplifier and (m.output_count or 0) or nil
-  local weak=not removing and not m.disabled and count~=0 and m.strength and m.strength<.30
+  local weak=not removing and not m.disabled and count~=0 and m.strength and m.strength<S.threshold
   local input=m.input
   local signal=m.strength or 0
   local lvl=pump.level(m.entity.force)
-  main.vt_input.readout.caption=input and {"vitrea-tuning.strength",input,percent(signal)} or "—"
+  main.vt_input.readout.caption=input and {"vitrea-tuning.strength",input,S.signal_percent(signal,1)} or "—"
   main.vt_input.readout.style.font_color=input and ink(F.bands[input]) or {.78,.78,.78}
   main.vt_loss.readout.caption=input and percent(1-signal).."%" or "—"
   local known=not m.amplifier or m.input
@@ -105,17 +108,17 @@ local function update(p,m)
   main.vt_speed.readout.style.font_color=not known and {.78,.78,.78} or
     (b.bonus>0 and {.48,1,.56} or b.bonus<0 and {1,.55,.37} or {1,1,1})
   main.vt_decay.readout.caption=known and string.format("%.2f%%",b.loss*100) or "—"
-  main.vt_load.readout.caption=string.format("%.1f MW",m.mw or 100)
-  main.vt_reduction.readout.caption={"vitrea-tuning.saving-value",percent(.4*(1-.85^lvl))}
+  main.vt_load.readout.caption=string.format("%.1f MW",m.mw or pump.standby_mw)
+  main.vt_reduction.readout.caption={"vitrea-tuning.saving-value",percent(pump.saving(lvl))}
   main.warning.visible=weak or false
   if weak then
     main.warning.caption={"vitrea-tuning.weak",pump.weak_percent(signal),
-      string.format("%.2f",pump.surcharge(signal,count)/1000)}
+      string.format("%.2f",pump.surcharge(signal,count)/1000),S.percent}
     main.vt_input.readout.caption={"vitrea-tuning.strength",input,pump.weak_percent(signal)}
   end
   main.condition.caption=removing and {"vitrea-power.paused"} or
     m.disabled and {"vitrea-switch.converter-off"} or
-    not m.powered and {"vitrea-tuning.shortage",string.format("%.1f",m.mw or 100)}
+    not m.powered and {"vitrea-tuning.shortage",string.format("%.1f",m.mw or pump.standby_mw)}
     or condition
   main.condition.style.font_color=not removing and not m.powered and {1,.46,.32}
     or active and {.52,.95,.48} or {.96,.77,.38}
@@ -151,14 +154,14 @@ function M.open(p,e)
   line(main,"output")
   if not m.amplifier then
     line(main,"control")
-    local slider=main.add{type="slider",name="vitrea_nm",minimum_value=400,maximum_value=700,
-      value=m.manual,value_step=50,discrete_values=true,discrete_slider=true,
+    local slider=main.add{type="slider",name="vitrea_nm",minimum_value=nms[1],maximum_value=nms[#nms],
+      value=m.manual,value_step=nms[2]-nms[1],discrete_values=true,discrete_slider=true,
       tooltip={"vitrea-switch.tuning-help"}}
     slider.style.horizontally_stretchable=true
     local labels=main.add{type="flow",direction="horizontal"}
     labels.style.horizontally_stretchable=true
-    for nm=400,700,50 do
-      if nm>400 then labels.add{type="empty-widget"}.style.horizontally_stretchable=true end
+    for i,nm in ipairs(nms) do
+      if i>1 then labels.add{type="empty-widget"}.style.horizontally_stretchable=true end
       local l=labels.add{type="label",caption=tostring(nm)}
       l.style.font="default-bold"
       l.style.font_color=ink(F.bands[nm])
@@ -176,7 +179,7 @@ function M.open(p,e)
   if m.amplifier then line(main,"factor","amp-factor") end
   line(main,"load")
   line(main,"reduction")
-  local hint=main.add{type="label",caption={m.amplifier and "vitrea-tuning.pair" or "vitrea-switch.converter-hint"},tooltip={m.amplifier and "vitrea-amplifier.guide" or "vitrea-switch.tuning-help"}}
+  local hint=main.add{type="label",caption={m.amplifier and "vitrea-tuning.pair" or "vitrea-switch.converter-hint"},tooltip={m.amplifier and "vitrea-amplifier.guide" or "vitrea-switch.tuning-help",S.percent}}
   hint.style.single_line=false
   hint.style.font="default-small"
   hint.style.width=335
@@ -223,7 +226,7 @@ M.events[V.on_player_changed_surface]=function(ev)
 end
 M.events[V.on_player_removed]=function(ev) storage.vitrea_windows[ev.player_index]=nil end
 function M.tick(ev)
-  if ev.tick%10~=0 then return end
+  if ev.tick%refresh_ticks~=0 then return end
   for index,id in pairs(storage.vitrea_windows) do
     local p=game.get_player(index)
     if p then update(p,storage.vitrea_converters[id]) end

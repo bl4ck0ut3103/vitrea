@@ -1,5 +1,7 @@
 -- Factorio owns the resource, mining clock, bit, productivity and quality.
--- The outlet meters the resulting stacks from a native 48-slot inventory.
+-- The outlet meters the resulting stacks from a native inventory.
+local config=require("shared.config.mining")
+local quality=require("shared.config.quality")
 local deposits=require("scripts.mining.deposits")
 local outlet=require("scripts.mining.excavator-output")
 local governor=require("scripts.mining.excavator-governor")
@@ -284,10 +286,7 @@ local function fracture(r,tick)
     if r.phase<5 then rock(r,r.phase,0) end
   end
 end
--- The native burner meters wear. Give the quality rebate over the first
--- 99% of its gauge so all bonus work is paid before Factorio removes the
--- bit. The last 1% (600 kJ) covers more than one 3-tick drive update.
--- Scale that first portion by 1 + level / (5 * .99) to preserve total life.
+-- Only bit wear receives the quality credit. The motor pays the full draw.
 local function wear(r)
   local b=r.machine.burner
   local now=b.remaining_burning_fuel
@@ -302,12 +301,8 @@ local function wear(r)
     end
     local used=before-now
     spent=spent+used
-    local level=tool.quality.level
-    local eligible=before-.01*capacity
-    if level>0 and used>0 and eligible>0 then
-      local refund=math.min(used*level/(4.95+level),eligible*level/4.95)
-      b.remaining_burning_fuel=now+refund
-    end
+    local refund=quality.wear_credit(used,before,capacity,tool.quality.level)
+    if refund>0 then b.remaining_burning_fuel=now+refund end
     r.last=b.remaining_burning_fuel
   else
     spent=before or 0
@@ -323,7 +318,7 @@ local function step(r,tick)
     stop(r,true) status(r,"align") cutting(r,false) return
   end
   wear(r)
-  if tick%60<3 then r.paint.color=tint(r) end
+  if tick%60<config.drive_ticks then r.paint.color=tint(r) end
   if not (r.ore and r.ore.valid) then
     -- The resource disappears one tick before the native drill delivers
     -- its last item. Leave the output enabled until the buffer drains.
@@ -334,8 +329,8 @@ local function step(r,tick)
     if tick>=r.retract+33 and not r.rest then r.parked=true end
     return
   end
-  -- Reserve three ticks of power before starting the next work interval.
-  if r.motor.energy<50000*math.max(1,1+(e.effects.consumption or 0)) then
+  -- Reserve enough power for the next drive interval.
+  if r.motor.energy<config.drive_reserve*math.max(1,1+(e.effects.consumption or 0)) then
     stop(r,true) status(r,"power") cutting(r,false)
     return
   end
@@ -367,7 +362,7 @@ function M.tick(ev)
       elseif r.parked then power(r) end
       if not r.deck or r.dir~=r.machine.direction or r.mirrored~=r.machine.mirroring then orient(r) end
       outlet.tick(r,tick,id)
-      local due=(tick+id)%3==0
+      local due=(tick+id)%config.drive_ticks==0
       if r.hit or (due and r.phase<5) then fracture(r,tick) end
       if due and not r.parked then step(r,tick)
       elseif r.parked and tick%120==0 then r.paint.color=tint(r) end

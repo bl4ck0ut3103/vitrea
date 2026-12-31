@@ -3,6 +3,7 @@
 local M={events={}}
 local V=defines.events
 local SENSOR="vitrea-seismic-sensor"
+local field=require("shared.config.resonance")
 local NAME,CLOSE="vitrea_seismograph","vitrea_seismograph_close"
 local purple,amber,green,grey={.82,.64,1},{1,.76,.35},{.57,.96,.72},{.8,.82,.87}
 local function loc(key,...) return {"vitrea-seismic."..key,...} end
@@ -21,8 +22,8 @@ local function gauge(main,key,colour)
   value.style.font="default-bold"
   value.style.font_color=colour
 end
-local function caption(main,key)
-  local text=main.add{type="label",name=key,caption=loc(key)}
+local function caption(main,key,value)
+  local text=main.add{type="label",name=key,caption=value or loc(key)}
   text.style.single_line=false
   text.style.width=408
   text.style.font="default-small"
@@ -37,7 +38,7 @@ local function refresh(gui,r)
   local seconds=v[5]+v[6]
   m.weather.caption=loc(active and "active" or "waiting",string.format("%d:%02d",math.floor(seconds/60),seconds%60))
   m.weather.style.font_color=(active or seconds<=60) and amber or green
-  m.duration.value=active and seconds/90 or 1-seconds/1110
+  m.duration.value=active and seconds/field.storm.duration_seconds or 1-seconds/field.storm.calm_seconds
   m.duration.style.color=active and amber or purple
   for i,n in ipairs(v) do m.signals["v"..i].caption=tostring(n) end
 end
@@ -70,7 +71,7 @@ local function open(p,e)
   bar.style.horizontally_stretchable=true
   bar.style.height=10
   bar.style.bar_width=8
-  caption(main,"impact")
+  caption(main,"impact",field.storm_text("vitrea-seismic.impact"))
   main.add{type="line"}
   main.add{type="label",caption=loc("output")}.style.font="default-bold"
   local grid=main.add{type="table",name="signals",column_count=4}

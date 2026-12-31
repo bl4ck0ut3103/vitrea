@@ -86,7 +86,8 @@ function M.initial(e)
   return row(e).initial
 end
 function M.size(e)
-  return sizes.from_initial(M.initial(e),e.name)
+  local r=row(e)
+  return sizes.from_initial(r.initial,e.name,r.formation_size)
 end
 function M.appearance(e)
   local r=row(e)
@@ -134,10 +135,15 @@ function M.hide(e)
   if r.outline and r.outline.valid then r.outline.destroy() end
   r.body,r.shade,r.label,r.outline=nil,nil,nil,nil
 end
-function M.show(e,variant)
+function M.show(e,variant,generated_size)
   if not (e and e.valid and sizes.ores[e.name]) then return end
   M.hide(e)
   local r,id=row(e)
+  -- A richness multiplier can move a small deposit into a larger reserve
+  -- band. Preserve the actual formation across upgrades and excavator use.
+  if generated_size and generated_size~=sizes.from_initial(r.initial,e.name) then
+    r.formation_size=generated_size.key
+  end
   chart.track(e,id)
   local size=M.size(e)
   if variant then r.art=sizes.ores[e.name].."-"..size.key.."-"..variant end
@@ -165,6 +171,7 @@ M.events[V.on_entity_cloned]=function(ev)
   if e and e.valid and sizes.ores[e.name] then
     local r=row(e)
     r.initial,r.art=M.initial(ev.source),M.appearance(ev.source)
+    r.formation_size=row(ev.source).formation_size
     M.show(e)
   end
 end

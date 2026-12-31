@@ -1,6 +1,7 @@
 -- The optical solver decides which guides carry light. Keep the visual
 -- state in step with that result, including one-sided and blocked splits.
 local F=require("scripts.world.fissures")
+local S=require("shared.spectral")
 local P=require("scripts.optics.converter-power")
 local M={}
 function M.clear(m)
@@ -64,19 +65,19 @@ function M.update(m)
     e.custom_status={diode=diode.yellow,label={"vitrea-switch.converter-off"}}
   elseif live and m.socket then
     e.custom_status={diode=diode.yellow,label={"vitrea-converter.socket"}}
-  elseif m.strength and m.strength<.30 and (not m.amplifier or (m.output_count or 0)>0) then
+  elseif m.strength and m.strength<S.threshold and (not m.amplifier or (m.output_count or 0)>0) then
     e.custom_status={diode=m.powered and diode.yellow or diode.red,
       label={"vitrea-tuning.weak-status",P.weak_percent(m.strength),math.ceil(m.mw)}}
   elseif m.amplifier then
     local status=not m.powered and "power" or live and m.outlets or "ready"
     local active=mask~=0
     e.custom_status={diode=not m.powered and diode.red or active and diode.green or diode.yellow,
-      label={"vitrea-amplifier."..status,m.input or 0,math.ceil(m.mw or 100),string.format("%.1f",(m.strength or 0)*100)}}
+      label={"vitrea-amplifier."..status,m.input or 0,math.ceil(m.mw or P.standby_mw),S.signal_percent(m.strength or 0,1)}}
   elseif live then
-    e.custom_status={diode=diode.green,label={"vitrea-converter.active",live,m.nm,math.ceil(m.mw or 100)}}
+    e.custom_status={diode=diode.green,label={"vitrea-converter.active",live,m.nm,math.ceil(m.mw or P.standby_mw)}}
   else
     e.custom_status={diode=m.powered and diode.yellow or diode.red,
-      label={m.powered and "vitrea-converter.ready" or "vitrea-converter.power",m.nm,math.ceil(m.mw or 100)}}
+      label={m.powered and "vitrea-converter.ready" or "vitrea-converter.power",m.nm,math.ceil(m.mw or P.standby_mw)}}
   end
 end
 return M

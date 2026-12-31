@@ -11,9 +11,23 @@ local receiver=require("scripts.optics.fibre-pair")
 local S=require("shared.spectral")
 local planner=require("scripts.optics.light-planner")
 local iris=require("scripts.optics.glassworks-iris")
-local split_share=require("scripts.optics.light-budget").split_share
-local bridge_version=8
+local budget=require("scripts.optics.light-budget")
+local spectrum=require("shared.config.wavelengths")
+local bridge_version=9
 local spectral_version=3
+-- Cached paths include grade-dependent losses and the collector's saved
+-- band. Compute the key once per script load, never once per network.
+local function routing_key()
+  local key={S.percent,budget.bend_share,grades.unit}
+  for _,b in ipairs(spectrum.list) do
+    key[#key+1]=table.concat({b.nm,b.range,b.bonus,b.loss,b.bridge},",")
+  end
+  for _,g in ipairs(grades.list) do
+    key[#key+1]=table.concat({g.cost,g.split_share,g.triple_share,g.tee_share,g.cross_share},",")
+  end
+  return table.concat(key,"/")
+end
+local settings_key=routing_key()
 local M={events={}}
 local V=defines.events
 local diode=defines.entity_status_diode
@@ -201,7 +215,7 @@ local function report(c)
   notify(c,combat.alert(c.entity))
   if not c.linked or not c.valid then return end
   local text={"vitrea-optics.aligned",c.valid,c.blocked,c.margin}
-  if c.valid==0 and next(c.reasons) then text={"vitrea-optics."..next(c.reasons)} end
+  if c.valid==0 and next(c.reasons) then text={"vitrea-optics."..next(c.reasons),S.percent} end
   if not c.powered then text={"vitrea-optics.passive",text} end
   c.entity.custom_status={
     diode=c.valid==0 and diode.red or (not c.powered or c.blocked>0) and diode.yellow or diode.green,
@@ -246,16 +260,16 @@ end
 
 local function resolve(s)
   -- Script-only updates can leave live routes and ghost previews cached.
-  if s.split_share~=split_share or s.bridge_version~=bridge_version then
-    if s.bridge_version~=bridge_version then
-      planner.reset_windows()
-      for index,map in pairs(s.maps) do s.maps[index]=net.reload(map) end
+  if s.settings_key~=settings_key or s.bridge_version~=bridge_version then
+    planner.reset_windows()
+    for _,c in pairs(s.sources) do
+      -- Retain the site's wavelength, replacing only the old band data.
+      if c.band then c.band=spectrum.bands[c.band.nm] end
+      c.plans=nil
     end
-    if s.split_share~=split_share then
-      for id,c in pairs(s.sources) do net.power(s.maps[c.surface],id) end
-    end
+    for index,map in pairs(s.maps) do s.maps[index]=net.reload(map) end
     planner.invalidate()
-    s.split_share,s.bridge_version=split_share,bridge_version
+    s.settings_key,s.bridge_version=settings_key,bridge_version
   end
   for _,map in pairs(s.maps) do net.resolve(map,s.sources,report) end
 end
@@ -273,7 +287,7 @@ local function receive(c,shops,reactors)
       net.queue(state().maps[c.surface],c.entity,false)
     end
   end
-  -- The solver reports sub-30% terminals as blocked paths. Retain their
+  -- The solver reports weak terminals as blocked paths. Retain their
   -- measurements for diagnostics without counting them as live inputs.
   if c.reasons and c.reasons.weak then
     for _,ray in ipairs(c.plans or {}) do
@@ -322,7 +336,7 @@ local function poll_machine(record,refresh,sample)
       record.active_hit,record.parts,record.changed=best,best and best.parts,false
       set_bonus(record,best and best.bonus or 0)
       e.disabled_by_script=not best
-      e.custom_status=not best and {diode=diode.red,label={"vitrea-industry.missing-light"}} or nil
+      e.custom_status=not best and {diode=diode.red,label={"vitrea-industry.missing-light",S.percent}} or nil
       record.reason=not best and "missing" or nil
     end
     return
@@ -437,7 +451,7 @@ function M.tick(event)
   -- cached rays only while the network stays intact.
   -- A rotation can already have rebuilt the map in its event handler.
   local sample=event.tick%10==0
-  local refresh=sample or s.refresh or s.bridge_version~=bridge_version or s.split_share~=split_share
+  local refresh=sample or s.refresh or s.bridge_version~=bridge_version or s.settings_key~=settings_key
   if not refresh then
     for _,map in pairs(s.maps) do
       if next(map.dirty) or next(map.changed) or map.serial~=map.delivered then
@@ -483,7 +497,7 @@ function M.init()
   for i=5,55,10 do alerts[i]={} end
   storage.vitrea_optics={sources={},shops={},reactors={},maps={},alerts=alerts,next_alert=5,
     spectral_version=spectral_version,refresh=true,
-    split_share=split_share,bridge_version=bridge_version}
+    settings_key=settings_key,bridge_version=bridge_version}
   for _,surface in pairs(game.surfaces) do
     -- A normal-quality scanner can belong to a collector of any quality.
     -- Only dispose of helpers that no collector actually claimed.

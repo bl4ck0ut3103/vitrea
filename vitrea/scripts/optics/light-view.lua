@@ -47,14 +47,14 @@ local function station(box,r,k,stage,width,grade)
   else mw,strength=R.next_device(r,k,nil,grade) end
   local title=k==X and tr("conversion",stage and stage.output or 550)
     or (stage and "amplifier" or "amp-next")
-  field(box,title,demand(mw),strength and strength<.3 and warn or blue)
+  field(box,title,demand(mw),strength and strength<S.threshold and warn or blue)
   if stage then
-    field(box,"input",tr("strength",stage.input,R.percent(strength)),strength<.3 and warn or R.hue(stage.input))
+    field(box,"input",tr("strength",stage.input,R.percent(strength)),strength<S.threshold and warn or R.hue(stage.input))
     if k==A and stage.output_count>0 then
       field(box,"outlet-count",stage.output_count.." / 3")
       field(box,"amp-factor",ratio(pump.factor(stage.output_count)),blue)
     end
-    if strength<.3 and stage.output_count~=0 then
+    if strength<S.threshold and stage.output_count~=0 then
       note(box,tr("surcharge"),warn,width)
     end
   end
@@ -97,7 +97,7 @@ local function receiver(box,r,projected,width)
     or tr("live-count",r.live_count)
   field(box,"inputs",counts,r.speed and mint or amber)
   if r.kind==PRESS then
-    note(box,tr("press-tip"),blue,width)
+    note(box,tr("press-tip",S.percent),blue,width)
   elseif r.fault then
     note(box,S.status(r.fault),amber,width)
   else
@@ -154,7 +154,9 @@ local function reactor(box,r,width)
     end
   end
   if r.fault then
-    note(box,{(r.fault=="direct" and "vitrea-optics." or "vitrea-power.")..r.fault},amber,width)
+    local why={(r.fault=="direct" and "vitrea-optics." or "vitrea-power.")..r.fault}
+    if r.fault=="weak" then why[2]=S.percent end
+    note(box,why,amber,width)
   else note(box,tr("pair-ok"),mint,width) end
 end
 local function panel(p,r,plan,held,pinned,details)
@@ -204,20 +206,27 @@ local function panel(p,r,plan,held,pinned,details)
     note(box,tr("centres"),grey,text_width)
     return frame
   end
+  if plan then
+    field(box,"guides",tr("guide-count",plan.count,plan.purity),blue)
+    note(box,tr("clear"),grey,text_width)
+  end
   if r.splitter then
     local grade=grades.by_purity[r.split_purity] or grades.list[1]
-    local output=r.power*(r.split_share or grade.split_share)
+    local output=r.power*r.split_share
     local value,color=R.percent(output).."%",output<S.threshold and warn or mint
-    note(box,{"entity-name."..grade.splitter},mint,text_width)
-    field(box,"split-purity",grade.purity.."%",blue)
+    local heading=r.guide_fork and tr(r.output_count==3 and "guide-cross" or "guide-t")
+      or {"entity-name."..grade.splitter}
+    note(box,heading,mint,text_width)
+    field(box,r.guide_fork and "guide-purity" or "split-purity",grade.purity.."%",blue)
     field(box,"band",r.nm.." nm",R.hue(r.nm))
-    inlet(box,r.input_side,R.percent(r.power).."%")
+    inlet(box,r.input_side,R.percent(r.power).."%",r.power<S.threshold and warn or nil)
     field(box,"split-loss",ratio(1-r.split_share),amber)
     outlets(box,r,value,color)
     if r.output_count<3 then
-      note(box,tr("split-third",math.floor(100*grades.split_share(grade,3)+.5)),grey,text_width)
+      local share=r.guide_fork and grades.guide_share(grade.purity,3) or grades.split_share(grade,3)
+      note(box,tr("split-third",math.floor(100*share+.5)),grey,text_width)
     end
-    note(box,tr("split-tip"),grey,text_width)
+    note(box,tr(r.guide_fork and "guide-tip" or "split-tip"),grey,text_width)
     return frame
   end
   if r.kind==A and r.amplifier and (r.at_input or r.reason=="unpowered") and not plan then
@@ -225,10 +234,6 @@ local function panel(p,r,plan,held,pinned,details)
     return frame
   end
   if pinned then note(box,tr("pinned"),blue,text_width) end
-  if plan then
-    field(box,"guides",tr("guide-count",plan.count,plan.purity),blue)
-    note(box,tr("clear"),grey,text_width)
-  end
   if r.kind==T and r.sockets then
     reactor(box,r,text_width)
     if r.blank or not plan then return frame end
@@ -255,7 +260,7 @@ local function panel(p,r,plan,held,pinned,details)
   if grades.kind(held)=="vitrea-light-bridge" or r.reason=="bridge-range" then
     field(box,"max-span",tr("length-value",limits.span[r.nm]),blue)
   end
-  field(box,"power",R.percent(budget.power).."%",signalColor)
+  field(box,tr("power",S.percent),R.percent(budget.power).."%",signalColor)
   local meter=box.add{type="progressbar",value=math.min(1,budget.power)}
   meter.style.horizontally_stretchable=true
   meter.style.height=7
@@ -263,7 +268,7 @@ local function panel(p,r,plan,held,pinned,details)
   field(box,"length",tr("length-value",r.dist))
   if r.kind~=T and r.kind~=PRESS and not r.used then field(box,"speed",F.signed(r.bonus).."%",R.hue(r.nm)) end
   if r.kind==H and r.speed then field(box,"combined",F.signed(r.speed).."%",mint) end
-  if budget.weak and not workshop and r.kind~=T then note(box,tr("weak"),warn,text_width) end
+  if budget.weak and not workshop and r.kind~=T then note(box,tr("weak",S.percent),warn,text_width) end
   local hint=r.reason=="open" and not plan and not pinned
   if not details then
     if hint then note(box,tr("hint"),grey,text_width) end
@@ -277,7 +282,7 @@ local function panel(p,r,plan,held,pinned,details)
   if r.reason=="open" then
     field(box,"compare",tr("options",R.extension(r,grades.list[1]).left,R.extension(r,grades.list[4]).left),blue)
   end
-  if r.bends>0 then field(box,"bends",tr("loss",r.bends,string.format("%.2f",100*(1-.95^r.bends)))) end
+  if r.bends>0 then field(box,"bends",tr("loss",r.bends,string.format("%.2f",100*(1-limits.bend_share^r.bends)))) end
   if r.span>0 then field(box,"spans",tr("loss",r.span,string.format("%.2f",100*(1-(1-r.loss)^(r.span_cost/grades.unit))))) end
   if r.split then field(box,"split-total",split_share(r),amber) end
   if r.converter or r.amplifier then
@@ -347,7 +352,7 @@ end
 local function distance(a,b)
   return (a.x-b.x)^2+(a.y-b.y)^2
 end
-local function focus_on(rows,selected,point,held)
+local function focus_on(rows,selected,point,held,covered)
   local focus,score
   if selected then
     local kind=P.kind(selected)
@@ -362,7 +367,18 @@ local function focus_on(rows,selected,point,held)
     end
     if focus then return focus end
     if kind==W or kind==PRESS or kind==T then return R.blank(selected) end
-    return {disconnected=true,kind=kind,name=grades.name(selected),plan=selected.name=="entity-ghost"}
+    local unlit={disconnected=true,kind=kind,name=grades.name(selected),plan=selected.name=="entity-ghost"}
+    -- A planned conflict can cut a real route before it gets this far.
+    -- Only a changed source whose live path included the selection counts.
+    for id in pairs(covered or {}) do
+      local source=storage.vitrea_optics.sources[id]
+      if source and source.plans then
+        for _,live in ipairs(source.plans) do
+          if R.contains(live,selected.unit_number) then unlit.plan=true return unlit end
+        end
+      end
+    end
+    return unlit
   end
   -- With no explicit selection only offer an open end close to the build.
   -- Picking up another optical building must never inspect a distant factory.
@@ -375,11 +391,11 @@ local function focus_on(rows,selected,point,held)
   end
   return focus
 end
-function V.draw(p,v,rows,plan,selected,pinned)
+function V.draw(p,v,rows,plan,selected,pinned,covered)
   V.clear(p,v)
   v.art={}
   local point=selected and selected.position or v.at or p.position
-  local focus=plan and plan.row or pinned or focus_on(rows,selected,point,v.held)
+  local focus=plan and plan.row or pinned or focus_on(rows,selected,point,v.held,covered)
   if plan then
     for _,l in ipairs(plan.lines) do
       v.art[#v.art+1]=rendering.draw_line{surface=p.surface,players={p},from=l[1],to=l[2],

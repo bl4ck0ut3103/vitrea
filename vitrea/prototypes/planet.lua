@@ -1,3 +1,5 @@
+local world=require("shared.config.worldgen")
+local vents=world.fissures
 local mg = {property_expression_names={}, autoplace_controls={},
   autoplace_settings={tile={settings={}},entity={settings={},treat_missing_as_default=false},decorative={settings={}}}}
 local function noise(id, expr)
@@ -19,7 +21,14 @@ local function control(key,id,order,kind)
     localised_description={"vitrea-map."..(kind or "deposit").."-description"}}}
   mg.autoplace_controls[name]={}
   -- Keep low-level scripts and old saves in the same range as the sliders.
-  local function value(axis) return "clamp(control:"..name..":"..axis..",1/6,6)" end
+  local config=kind and world[kind] or world.ores
+  local function value(axis)
+    local scale=config[axis]
+    -- Keep the original noise strings at 1x. The map sliders still set
+    -- the per-resource value within the same supported range.
+    local factor=scale and scale~=1 and "*"..scale or ""
+    return "clamp(control:"..name..":"..axis..factor..",1/6,6)"
+  end
   return {frequency=value("frequency"),size=value("size"),richness=value("richness")}
 end
 local fissure_control=control("light_fissures","vitrea-light-fissure","c","fissures")
@@ -89,7 +98,7 @@ noise("wild","clamp((distance-118)/45,0,1)")
 -- outer 100 tiles accommodate both collectors, the dry path and the nest.
 -- One pair per 400 x 400 tiles by default. Keep the frequency slider useful
 -- at both ends without crowding the protected landing zone.
-noise("cell","2*floor(128.5+72/("..fissure_control.frequency..")^0.60)")
+noise("cell","2*floor("..vents.cell_base.."+"..vents.cell_extra.."/("..fissure_control.frequency..")^0.60)")
 noise("spread","floor(0.5+slider_to_linear("..fissure_control.size..",-3,3))")
 noise("cx","floor((vt_u+vt_cell/2)/vt_cell)")
 noise("cy","floor((vt_v+vt_cell/2)/vt_cell)")
@@ -97,8 +106,8 @@ noise("remote","(abs(vt_cx)+abs(vt_cy))>0")
 for i=1,8 do
   noise("d"..i, ("clamp(basis_noise{x=7.113*vt_cx+8.27,y=3.719*vt_cy-5.67,seed0=map_seed,seed1=%d,input_scale=1,output_scale=1.44},-1,1)"):format(520+i))
 end
-noise("dx","vt_u-vt_cell*vt_cx-floor((vt_cell/2-100)*vt_d1)")
-noise("dy","vt_v-vt_cell*vt_cy-floor((vt_cell/2-100)*vt_d2)")
+noise("dx","vt_u-vt_cell*vt_cx-floor((vt_cell/2-"..vents.margin..")*vt_d1)")
+noise("dy","vt_v-vt_cell*vt_cy-floor((vt_cell/2-"..vents.margin..")*vt_d2)")
 noise("rot","vt_d3>0")
 noise("p","(vt_dx*(1-vt_rot)+vt_dy*vt_rot)*(1-2*(vt_d4>0))")
 noise("q","(vt_dy*(1-vt_rot)+vt_dx*vt_rot)*(1-2*(vt_d5>0))")
@@ -241,18 +250,19 @@ local function patch(code,seed,scale,knobs)
   field(code,seed,scale,3,"sqrt("..knobs.frequency..")")
   return ("+slider_to_linear(%s,-0.16,0.16)+slider_to_linear(%s,-0.24,0.24)"):format(knobs.frequency,knobs.size)
 end
-local function solid(id,code,seed,home,region,cut,order)
+local function solid(id,code,seed,region,order)
+  local deposit=world.ores[code]
   local knobs=control(code,id,order)
   centered(code.."_spot",code)
-  local adjust=patch(code.."_patch",seed,code=="prism" and 31 or 45,knobs)
+  local adjust=patch(code.."_patch",seed,deposit.scale,knobs)
   resource(id,code,"vt_"..code.."_spot + vt_start_rim",
-    ("vt_%s_patch+0.055*vt_grit+(%s)-%s"):format(code,region,cut)..adjust,
-    ("(%d)*(0.4+max(0,vt_%s_spot))*%s"):format(home,code,value(1,2.5,6)),
-    (code=="prism" and "3500+14000*max(0,vt_%s_score)" or "220+2000*max(0,vt_%s_score)"):format(code),knobs)
+    ("vt_%s_patch+0.055*vt_grit+(%s)-%s"):format(code,region,deposit.cutoff)..adjust,
+    ("(%d)*(0.4+max(0,vt_%s_spot))*%s"):format(deposit.home,code,value(1,2.5,6)),
+    ("%d+%d*max(0,vt_%s_score)"):format(deposit.base,deposit.peak,code),knobs)
 end
-solid("vitrea-prismatic-sand","prism",8105,265,"0.57*vt_dune",1.40,"a")
+solid("vitrea-prismatic-sand","prism",8105,"0.57*vt_dune","a")
 require("prototypes.coal")(control,noise,centered,resource,value)
-solid("stone","stone",8104,162,"0.19-vt_ridge*0.6",1.15,"e")
+solid("stone","stone",8104,"0.19-vt_ridge*0.6","e")
 -- Old surface settings may still reference these expressions while the
 -- save loads. Their probability is zero even before configuration changes.
 for _,id in ipairs{"iron","copper","oil"} do

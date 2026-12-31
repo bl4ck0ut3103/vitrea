@@ -3,6 +3,7 @@
 local F=require("scripts.world.fissures")
 local net=require("scripts.optics.guide-index")
 local P=require("scripts.optics.converter-power")
+local nms=require("shared.config.wavelengths").nms
 local display=require("scripts.optics.converter-display")
 local paint=require("scripts.paint")
 local control=require("scripts.optics.optical-control")
@@ -168,8 +169,10 @@ M.events["vitrea-tune-wavelength"]=function(ev)
   if not(e and e.valid and e.name==device and e.force==p.force) then return end
   local m=state()[e.unit_number]
   if not m then return end
-  M.tune(e,m.manual==700 and 400 or m.manual+50)
-  p.create_local_flying_text{text={"vitrea-converter.tuned",m.manual,math.ceil(m.mw or 100)},position=e.position,
+  for i,nm in ipairs(nms) do
+    if nm==m.manual then M.tune(e,nms[i+1] or nms[1]) break end
+  end
+  p.create_local_flying_text{text={"vitrea-converter.tuned",m.manual,math.ceil(m.mw or P.standby_mw)},position=e.position,
     color=F.bands[m.manual].hue}
 end
 return M

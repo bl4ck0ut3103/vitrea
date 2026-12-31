@@ -1,9 +1,10 @@
+local mining=require("shared.config.mining")
 local ore="vitrea-prismatic-crystal"
 local icon="__vitrea__/icons/prismatic-crystal.png"
 -- Factorio rolls a whole batch per mining cycle. Productivity, quality
 -- and the drill's drain percentage remain native, including the last point.
-local function batch(item,seconds)
-  return {mining_time=seconds,results={{type="item",name=item,amount=20}}}
+local function batch(item,rate)
+  return {mining_time=mining.mining_time(rate),results={{type="item",name=item,amount=mining.batch}}}
 end
 data:extend{
   {type="resource-category",name="vitrea-reef"},
@@ -12,7 +13,7 @@ data:extend{
   -- The drill targets a single tile at the centre of a much larger outcrop.
   -- Fractional stages are relative to each deposit's own initial amount.
   {type="resource",name=ore,icon=icon,icon_size=64,flags={"placeable-neutral"},
-    category="vitrea-reef",order="z[vitr]-c",minable=batch(ore,2),
+    category="vitrea-reef",order="z[vitr]-c",minable=batch(ore,mining.prismatic_rate),
     -- Keep each formation's native map readout separate from nearby roots.
     resource_patch_search_radius=1,
     map_color={179,135,237},mining_visualisation_tint={.77,.57,1},
@@ -30,11 +31,11 @@ for _,v in ipairs{
   crystal.name="vitrea-"..v[1].."-crystal"
   crystal.icon="__vitrea__/icons/"..v[1].."-crystal.png"
   crystal.order="z[vitr]-d-"..v[1]
-  -- At 0.4 mining speed a batch takes 80 ticks, or 15 items per second.
-  crystal.minable=batch(v[2],8/15)
+  crystal.minable=batch(v[2],mining.bulk_rate)
   crystal.map_color,crystal.mining_visualisation_tint=v[3],v[4]
   data:extend{crystal}
 end
+data.raw.resource[ore].localised_description={"entity-description."..ore,tostring(mining.batch)}
 
 local path="__vitrea-graphics-2__/graphics/fields/"
 local function field(stem,phase,variant,shadow,k)

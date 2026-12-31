@@ -1,6 +1,6 @@
 {
   "name": "vitrea",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "title": "Vitrea • Precision optics",
   "author": "Vitrea",
   "homepage": "https://github.com/bl4ck0ut3103/vitrea",
@@ -8,8 +8,8 @@
   "dependencies": [
     "base >= 2.1.0",
     "space-age >= 2.1.0",
-    "vitrea-graphics-1 = 1.2.0",
-    "vitrea-graphics-2 = 1.2.0"
+    "vitrea-graphics-1 = 1.2.1",
+    "vitrea-graphics-2 = 1.2.1"
   ],
   "space_travel_required": true,
   "description": "Build a factory powered by light on Vitrea, a new planet for Space Age. Route beams from glowing fissures to your Glassworks. Mine towering crystals, cut wafers for optical science and hold the line against the Glass Brood with Shotgun Turrets."

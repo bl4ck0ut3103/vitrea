@@ -27,7 +27,7 @@ You can research [shotgun shells](brood-and-defence.md#shoot-through-a-swarm) be
 
 Each craft uses **6 Crystal Wafers, 20 glass, 2 prism cores, 2 advanced circuits and 4 holmium plates**. It makes 4 optical science packs. The Glassworks adds another 4 every second craft with its built-in 50% productivity.
 
-For a 250-unit project, make **252 packs** in one normal Glassworks on the 550 nm starter line. Keep the beam at 30% signal or higher and the water pipe connected. Stockpile each batch before switching recipes.
+For a 250-unit project, make **252 packs** in one normal Glassworks on the 550 nm starter line. Keep the beam at 20% signal or higher and the water pipe connected. Stockpile each batch before switching recipes.
 
 | Recipe | Crafts | Ingredients | Output | Time |
 | --- | ---: | --- | --- | ---: |
@@ -46,7 +46,7 @@ Send the packs to a lab or biolab with the other required packs. Research produc
 Research **Precision dispensing** after Optical science pack and Military science pack. It costs 250 each of automation, logistic, chemical, space and optical science. Military science is a prerequisite but the labs don't consume any for this research.
 
 1. Select **Stone crushing** in an assembling machine. One stone yields 2 quartz sand. Smelt those in a furnace for 1 glass, or use local prismatic sand.
-2. Supply one beam of any wavelength at 30% strength or higher to the Glassworks. Combine 10 glass and 1 prism core to make 40 calibrated vials before productivity. Two crafts give 120 vials with the built-in bonus.
+2. Supply one beam of any wavelength at 20% strength or higher to the Glassworks. Combine 10 glass and 1 prism core to make 40 calibrated vials before productivity. Two crafts give 120 vials with the built-in bonus.
 3. Keep the same beam for all six **Precision dispensing** recipes. Feed in the pack's usual ingredients and one vial per pack in the original batch. You can still use the ordinary pack recipes in assemblers without light.
 
 <br clear="right">
@@ -117,6 +117,6 @@ The Glass Brood is immune to lasers. On Vitrea, use [gun turrets and Prism turre
 - **An existing optical science line has stopped.** Add inputs for Crystal Wafers and holmium plates. Increase the glass supply to 20 and the prism core supply to 2 per craft. If the wafer line is empty, check the excavator's drill bit and the water pipe on the Glassworks.
 - **The Glassworks is idle off-world.** Both optical science and Precision dispensing need light from Vitrea's fissures. Ship finished packs for research and spare cores for processing units.
 - **A recipe asks for more vials than expected.** Check the original batch size. A single utility science craft needs three vials, even though its productivity bonus can produce more than three packs.
-- **The Glassworks won't grow Resonance Crystals.** Check electricity and the signal at the machine. Any beam at 30% or higher works. Check for inputs, especially an industrial diamond and two whole prismatic crystals.
+- **The Glassworks won't grow Resonance Crystals.** Check electricity and the signal at the machine. Any beam at 20% or higher works. Check for inputs, especially an industrial diamond and two whole prismatic crystals.
 
 [First landing](first-landing.md) · [Light network](light-network.md) · [Power and circuits](power-and-circuits.md) · [Brood and defence](brood-and-defence.md)

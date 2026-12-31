@@ -360,7 +360,16 @@ function P.trace(surface,force,ghosts,ruler,emit,memo,devices)
   for i,p in ipairs(ruler or {}) do
     cells(t,{name=ruler.guide or G,unit_number=-i,surface=surface,force=force,valid=true,position=p,direction=0})
   end
+  -- Measure up to a guide already present in the selected run. Touch its
+  -- component even if the ruler adds no tiles, then stop on the private
+  -- node made by adjust(). Never truncate a live or cached route.
+  local finish=ruler and ruler.finish and key(ruler.finish)
+  if finish and not t.extra[finish] then
+    local node=t.real[finish]
+    if node and node.kind==G then t.extra[finish]={kind=G,e=node.e,busy=node.busy} end
+  end
   local affected=adjust(t,ghosts)
+  if finish and t.extra[finish] and t.extra[finish].kind==G then t.extra[finish].ways={} end
   for id,c in pairs(s.sources) do
     if c.surface==surface.index and c.linked and c.entity.valid and c.entity.force==force then
       local unit=map and map.units[id]

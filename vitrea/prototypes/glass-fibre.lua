@@ -41,7 +41,6 @@ local function track(id,base_name,grade,spool)
   end
   if grade>1 then
     item.order=source.order.."-"..grade
-    item.localised_description={"entity-description."..item.name}
     data:extend{item}
   end
 end
@@ -57,25 +56,24 @@ end
 local function unlock(id)
   return {type="unlock-recipe",recipe=prefix..id}
 end
-local function technology(id,prerequisites,cost,seconds,extra)
-  local packs={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
-    {"space-science-pack",1},{"vitrea-optical-science-pack",1}}
-  for _,p in ipairs(extra or {}) do packs[#packs+1]={p.."-science-pack",1} end
+local science=require("shared.config.research")
+local function technology(id,prerequisites,unit)
   local t={type="technology",name=prefix..id,icon=portrait(id),icon_size=512,
-    prerequisites=prerequisites,unit={count=cost,time=seconds,ingredients=packs},effects={}}
+    prerequisites=prerequisites,unit=unit,effects={}}
   data:extend{t}
   return t.effects
 end
 local tiers={
   -- Four Glassworks melting sand feed three drawing fibre and six tier-3 assemblers.
   {"","glass",1.8,data.raw.technology[prefix..base].effects},
-  {"clarified-","clarified-glass",4,technology("vacuum-fining",{"vitrea-optical-science-pack"},250,30)},
+  {"clarified-","clarified-glass",4,technology("vacuum-fining",{"vitrea-optical-science-pack"},
+    science.unit(250,"optical","fast"))},
   {"optical-","optical-preform",8,technology("precision-fibre-optics",
-    {"vitrea-vacuum-fining","vitrea-industrial-metrology","metallurgic-science-pack"},1500,60,
-    {"production","utility","metallurgic"})},
+    {"vitrea-vacuum-fining","vitrea-industrial-metrology","metallurgic-science-pack"},
+    science.unit(1500,"precision_fibre"))},
   {"ultra-low-loss-","ultra-low-loss-preform",30,technology("ultra-low-loss-fibre-optics",
-    {"vitrea-precision-fibre-optics","vitrea-wavelength-converter","cryogenic-science-pack"},8000,60,
-    {"production","utility","military","metallurgic","agricultural","electromagnetic","cryogenic"})}
+    {"vitrea-precision-fibre-optics","vitrea-wavelength-converter","cryogenic-science-pack"},
+    science.unit(8000,"pure_fibre"))}
 }
 
 intermediate("clarified-glass","1",4,100)
