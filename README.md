@@ -61,7 +61,7 @@ Bring holmium plates from Fulgora to Vitrea. A Glassworks combines them with pri
 
 ## Guides
 
-[First landing](docs/guides/first-landing.md) · [Light network](docs/guides/light-network.md) · [Mining](docs/guides/crystal-mining.md)<br>
+[First landing](docs/guides/first-landing.md) · [Research tree](docs/guides/research.md) · [Light network](docs/guides/light-network.md) · [Mining](docs/guides/crystal-mining.md)<br>
 [Defence](docs/guides/brood-and-defence.md) · [Power](docs/guides/power-and-circuits.md) · [Science and exports](docs/guides/science-and-exports.md) · [Mod settings](docs/guides/settings.md)
 
 ## Install
